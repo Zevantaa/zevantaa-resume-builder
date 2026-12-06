@@ -18,6 +18,12 @@ const MAX_EXTRACTED_CHARACTERS = 2_000_000;
 const MAX_PDF_PAGES = 100;
 const MIN_MEANINGFUL_CHARACTERS = 20;
 
+export class ExtractionInfrastructureError extends Error {
+  constructor() { super("extraction-runtime-failed"); this.name = "ExtractionInfrastructureError"; }
+}
+
+class ExtractionLimitError extends Error {}
+
 export interface ResumeSourceBytes {
   sourceFileId: string;
   sourceMimeType: string;
@@ -81,7 +87,7 @@ async function extractPdf(bytes: Uint8Array): Promise<{ rawText: string; pageCou
   });
   try {
     const pdf = await task.promise;
-    if (pdf.numPages > MAX_PDF_PAGES) throw new RangeError("PDF page limit exceeded");
+    if (pdf.numPages > MAX_PDF_PAGES) throw new ExtractionLimitError();
     const pages: string[] = [];
     const lowTextPages: number[] = [];
     let totalLength = 0;
@@ -107,7 +113,7 @@ async function extractPdf(bytes: Uint8Array): Promise<{ rawText: string; pageCou
       if (meaningfulLength(pageText) < MIN_MEANINGFUL_CHARACTERS) lowTextPages.push(pageNumber);
       pages.push(pageText);
       totalLength += pageText.length + 1;
-      if (totalLength > MAX_EXTRACTED_CHARACTERS) throw new RangeError("PDF text limit exceeded");
+      if (totalLength > MAX_EXTRACTED_CHARACTERS) throw new ExtractionLimitError();
     }
     return { rawText: pages.join("\f"), pageCount: pdf.numPages, lowTextPages };
   } finally {
@@ -174,7 +180,12 @@ export async function extractResumeTextFromBytes(source: ResumeSourceBytes): Pro
       failureReason: insufficient ? "insufficient-text" : null,
     };
   } catch (error) {
-    const reason = error instanceof RangeError ? "extraction-limit" :
+    // Unknown PDF exceptions can be deployment failures. Never label them corrupt content.
+    if (extension === "pdf" && !(error instanceof ExtractionLimitError) &&
+        !(error instanceof Error && ["PasswordException", "InvalidPDFException"].includes(error.name))) {
+      throw new ExtractionInfrastructureError();
+    }
+    const reason = error instanceof ExtractionLimitError ? "extraction-limit" :
       error instanceof Error && error.name === "PasswordException" ? "encrypted-file" : "corrupt-file";
     return extractionFailure(
       source.sourceFileId, source.sourceMimeType, extension, reason,
