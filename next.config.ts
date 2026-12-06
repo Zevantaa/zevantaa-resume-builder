@@ -27,6 +27,10 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["pdfjs-dist"],
+  outputFileTracingIncludes: {
+    "/*": ["./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs", "./node_modules/@napi-rs/canvas*/**/*"],
+  },
   experimental: {
     // 10 MB resume + 5 MB photo, with room for multipart form overhead.
     serverActions: { bodySizeLimit: "16mb" },
