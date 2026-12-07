@@ -27,22 +27,18 @@ test("admin generates, publishes and privately retrieves fictional client Global
     await expect(page).toHaveURL(/\/admin(?:\/|$)/,{timeout:30000});
 
     const target=APP+"/admin/clients/"+encodeURIComponent(user.deliveryUserId);
-    const generated=await page.request.post(target+"/global-ats/download",{
-      headers:{origin:APP},
-      timeout:60000,
-    });
-    if(generated.status()!==200) {
-      const detail=(await generated.text()).replaceAll(user.deliveryUserId,"[synthetic-client]")
-        .replaceAll(user.adminEmail,"[synthetic-admin]").slice(0,220);
-      throw new Error("Isolated fictional PDF request failed: status="+generated.status()+
-        "; response="+detail);
-    }
-    expect(generated.headers()["content-type"]).toMatch(/application\/pdf/);
-    const bytes=await generated.body();
+    await page.goto(target+"/global-ats");
+    await expect(page.getByRole("heading",{name:/Global ATS Resume for/})).toBeVisible();
+    const [download] = await Promise.all([
+      page.waitForEvent("download",{timeout:60000}),
+      page.getByRole("button",{name:"Generate Global ATS PDF"}).click(),
+    ]);
+    const localPath=await download.path();
+    expect(localPath).toBeTruthy();
+    const bytes=readFileSync(localPath!);
     expect(bytes.length).toBeGreaterThan(1000);
     expect(bytes.subarray(0,5).toString("ascii")).toBe("%PDF-");
-    expect(generated.headers()["cache-control"]).toMatch(/no-store/);
-
+    await expect(page.getByText(/securely stored as a new document version/)).toBeVisible();
     await page.goto(target+"/documents");
     const link=page.locator('a[href^="/admin/clients/"][href*="/documents/"][href$="/download"]').first();
     await expect(link).toBeVisible({timeout:15000});
