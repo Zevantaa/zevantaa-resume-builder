@@ -77,7 +77,7 @@ test("admin generates, publishes and privately retrieves fictional client Global
       await client.locator('input[name="email"]').fill(user.deliveryEmail);
       await client.locator('input[name="password"]').fill(user.deliveryPassword);
       await client.locator('button[type="submit"]').click();
-      await expect(client).toHaveURL(/\/client(?:\/|$)/,{timeout:30000});
+      await expect(client).toHaveURL(APP+"/client",{timeout:30000});
       const docId=documentUrl!.split("/").at(-2);
       expect(docId).toMatch(/^[a-f0-9-]{36}$/);
       const preview=await client.request.get(
