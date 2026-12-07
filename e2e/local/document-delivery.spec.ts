@@ -31,7 +31,12 @@ test("admin generates, publishes and privately retrieves fictional client Global
       headers:{origin:APP},
       timeout:60000,
     });
-    expect(generated.status(),"Authorized fictional PDF generation response").toBe(200);
+    if(generated.status()!==200) {
+      const detail=(await generated.text()).replaceAll(user.deliveryUserId,"[synthetic-client]")
+        .replaceAll(user.adminEmail,"[synthetic-admin]").slice(0,220);
+      throw new Error("Isolated fictional PDF request failed: status="+generated.status()+
+        "; response="+detail);
+    }
     expect(generated.headers()["content-type"]).toMatch(/application\/pdf/);
     const bytes=await generated.body();
     expect(bytes.length).toBeGreaterThan(1000);
