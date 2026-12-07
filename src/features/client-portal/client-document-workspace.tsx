@@ -81,7 +81,7 @@ export async function ClientDocumentWorkspace({
               :evidence.documentUpdates[item.id]==="failed"?"Zevantaa needs to retry this document.":
               evidence.documentUpdates[item.id]==="updating"?"Your updated document is being prepared.":
               "No verified downloadable PDF yet."}</p>
-            {item.documentId?<Link className="type-button dashboard-primary-link" href={`/client/documents/${item.documentId}/download`}>Download PDF</Link>
+            {item.documentId?<div className="client-doc-actions"><Link className="type-button dashboard-text-link" target="_blank" rel="noopener noreferrer" href={`/client/documents/${item.documentId}/download?preview=1`}>Preview PDF</Link><Link className="type-button dashboard-primary-link" href={`/client/documents/${item.documentId}/download`}>Download PDF</Link></div>
               :<span className="type-supporting">The download button appears once the file is verified.</span>}
           </article>)}
         </div>
