@@ -6,16 +6,18 @@ declare p uuid := '11111111-1111-4111-8111-111111111111';
  rev bigint; saved bigint; n integer; j record; d uuid; f uuid; rejected boolean;
  payload jsonb := '{"version":1,"germany":{"language":"de","targetJobTitle":"Analyst","workAuthorization":"Unknown","gapReviews":[],"letter":{"recipientLines":["Fictional company"],"city":"Berlin","date":"2026-12-07","subject":"Application","salutation":"Dear hiring team,","paragraphs":["Verified candidate facts."]}}}';
 begin
- if exists(select 1 from public.package_definitions where code::text like '%germany' and is_active) then raise exception 'Germany activated by migration'; end if;
- if public.is_v1_output_entitled('germany','germany-lebenslauf') then raise exception 'Disabled package grant'; end if;
+ if (select count(*) from public.package_definitions where code::text like '%germany' and is_active)<>8 then
+   raise exception 'All eight Germany packages must be active'; end if;
+ if not public.is_v1_output_entitled('germany','germany-lebenslauf') then raise exception 'Active Germany entitlement missing'; end if;
  if public.is_v1_output_entitled('executive-transition-agency-distribution','germany-lebenslauf') then raise exception 'Legacy package silently expanded'; end if;
  if has_function_privilege('authenticated','public.apply_client_germany_intake(uuid,uuid,bigint,jsonb,uuid,uuid)','execute') then raise exception 'Browser Germany RPC privilege'; end if;
  update public.candidate_profiles set selected_package_code='germany' where id=p;
  select career_revision into rev from public.candidate_profiles where id=p;
+ update public.package_definitions set is_active=false where code='germany';
  rejected := false;
  begin perform public.apply_client_germany_intake(p,a,rev,payload,s,null); exception when others then rejected:=true; end;
- if not rejected then raise exception 'Disabled intake accepted'; end if;
- -- Explicit approval ONLY in this isolated synthetic database.
+ if not rejected then raise exception 'Temporarily deactivated package allowed intake'; end if;
+ -- Restore the approved test catalog after proving inactive-state denial.
  update public.package_definitions set is_active=true where code='germany';
  rejected := false;
  begin perform public.apply_client_germany_intake(p,'44444444-4444-4444-8444-444444444444',rev,payload,s,null); exception when others then rejected:=true; end;
