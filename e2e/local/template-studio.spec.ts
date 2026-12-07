@@ -1,0 +1,41 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+const APP = "http://127.0.0.1:3000";
+function fixture() {
+  if (process.env.ZEVANTAA_LOCAL_E2E !== "1" ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL !== "http://127.0.0.1:54321" ||
+    process.env.DEPLOYMENT_ENV !== "local" || process.env.SUPABASE_ACCESS_TOKEN) {
+    throw Error("Template Studio browser tests require disposable localhost-only Supabase");
+  }
+  return Object.fromEntries(readFileSync("output/local-e2e-credentials.env","utf8")
+    .trim().split("\n").map(line=>{
+      const pos=line.indexOf("=");return [line.slice(0,pos),line.slice(pos+1)];
+    }));
+}
+test("isolated admin can preview, save, stage and roll back a Global ATS Studio version",async({browser})=>{
+  const account=fixture();
+  expect(account.adminEmail).toMatch(/^zevantaa-e2e-admin-local-/u);
+  const context=await browser.newContext();
+  try {
+    const page=await context.newPage();
+    await page.goto(APP+"/login?portal=admin");
+    await page.locator('input[name="email"]').fill(account.adminEmail);
+    await page.locator('input[name="password"]').fill(account.adminPassword);
+    await page.locator('button[type="submit"]').click();
+    await expect(page).toHaveURL(/\/admin(?:\/|$)/u,{timeout:30000});
+    await page.goto(APP+"/admin/templates");
+    await expect(page.getByRole("heading",{name:"Document template versions"})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Global ATS template selection and rollback"})).toBeVisible();
+    await page.getByRole("button",{name:"Preview fictional PDF"}).click();
+    await expect(page.getByText(/Fictional PDF preview validated/)).toBeVisible({timeout:30000});
+    await page.getByRole("button",{name:"Save template draft"}).click();
+    await expect(page.getByText(/Immutable design draft saved/)).toBeVisible({timeout:30000});
+    await page.reload();
+    await page.getByRole("button",{name:"Select validated version"}).click();
+    await expect(page.getByRole("button",{name:"Selected version"})).toBeVisible({timeout:30000});
+    await page.getByRole("button",{name:"Restore built-in Global ATS template"}).click();
+    await expect(page.getByRole("button",{name:"Select validated version"})).toBeVisible({timeout:30000});
+    await expect(page.getByText(/Built-in renderer enforced/)).toBeVisible();
+  } finally { await context.close().catch(()=>{}); }
+});
