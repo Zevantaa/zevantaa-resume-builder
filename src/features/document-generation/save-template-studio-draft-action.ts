@@ -18,7 +18,7 @@ export async function saveTemplateStudioDraftAction(
   const actor = await requireApplicationRole("admin");
   // Fail closed on unexpected inputs, including submitted binary uploads. Only
   // the inert JSON manifest is accepted; a client does not select the actor.
-  if ([...form.keys()].some(key => key !== "manifest") ||
+  if ([...form.keys()].filter(key => !key.startsWith("$ACTION_")).some(key => key !== "manifest") ||
       form.getAll("manifest").length !== 1) {
     return { status: "error", message: "Only one template manifest is accepted." };
   }
