@@ -38,9 +38,12 @@ test("real local Auth: temporary-password first login cannot bypass onboarding i
     await expect(second).toHaveURL(/\/change-password/,{timeout:15000});
     console.log("Local E2E: second-tab password gate confirmed");
     try{
-      await page.getByLabel("New private password",{exact:true}).fill(fixture.permanent);
-      await page.getByLabel("Confirm new password",{exact:true}).fill(fixture.permanent);
-      await page.getByRole("button",{name:"Replace temporary password"}).click();
+      console.log("Local E2E: entering new password fields");
+      await page.locator('input[name="password"]').fill(fixture.permanent,{timeout:15000});
+      await page.locator('input[name="confirmation"]').fill(fixture.permanent,{timeout:15000});
+      console.log("Local E2E: submitting password replacement");
+      await page.getByRole("button",{name:"Replace temporary password"}).click({timeout:15000});
+      console.log("Local E2E: password replacement submitted");
     }catch{throw Error("Local password-change form interaction failed");}
     console.log("Local E2E: checking password replacement continuity");
     await expect(page).toHaveURL(/\/client\/onboarding/,{timeout:15000});
