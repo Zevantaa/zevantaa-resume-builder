@@ -1,3 +1,5 @@
+import { loadApprovedPackageCodes } from "@/features/document-generation/approved-package-service";
+import { packageAllowsOutput } from "@/features/document-generation/package-routing";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -7,7 +9,7 @@ import { loadAdminCandidateProfile } from "@/features/document-generation/admin-
 import { calculateIndicativeAtsScore } from "@/features/document-generation/indicative-ats-score";
 import { IndicativeAtsPanel } from "@/features/document-generation/indicative-ats-panel";
 import { mapCandidateProfileToDocumentData } from "@/features/document-generation/profile-mapper";
-import { packageAllowsOutput } from "@/features/document-generation/package-routing";
+
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +20,8 @@ export default async function AdminGlobalAtsPage({ params }: PageProps<"/admin/c
   if (!profile) notFound();
   const mapping = mapCandidateProfileToDocumentData(profile, "resume");
   const score = calculateIndicativeAtsScore(mapping);
-  const entitled = packageAllowsOutput(profile.selectedPackage, "global-ats-resume");
+  const approved = await loadApprovedPackageCodes(profile.selectedPackage);
+  const entitled = packageAllowsOutput(profile.selectedPackage, "global-ats-resume", approved);
 
   return <div className="dashboard-page admin-v8-generator"><div className="layout-container-readable layout-stack admin-v8-generator-body">
     <header className="layout-stack">
