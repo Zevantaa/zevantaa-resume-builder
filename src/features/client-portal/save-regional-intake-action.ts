@@ -9,7 +9,7 @@ export type RegionalActionState = { status: "idle" | "success" | "error" | "stal
 
 export async function saveRegionalIntakeAction(_previous: RegionalActionState, form: FormData): Promise<RegionalActionState> {
   const actor = await requireApplicationRole("client");
-  if ([...form.keys()].some((key) => !["regionalData", "revision", "sourceId", "photoId"].includes(key))) {
+  if ([...form.keys()].filter((key) => !key.startsWith("$ACTION_")).some((key) => !["regionalData", "revision", "sourceId", "photoId"].includes(key))) {
     return { status: "error", message: "This form contains an unsupported field." };
   }
   const raw = form.get("regionalData");
