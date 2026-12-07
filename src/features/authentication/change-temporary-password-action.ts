@@ -14,7 +14,7 @@ export async function changeTemporaryPasswordAction(
   _previous: ChangeTemporaryPasswordState,
   formData: FormData,
 ): Promise<ChangeTemporaryPasswordState> {
-  const actor = await requireApplicationRole("client");
+  const actor = await requireApplicationRole("client", { allowPasswordChange: true });
   if (!actor.mustChangePassword || !actor.userId) {
     return { ok: false, message: "This account does not require a temporary-password change." };
   }

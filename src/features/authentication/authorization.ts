@@ -78,6 +78,7 @@ export const getAuthContext = cache(loadAuthContext);
 
 export async function requireApplicationRole(
   expectedRole: ApplicationRole,
+  options: { allowPasswordChange?: boolean } = {},
 ) {
   const authContext = await getAuthContext();
 
@@ -92,6 +93,9 @@ export async function requireApplicationRole(
     redirect(`/access-denied?portal=${expectedRole}`);
   }
 
+  if (expectedRole === "client" && authContext.mustChangePassword && !options.allowPasswordChange) {
+    redirect("/change-password");
+  }
   return authContext;
 }
 
