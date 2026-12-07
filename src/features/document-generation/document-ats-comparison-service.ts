@@ -6,6 +6,7 @@ import { OUTPUT_TITLES } from "@/features/client-portal/client-dashboard-view";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 import type { AtsScoreBreakdown } from "./indicative-ats-score";
+import { evaluateAtsQualityGate, type AtsQualityGate } from "./ats-quality-gate";
 
 export type DocumentAssessmentState = {
   status: "missing" | "pending" | "processing" | "ready" | "unavailable" | "failed";
@@ -20,6 +21,7 @@ export type DocumentAtsVariant = {
   optimized: DocumentAssessmentState & { label: string; version: number };
   compatible: boolean;
   delta: number | null;
+  qualityGate: AtsQualityGate;
   improvements: { dimension: string; label: string; before: number; after: number; delta: number; explanation: string }[];
 };
 
@@ -82,6 +84,14 @@ async function loadForProfile(profileId: string): Promise<DocumentAtsComparisonV
         version: document.version_number,
       },
       compatible,
+      qualityGate: evaluateAtsQualityGate({
+        generatedStatus: optimized.status,
+        generatedScore: optimized.score,
+        generatedAlgorithmVersion: optimized.algorithmVersion,
+        originalStatus: original.status,
+        originalScore: original.score,
+        originalAlgorithmVersion: original.algorithmVersion,
+      }),
       delta: compatible && original.score !== null && optimized.score !== null
         ? optimized.score - original.score : null,
       improvements: compatible ? optimized.breakdown.flatMap((item) => {
