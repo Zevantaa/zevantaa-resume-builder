@@ -27,7 +27,9 @@ export function regionalReadiness(packageCode: string, intake: RegionalIntake | 
 export function onboardingStage(input: { source: boolean; sourceConfirmed: boolean; processing: boolean;
   regionalMissing: readonly string[]; confirmed: boolean }): OnboardingStage {
   if (!input.source) return "upload";
-  if (input.processing) return "processing";
+  // A source explicitly confirmed by an authorized client/admin cannot be
+  // blocked by an older still-pending extraction job for the same file.
+  if (!input.sourceConfirmed && input.processing) return "processing";
   if (!input.sourceConfirmed) return "review";
   if (input.regionalMissing.length) return "regional";
   return input.confirmed ? "complete" : "confirm";
