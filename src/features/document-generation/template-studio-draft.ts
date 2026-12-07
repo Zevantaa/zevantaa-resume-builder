@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { TEMPLATE_REFERENCE_STATUS } from "./template-version";
+import { TEMPLATE_REFERENCE_STATUS } from "./template-version.ts";
 import type { PdfOutputKind } from "./pdf/pdf-filename";
 
 /**
