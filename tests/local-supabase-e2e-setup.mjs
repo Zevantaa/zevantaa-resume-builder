@@ -48,6 +48,17 @@ const linked=await db.from("user_roles").insert({
   user_id:userId,role_code:"client",candidate_profile_id:profileId,account_status:"active",
 });
 assert.ifError(linked.error);
+// Verify the exact browser credentials against real local GoTrue before UI testing.
+// A failing preflight is an authentication/fixture defect, not a browser redirect defect.
+const anonymous=createClient(url,settings.ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+const signedIn=await anonymous.auth.signInWithPassword({email,password:tempPassword});
+assert.ifError(signedIn.error);
+assert.equal(signedIn.data.user?.id,userId,"Local password sign-in returned a different user");
+assert.equal(signedIn.data.user?.app_metadata?.must_change_password,true,
+  "Temporary-password claim missing from local sign-in result");
+assert.ifError((await anonymous.auth.signOut()).error);
+console.log("PASS: exact temporary credentials and mandatory-change claim verified with local GoTrue");
+
 mkdirSync("output",{recursive:true});
 writeFileSync("output/local-e2e-credentials.env", [
   `email=${email}`,`temporary=${tempPassword}`,`permanent=${newPassword}`,
