@@ -113,3 +113,6 @@ const staleConsent=session(`select coalesce(public.apply_client_regional_intake_
 await replacement;
 assert.equal(await staleConsent,'STALE');
 console.log('PASS EU photo: independent consent, ownership/current-file guards, idempotent saves, replacement/revocation, historical preservation and concurrent stale save rejection');
+
+sql(readFileSync('tests/template-studio-postgres-fixture.sql', 'utf8'));
+console.log('PASS Template Studio: admin-only private draft, immutable rows, no client access');
