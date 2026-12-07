@@ -3,13 +3,26 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-const psql = 'C:/Program Files/PostgreSQL/17/bin/psql.exe';
+// The only supported targets are the preexisting local Windows fixture and
+// the disposable postgres:17 GitHub Actions service on runner localhost:55439.
+// Never accept host, port or connection string from env.
+const githubFixture = process.platform === 'linux' && process.env.CI === 'true' &&
+  process.env.ZEVANTAA_ISOLATED_PG17 === '1';
+assert.ok(process.platform === 'win32' || githubFixture,
+  'Refusing database rehearsal outside approved local synthetic fixtures');
+const psql = githubFixture ? 'psql' : 'C:/Program Files/PostgreSQL/17/bin/psql.exe';
 const database = `onboarding_test_${Date.now()}`;
 const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith('PG')));
 const identity = spawnSync(psql, ['-X','-h','127.0.0.1','-p','55439','-U','postgres','-d','postgres','-Atc','show data_directory'], {encoding:'utf8',env:environment});
 assert.equal(identity.status, 0, 'The isolated test cluster must be running');
 const normalize = value => path.resolve(value.trim()).replaceAll('\\','/').toLowerCase();
-assert.equal(normalize(identity.stdout), normalize('output/onboarding-pg'), 'Refusing a PostgreSQL instance outside the dedicated synthetic fixture directory');
+if (githubFixture) {
+  assert.equal(identity.stdout.trim(), '/var/lib/postgresql/data',
+    'Refusing a PostgreSQL instance outside disposable postgres:17 container');
+} else {
+  assert.equal(normalize(identity.stdout), normalize('output/onboarding-pg'),
+    'Refusing a PostgreSQL instance outside the dedicated synthetic fixture directory');
+}
 function sql(input) {
   const result = spawnSync(psql, ['-X', '-h', '127.0.0.1', '-p', '55439', '-U', 'postgres', '-d', database, '-v', 'ON_ERROR_STOP=1'], {
     input, encoding: 'utf8', env: environment,
