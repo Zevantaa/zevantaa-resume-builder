@@ -35,7 +35,7 @@ export async function saveTemplateStudioDraftAction(
     revalidatePath("/admin/templates");
     return {
       status: "success",
-      message: "Immutable design draft saved. Preview and publishing remain disabled.",
+      message: "Immutable design draft saved. Fictional PDF preview is available; publishing is not yet enabled.",
       draftId: snapshot.id,
     };
   } catch (error) {
