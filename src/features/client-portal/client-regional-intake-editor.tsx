@@ -57,7 +57,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
     setEu({ cefr: rows });
   };
   const addCefr = () => setEu({ cefr: [...(draft.eu?.cefr ?? []), {
-    language: "", listening: "A1", reading: "A1", spokenInteraction: "A1", spokenProduction: "A1", writing: "A1",
+    language: "", listening: "" as CefrLevel, reading: "" as CefrLevel, spokenInteraction: "" as CefrLevel, spokenProduction: "" as CefrLevel, writing: "" as CefrLevel,
   }] });
   return <form action={action} className="layout-stack regional-intake-form">
     <input name="revision" type="hidden" value={revision} />
@@ -118,6 +118,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
         <div className="regional-field-grid">{axes.map(({ key, label }) =>
           <label className="regional-field" htmlFor={`cefr-${index}-${key}`} key={key}><span>{label}</span>
             <select id={`cefr-${index}-${key}`} value={row[key]} onChange={(event) => setCefr(index, { [key]: event.target.value })}>
+              <option value="">Choose your assessed level</option>
               {levels.map((level) => <option key={level} value={level}>{level}</option>)}
             </select></label>)}</div>
         <button type="button" onClick={() => setEu({ cefr: draft.eu?.cefr?.filter((_, position) => position !== index) })}>Remove language</button>

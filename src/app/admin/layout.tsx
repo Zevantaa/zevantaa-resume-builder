@@ -13,6 +13,8 @@ const navigation: readonly DashboardNavigationItem[] = [
   { href: "/admin/clients/new", label: "Create client" },
   { href: "/admin/documents", label: "Documents" },
   { href: "/admin/workflow", label: "Workflow" },
+  { href: "/admin/onboarding", label: "Onboarding" },
+  { href: "/admin/templates", label: "Template library" },
   { href: "/admin/appearance", label: "Appearance" },
 ];
 

@@ -1,0 +1,42 @@
+import "server-only";
+import { cache } from "react";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { resolveLinkedClientProfile } from "./contact-profile-service";
+import { onboardingStage, regionalReadiness } from "./onboarding-state";
+import type { RegionalIntake } from "@/types/regional-intake";
+import { packageAllowsOutput } from "@/features/document-generation/package-routing";
+
+export const getClientOnboarding = cache(async () => {
+  const linked = await resolveLinkedClientProfile();
+  if (!linked) throw new Error("Linked client unavailable.");
+  const db = createSupabaseAdminClient();
+  const { data: p, error } = await db.from("candidate_profiles")
+    .select("career_revision, existing_resume_file_id, gcc_photo_file_id, selected_package_code, regional_intake, onboarding_confirmed_revision, onboarding_confirmed_source, onboarding_confirmed_photo, onboarding_confirmed_package")
+    .eq("id", linked.profileId).is("archived_at", null).single();
+  if (error || !p) throw new Error("Onboarding status is unavailable. Please try again.");
+  const { data: jobs, error: jobError } = await db.from("resume_processing_jobs")
+    .select("status,input_confirmed_at").eq("candidate_profile_id", linked.profileId)
+    .eq("source_file_id", p.existing_resume_file_id ?? "00000000-0000-0000-0000-000000000000");
+  if (jobError) throw new Error("Resume processing status is unavailable.");
+  const regionalMissing = regionalReadiness(p.selected_package_code, p.regional_intake as RegionalIntake);
+  if (packageAllowsOutput(p.selected_package_code, "gcc-resume")) {
+    const languages = await db.from("profile_languages").select("id")
+      .eq("candidate_profile_id", linked.profileId).is("archived_at", null).limit(1);
+    if (languages.error) throw new Error("Language readiness is unavailable.");
+    if (!languages.data?.length) regionalMissing.push("Add at least one language and proficiency in your career profile.");
+  }
+  // Completed legacy sources still require the new explicit snapshot confirmation.
+  const reviews = await db.from("profile_resume_reviews").select("id")
+    .eq("candidate_profile_id", linked.profileId)
+    .eq("source_file_id", p.existing_resume_file_id ?? "00000000-0000-0000-0000-000000000000")
+    .in("review_mode", ["client-confirmed", "admin-confirmed"]).limit(1);
+  if (reviews.error) throw new Error("Source review status is unavailable.");
+  const sourceConfirmed = (jobs ?? []).some(j => j.status === "completed") || Boolean(reviews.data?.length);
+  const confirmed = p.onboarding_confirmed_revision === p.career_revision &&
+    p.onboarding_confirmed_source === p.existing_resume_file_id &&
+    p.onboarding_confirmed_photo === p.gcc_photo_file_id && p.onboarding_confirmed_package === p.selected_package_code;
+  return { profileId: linked.profileId, revision: p.career_revision as number, regionalMissing,
+    sourceId: p.existing_resume_file_id as string | null, photoId: p.gcc_photo_file_id as string | null, packageCode: p.selected_package_code as string,
+    stage: onboardingStage({ source: Boolean(p.existing_resume_file_id), sourceConfirmed,
+      processing: (jobs ?? []).some(j => ["pending", "processing"].includes(j.status)), regionalMissing, confirmed }) };
+});

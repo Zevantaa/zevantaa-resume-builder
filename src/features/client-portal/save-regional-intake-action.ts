@@ -1,12 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
-
 import { requireApplicationRole } from "@/features/authentication/authorization";
-import { processDocumentRegenerationJobs } from "@/features/document-generation/document-regeneration-service";
-
-import { resolveLinkedClientProfile } from "./contact-profile-service";
 import { RegionalIntakeValidationError } from "./regional-intake-validation";
 import { saveCurrentClientRegionalIntake } from "./regional-intake-service";
 
@@ -29,16 +24,9 @@ export async function saveRegionalIntakeAction(_previous: RegionalActionState, f
     const result = await saveCurrentClientRegionalIntake(JSON.parse(raw), revision);
     if (result === "stale") return { status: "stale", message: "Your profile changed. Refresh and review the latest facts before saving." };
     if (result === "missing") return { status: "error", message: "Your linked profile is unavailable. Contact Zevantaa support." };
-    try {
-      const linked = await resolveLinkedClientProfile();
-      if (linked) after(async () => {
-        try { await processDocumentRegenerationJobs(linked.profileId, actor.userId!, 1); }
-        catch { /* Durable jobs remain queued for the worker. */ }
-      });
-    } catch { /* The committed regional facts remain authoritative. */ }
     revalidatePath("/client", "layout");
     revalidatePath("/admin", "layout");
-    return { status: "success", message: "Verified regional details saved. Entitled documents will update automatically.", savedAt: Date.now() };
+    return { status: "success", message: "Regional details saved. Review your latest profile and explicitly confirm generation in onboarding.", savedAt: Date.now() };
   } catch (error) {
     if (error instanceof RegionalIntakeValidationError || error instanceof SyntaxError) {
       return { status: "error", message: error instanceof RegionalIntakeValidationError ? error.message : "Regional details are invalid." };

@@ -6,6 +6,7 @@ import type { RegionalIntake } from "@/types/regional-intake";
 import { getCurrentClientCareerProfile } from "./career-profile-service";
 import { resolveLinkedClientProfile } from "./contact-profile-service";
 import { validateRegionalIntake } from "./regional-intake-validation";
+import { packageAllowsOutput } from "@/features/document-generation/package-routing";
 
 export type RegionalSaveResult = "saved" | "stale" | "missing";
 
@@ -17,6 +18,12 @@ export async function saveCurrentClientRegionalIntake(value: unknown, revision: 
   const snapshot = await getCurrentClientCareerProfile();
   if (!snapshot || snapshot.profile.id !== linked.profileId) return "missing";
   if (snapshot.revision !== revision) return "stale";
+  if ((intake.gcc && !packageAllowsOutput(snapshot.profile.selectedPackage, "gcc-resume") &&
+        JSON.stringify(intake.gcc) !== JSON.stringify(snapshot.profile.regionalIntake?.gcc)) ||
+      (intake.eu && !packageAllowsOutput(snapshot.profile.selectedPackage, "europass-eu-resume") &&
+        JSON.stringify(intake.eu) !== JSON.stringify(snapshot.profile.regionalIntake?.eu))) {
+    throw new Error("These regional details are not included in the assigned package.");
+  }
   const educationIds = new Set(snapshot.profile.education.map((item) => item.id));
   if (intake.eu?.eqf?.some((item) => !educationIds.has(item.educationId))) {
     throw new Error("An EQF entry must refer to a current qualification in your profile.");

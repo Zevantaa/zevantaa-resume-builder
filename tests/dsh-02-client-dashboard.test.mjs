@@ -38,6 +38,11 @@ const generatedId = "44444444-4444-4444-8444-444444444444";
 const documentId = "55555555-5555-4555-8555-555555555555";
 const pdfBytes = Buffer.from("%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n");
 const stem = buildPdfFilename({ candidateName: "Rohan Kapoor", output: "global-ats-resume" }).replace(/\.pdf$/, "");
+test("unconfirmed onboarding blocks download before private storage access", async () => {
+  const state = setup(); state.onboardingConfirmed = false;
+  assert.equal(await downloadCurrentClientDocument(documentId), null);
+  assert.equal(state.downloaded.length, 0);
+});
 const score = { status: "ready", score: 42, benchmark: 90, band: "below-benchmark", breakdown: [], suggestions: [] };
 const summary = (packageCode) => ({ fullName: "Rohan Kapoor", primaryEmail: "rohan@example.invalid",
   mobileNumber: "+910000000000", whatsappNumber: null, packageName: "Ignored database label", packageCode, targetMarkets: [] });
@@ -69,6 +74,7 @@ function setup() {
     profile_resume_reviews: state.reviews, document_records: state.documents,
     document_regeneration_jobs: [], resume_processing_jobs: [] };
   state.db = {
+    rpc: async (name) => ({ data: name === "client_generation_confirmed" && state.onboardingConfirmed !== false, error: null }),
     from(table) {
       const filters = [];
       const query = {

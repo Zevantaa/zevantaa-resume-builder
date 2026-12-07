@@ -17,6 +17,8 @@ export async function downloadCurrentClientDocument(documentId: string): Promise
   const linked = await resolveLinkedClientProfile();
   if (!linked || !UUID.test(documentId)) return null;
   const db = createSupabaseAdminClient();
+  const confirmed = await db.rpc("client_generation_confirmed", { p_profile_id: linked.profileId });
+  if (confirmed.error || confirmed.data !== true) return null;
   const { data: profile, error: profileError } = await db.from("candidate_profiles")
     .select("selected_package_code, career_revision").eq("id", linked.profileId)
     .is("archived_at", null).maybeSingle();
