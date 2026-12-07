@@ -73,10 +73,83 @@ const adminRole=await db.from("user_roles").insert({
 });
 assert.ifError(adminRole.error);
 
+// A second, separately confirmed fictional client enables a genuine end-to-end
+// admin PDF publication test. The temporary-password client above is untouched.
+const deliveryId=randomUUID();
+const deliverySourceId=randomUUID();
+const deliveryEmail=`zevantaa-e2e-delivery-${suffix}@example.invalid`;
+const deliveryPassword=`ZevantaaDelivery-${randomUUID()}`;
+const deliveryAccount=await db.auth.admin.createUser({
+  email:deliveryEmail,password:deliveryPassword,email_confirm:true,
+  app_metadata:{must_change_password:false},
+});
+assert.ifError(deliveryAccount.error);
+const deliveryUserId=deliveryAccount.data.user?.id;
+assert.ok(deliveryUserId);
+const deliveryProfile=await db.from("candidate_profiles").insert({
+  id:deliveryId,full_name:"Mira Fictional Delivery",primary_email:deliveryEmail,
+  mobile_number:"+910000000001",current_location:"Fictional City",
+  relocation_preference:"not-specified",selected_package_code:packageCode,
+  target_markets:["indian-domestic"],professional_summary:
+    "Fictional analyst experienced in process improvement, reporting and coordinated project delivery.",
+  regional_intake:{version:1,global:{market:"india",targetJobTitle:"Operations Analyst"}},
+});
+assert.ifError(deliveryProfile.error);
+assert.ifError((await db.from("user_roles").insert({
+  user_id:deliveryUserId,role_code:"client",
+  candidate_profile_id:deliveryId,account_status:"active",
+})).error);
+assert.ifError((await db.from("profile_work_experiences").insert({
+  candidate_profile_id:deliveryId,sort_order:0,employer_name:"Example Fictional Company",
+  job_title:"Operations Analyst",start_date:"2023-01",is_current_role:true,
+  description:"Owned fictional process reporting, quality improvements and project coordination.",
+  highlights:["Designed documented workflows","Produced weekly operational reporting"],
+})).error);
+assert.ifError((await db.from("profile_skills").insert({
+  candidate_profile_id:deliveryId,sort_order:0,name:"Operations Reporting",
+})).error);
+const sourceKey=`${deliveryId}/source-resume/${deliverySourceId}.pdf`;
+const sourceBytes=Buffer.from("%PDF-1.4\\n1 0 obj<</Type/Catalog>>endobj\\nstartxref\\n9\\n%%EOF\\n");
+assert.ifError((await db.storage.from("candidate-intake-private").upload(
+  sourceKey,sourceBytes,{contentType:"application/pdf",upsert:false}
+)).error);
+assert.ifError((await db.from("file_records").insert({
+  id:deliverySourceId,candidate_profile_id:deliveryId,purpose:"source-resume",
+  original_file_name:"fictional-delivery-source.pdf",
+  stored_file_name:deliverySourceId+".pdf",mime_type:"application/pdf",
+  file_extension:"pdf",size_bytes:sourceBytes.length,
+  storage_bucket_name:"candidate-intake-private",storage_object_key:sourceKey,
+  access_level:"private",status:"available",version_number:1,
+})).error);
+assert.ifError((await db.from("candidate_profiles").update({
+  existing_resume_file_id:deliverySourceId,
+}).eq("id",deliveryId)).error);
+assert.ifError((await db.from("profile_resume_reviews").insert({
+  candidate_profile_id:deliveryId,source_file_id:deliverySourceId,
+  extractor:"pdfjs-dist",normalized_text_sha256:"a".repeat(64),
+  approved_entries:[{source:"fictional-local-qa"}],approved_entry_count:1,
+  confirmed_by_user_id:adminId,review_mode:"admin-confirmed",
+})).error);
+const deliveryRevision=await db.from("candidate_profiles")
+  .select("career_revision,gcc_photo_file_id,selected_package_code")
+  .eq("id",deliveryId).single();
+assert.ifError(deliveryRevision.error);
+const accepted=await db.rpc("confirm_client_onboarding",{
+  p_profile_id:deliveryId,p_actor_id:deliveryUserId,
+  p_revision:deliveryRevision.data.career_revision,
+  p_source:deliverySourceId,
+  p_photo:deliveryRevision.data.gcc_photo_file_id,
+  p_package:deliveryRevision.data.selected_package_code,
+});
+assert.ifError(accepted.error);
+assert.equal(accepted.data,true,"Fictional document client confirmation must succeed");
+console.log("PASS: fictional local delivery client, verified source and snapshot confirmation");
+
 mkdirSync("output",{recursive:true});
 writeFileSync("output/local-e2e-credentials.env", [
   `email=${email}`,`temporary=${tempPassword}`,`permanent=${newPassword}`,
   `userId=${userId}`,`profileId=${profileId}`,
   `adminEmail=${adminEmail}`,`adminPassword=${adminPassword}`,
+  `deliveryUserId=${deliveryUserId}`,`deliveryProfileId=${deliveryId}`,
 ].join("\n"),{mode:0o600});
 console.log("PASS: synthetic client profile, linked Auth user and temporary password flag created locally");
