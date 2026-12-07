@@ -36,8 +36,7 @@ export async function saveTemplateStudioDraft(input: unknown): Promise<StudioDra
     if (result.error || !result.data ||
         result.data.content_hash !== snapshot.contentHash ||
         result.data.output_kind !== snapshot.manifest.outputKind ||
-        result.data.status !== "draft" ||
-        JSON.stringify(result.data.manifest) !== JSON.stringify(snapshot.manifest)) {
+        result.data.status !== "draft") {
       throw new Error("Existing template snapshot did not match the requested draft.");
     }
   }
