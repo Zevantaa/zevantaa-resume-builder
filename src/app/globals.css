@@ -2412,3 +2412,6 @@ form[aria-busy="true"] .auth-submit::after {
  .client-doc-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
  .client-doc-tabs a { padding: .7rem .3rem; text-align: center; }
 }
+
+.client-doc-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
+.client-doc-actions a { flex: 1; text-align: center; min-width: 7.5rem; }
