@@ -116,3 +116,15 @@ console.log('PASS EU photo: independent consent, ownership/current-file guards, 
 
 sql(readFileSync('tests/template-studio-postgres-fixture.sql', 'utf8'));
 console.log('PASS Template Studio: admin-only private draft, immutable rows, no client access');
+const studioHead=Number(await session("select max(id) from public.template_studio_activation_events where output_kind='global-ats-resume';"));
+assert.ok(studioHead>0);
+const studioActor='abababab-abab-4bab-8bab-abababababab';
+const studioDraft='studio-draft-sha256-'+ 'a'.repeat(64);
+const studioRecord=`select public.record_template_studio_activation('global-ats-resume','${studioDraft}',${studioHead},'${studioActor}');`;
+const concurrentStudio=await Promise.allSettled([session(studioRecord),session(studioRecord)]);
+assert.equal(concurrentStudio.filter(item=>item.status==='fulfilled').length,1,
+  'Exactly one concurrent Studio activation must win the version check');
+assert.equal(concurrentStudio.filter(item=>item.status==='rejected').length,1,
+  'Stale concurrent Studio activation must fail closed');
+console.log('PASS Studio activation concurrency: one winner, stale writer denied, no historical overwrite');
+
