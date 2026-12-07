@@ -13,7 +13,7 @@ import { normalizeSkillName } from "./skill-name";
 
 const initialState: CareerActionState = { status: "idle", message: "" };
 const PROFICIENCIES = ["basic", "conversational", "professional-working", "fluent", "native-or-bilingual"];
-type EditorSection = "summary" | CareerSection | "additional";
+export type EditorSection = "summary" | CareerSection | "additional";
 const NAV: { id: EditorSection; label: string }[] = [
   { id: "summary", label: "Summary" }, { id: "workExperience", label: "Work Experience" },
   { id: "skills", label: "Skills" }, { id: "education", label: "Education" },
@@ -68,12 +68,12 @@ function CareerFields({ row, fields, prefix, disabled, onChange }: {
   })}</div>;
 }
 
-export function ClientCareerEditor({ initial, revision, skillLibrary }: {
-  initial: CareerDraft; revision: number; skillLibrary: string[];
+export function ClientCareerEditor({ initial, revision, skillLibrary, initialSection = "summary" }: {
+  initial: CareerDraft; revision: number; skillLibrary: string[]; initialSection?: EditorSection;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<CareerDraft>(initial);
-  const [section, setSection] = useState<EditorSection>("summary");
+  const [section, setSection] = useState<EditorSection>(initialSection);
   const [selected, setSelected] = useState<string | null>(null);
   const [skillSearch, setSkillSearch] = useState("");
   const [customSkill, setCustomSkill] = useState("");
