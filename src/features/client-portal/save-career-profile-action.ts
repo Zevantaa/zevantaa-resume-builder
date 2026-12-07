@@ -14,7 +14,7 @@ export type CareerActionState = { status: "idle" | "success" | "error" | "stale"
 
 export async function saveCareerProfileAction(_previous: CareerActionState, formData: FormData): Promise<CareerActionState> {
   const actor = await requireApplicationRole("client");
-  if ([...formData.keys()].some((key) => key !== "careerData" && key !== "revision")) {
+  if ([...formData.keys()].filter((key) => !key.startsWith("$ACTION_")).some((key) => key !== "careerData" && key !== "revision")) {
     return { status: "error", message: "This form contains a field that cannot be changed here. Refresh and try again." };
   }
   const raw = formData.get("careerData");
