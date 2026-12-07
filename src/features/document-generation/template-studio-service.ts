@@ -102,6 +102,11 @@ export async function stageStudioGlobalAtsActivation(
     if (manifest.outputKind !== "global-ats-resume") {
       throw new Error("Template output classification changed.");
     }
+    // Publishing is never based on schema validation alone: render real
+    // fictional PDF bytes, verify paper bounds, text and sample watermark.
+    const { renderAndValidateStudioPreview } = await import(
+      "./template-studio-preview-validation");
+    await renderAndValidateStudioPreview(manifest);
   }
   const { data, error } = await db.rpc("record_template_studio_activation", {
     p_output_kind: "global-ats-resume",
