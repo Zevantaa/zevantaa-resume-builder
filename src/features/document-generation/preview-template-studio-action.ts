@@ -17,7 +17,7 @@ export async function previewTemplateStudioAction(
 ): Promise<StudioPreviewState> {
   const actor = await requireApplicationRole("admin");
   if (form.getAll("manifest").length !== 1 ||
-      [...form.keys()].some(key => key !== "manifest")) {
+      [...form.keys()].filter(key => !key.startsWith("$ACTION_")).some(key => key !== "manifest")) {
     return { status: "error", message: "Only a single static JSON manifest is accepted." };
   }
   const source=form.get("manifest");
