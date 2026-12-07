@@ -17,25 +17,35 @@ test("real local Auth: temporary-password first login cannot bypass onboarding i
   const context=await browser.newContext();
   try{
     const page=await context.newPage();
+    console.log("Local E2E: opening login");
     await page.goto(APP+"/login?portal=client");
     try{
       await page.getByLabel("Email address",{exact:true}).fill(fixture.email);
       await page.getByLabel("Password",{exact:true}).fill(fixture.temporary);
       await page.locator('button[type="submit"]').click();
     }catch{throw Error("Synthetic local login form interaction failed");}
-    await expect(page).toHaveURL(/\/change-password/,{timeout:30000});
+    console.log("Local E2E: checking temporary-password redirect");
+    await expect(page).toHaveURL(/\/change-password/,{timeout:15000});
+    console.log("Local E2E: temporary-password redirect confirmed");
     const second=await context.newPage();
+    console.log("Local E2E: checking second-tab password gate");
     await second.goto(APP+"/client/documents");
-    await expect(second).toHaveURL(/\/change-password/);
+    await expect(second).toHaveURL(/\/change-password/,{timeout:15000});
+    console.log("Local E2E: second-tab password gate confirmed");
     try{
       await page.getByLabel("New private password",{exact:true}).fill(fixture.permanent);
       await page.getByLabel("Confirm new password",{exact:true}).fill(fixture.permanent);
       await page.getByRole("button",{name:"Replace temporary password"}).click();
     }catch{throw Error("Local password-change form interaction failed");}
-    await expect(page).toHaveURL(/\/client\/onboarding/,{timeout:30000});
+    console.log("Local E2E: checking password replacement continuity");
+    await expect(page).toHaveURL(/\/client\/onboarding/,{timeout:15000});
+    console.log("Local E2E: password replacement confirmed");
+    console.log("Local E2E: checking second-tab onboarding restriction");
     await second.goto(APP+"/client/ats");
-    await expect(second).toHaveURL(/\/client\/onboarding/);
+    await expect(second).toHaveURL(/\/client\/onboarding/,{timeout:15000});
+    console.log("Local E2E: onboarding restriction confirmed");
+    console.log("Local E2E: checking session reload");
     await page.reload();
     await expect(page.getByRole("heading",{name:"Build your verified career profile"})).toBeVisible();
-  }finally{await context.close();}
+  }finally{await context.close().catch(()=>{});}
 });
