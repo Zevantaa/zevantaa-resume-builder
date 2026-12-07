@@ -24,7 +24,6 @@ test("confirmed fictional client sees five clear navigation sections, document t
     await page.locator('input[name="email"]').fill(user.deliveryEmail);
     await page.locator('input[name="password"]').fill(user.deliveryPassword);
     await page.locator('button[type="submit"]').click();
-    await page.goto(APP+"/client");
     await expect(page).toHaveURL(APP+"/client",{timeout:30000});
     const nav=page.locator('nav[aria-label="Client navigation"]');
     try { await expect(nav.locator("a[href]")).toHaveCount(5,{timeout:8000}); }
