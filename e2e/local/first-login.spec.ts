@@ -52,11 +52,30 @@ test("real local Auth: temporary-password first login cannot bypass onboarding i
       console.log("Local E2E: password replacement submitted");
     }catch{throw Error("Local password-change form interaction failed");}
     console.log("Local E2E: checking password replacement continuity");
-    const feedback = await page.locator(".auth-form [role=alert], .auth-form [role=status]").allTextContents();
-    if (feedback.some(message => /could not|invalid|sign in|try again|did not|must/i.test(message))) {
-      throw new Error("Password-change form reported an error in isolated E2E; review auth state and session refresh.");
+    // The server may revoke the old refresh token on a password update. Both
+    // refresh-and-continue and explicitly signing in again are secure outcomes.
+    const success=page.getByText("Password updated. Your client workspace is ready.");
+    const failure=page.locator('.auth-form [role="alert"]');
+    try {
+      await expect(success).toBeVisible({timeout:15000});
+    } catch {
+      const messages=await failure.allTextContents();
+      throw new Error("Local password replacement did not report success; feedback="+
+        JSON.stringify(messages.map(value=>value.replaceAll(fixture.temporary,"[redacted]")
+          .replaceAll(fixture.permanent,"[redacted]").slice(0,240))));
     }
-    await expect(page).toHaveURL(/\/client\/onboarding/,{timeout:15000});
+    try {
+      await expect(page).toHaveURL(/\\/client\\/onboarding/,{timeout:10000});
+    } catch {
+      const reauthentication=page.getByText(/Your password changed, but the session could not refresh/);
+      await expect(reauthentication).toBeVisible({timeout:5000});
+      await page.getByRole("link",{name:"Sign in with your new password"}).click();
+      await expect(page).toHaveURL(/\\/login\\?portal=client/);
+      await page.locator('input[name="email"]').fill(fixture.email);
+      await page.locator('input[name="password"]').fill(fixture.permanent);
+      await page.locator('button[type="submit"]').click();
+      await expect(page).toHaveURL(/\\/client\\/onboarding/,{timeout:15000});
+    }
     console.log("Local E2E: password replacement confirmed");
     console.log("Local E2E: checking second-tab onboarding restriction");
     await second.goto(APP+"/client/ats");
