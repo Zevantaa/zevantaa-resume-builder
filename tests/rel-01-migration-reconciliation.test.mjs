@@ -4,11 +4,12 @@ import { compareMigrationHistory, readLocalMigrations } from "../scripts/check-m
 
 test("repository migration inventory is ordered and has no duplicate names or versions", () => {
   const local = readLocalMigrations();
-  assert.equal(local.length, 28);
+  assert.equal(local.length, 29);
   assert.equal(new Set(local.map((row) => row.name)).size, local.length);
   assert.equal(new Set(local.map((row) => row.version)).size, local.length);
-  assert.equal(local.at(-1).name, "germany_intake_and_publication");
-  assert.equal(local.at(-2).name, "germany_output_types");
+  assert.equal(local.at(-1).name, "europass_photo_consent");
+  assert.equal(local.at(-2).name, "germany_intake_and_publication");
+  assert.equal(local.at(-3).name, "germany_output_types");
 });
 
 test("DOC-13 recorded SQL is recognized as applied under its alternate version, not replayed", () => {

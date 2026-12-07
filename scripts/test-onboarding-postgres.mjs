@@ -97,3 +97,19 @@ await writer;
 assert.equal(await stale,'f','A confirmation waiting behind a profile change must reject the stale revision');
 assert.equal(await session(`select public.client_generation_confirmed('${profileId}');`),'f');
 console.log('PASS Germany concurrent sessions: duplicate confirmation, disjoint job claims, expired lease recovery and stale confirmation behind profile lock');
+sql(readFileSync('tests/eu-photo-postgres-fixture.sql','utf8'));
+const euRevision=Number(await session(`select career_revision from public.candidate_profiles where id='${profileId}';`));
+let euLock;
+const euLocked=new Promise(resolve=>{euLock=resolve;});
+const replacement=session(`begin;
+select id from public.candidate_profiles where id='${profileId}' for update;
+\u005cecho EU_PHOTO_LOCKED
+select pg_sleep(0.5);
+update public.candidate_profiles set gcc_photo_file_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' where id='${profileId}';
+commit;`, output=>{if(output.includes('EU_PHOTO_LOCKED'))euLock();});
+await Promise.race([euLocked,replacement.then(()=>{throw new Error('EU fixture lock marker missing');})]);
+const staleConsent=session(`select coalesce(public.apply_client_regional_intake_v1('${profileId}','${actorId}',${euRevision},
+'{"version":1,"eu":{"photoConsent":true,"photoFileId":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"}}')::text,'STALE');`);
+await replacement;
+assert.equal(await staleConsent,'STALE');
+console.log('PASS EU photo: independent consent, ownership/current-file guards, idempotent saves, replacement/revocation, historical preservation and concurrent stale save rejection');
