@@ -18,11 +18,16 @@ test("real local Auth: temporary-password first login cannot bypass onboarding i
   try{
     const page=await context.newPage();
     console.log("Local E2E: opening login");
-    await page.goto(APP+"/login?portal=client");
+    await page.goto(APP+"/login?portal=client",{waitUntil:"domcontentloaded",timeout:30000});
+    console.log("Local E2E: login document loaded");
     try{
-      await page.getByLabel("Email address",{exact:true}).fill(fixture.email);
-      await page.getByLabel("Password",{exact:true}).fill(fixture.temporary);
-      await page.locator('button[type="submit"]').click();
+      console.log("Local E2E: locating email control");
+      await page.locator('input[name="email"]').fill(fixture.email,{timeout:15000});
+      console.log("Local E2E: locating password control");
+      await page.locator('input[name="password"]').fill(fixture.temporary,{timeout:15000});
+      console.log("Local E2E: submitting login");
+      await page.locator('button[type="submit"]').click({timeout:15000});
+      console.log("Local E2E: login submitted");
     }catch{throw Error("Synthetic local login form interaction failed");}
     console.log("Local E2E: checking temporary-password redirect");
     await expect(page).toHaveURL(/\/change-password/,{timeout:15000});
