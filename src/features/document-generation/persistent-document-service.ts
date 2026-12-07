@@ -26,6 +26,8 @@ import { buildPrivacyMaskedEmployerResume } from "./privacy-masked-resume";
 import { mapCandidateProfileToDocumentData } from "./profile-mapper";
 import { calculateIndicativeAtsScore } from "./indicative-ats-score";
 import { V1_TEMPLATE_IMPLEMENTATION_VERSION } from "./template-version";
+import { getActiveStudioGlobalAtsManifest } from "./template-studio-service";
+import { applyStudioGlobalAtsLayout } from "./template-studio-global-ats-adapter";
 
 export const GENERATED_DOCUMENT_BUCKET = "candidate-documents-private";
 export const MAX_GENERATED_PDF_BYTES = 10 * 1024 * 1024;
@@ -84,7 +86,12 @@ async function buildOutput(profile: CandidateProfile, output: PersistedOutputKin
       output: "global-ats-resume", privacyMasked: true }) };
   }
   const filename = buildPdfFilename({ candidateName: profile.fullName, output: standard });
-  if (standard === "global-ats-resume") return { model: buildGlobalAtsResumeModel(mapping), filename };
+  if (standard === "global-ats-resume") {
+    const canonical = buildGlobalAtsResumeModel(mapping);
+    const active = await getActiveStudioGlobalAtsManifest();
+    if (!active) return { model: canonical, filename };
+    return { ...applyStudioGlobalAtsLayout(canonical, active.manifest, active.id), filename };
+  }
   if (standard.startsWith("domestic-resume-")) {
     const design = standard.slice("domestic-resume-".length) as DomesticDesignId;
     const result = buildDomesticResumeModel(mapping, design);
