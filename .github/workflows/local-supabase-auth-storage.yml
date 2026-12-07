@@ -65,11 +65,12 @@ jobs:
           echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
       - name: Create synthetic app client fixture
         run: node tests/local-supabase-e2e-setup.mjs
-      - name: Start local Next.js and verify local-only origin
+      - name: Start optimized local Next.js build and verify local-only origin
         run: |
           set -eu
           mkdir -p output
-          nohup npm run dev -- --hostname 127.0.0.1 --port 3000 > output/next-local-e2e.log 2>&1 &
+          npm run build
+          nohup npm run start -- --hostname 127.0.0.1 --port 3000 > output/next-local-e2e.log 2>&1 &
           echo $! > output/next-local-e2e.pid
           for n in $(seq 1 80); do
             if curl --silent --fail --output /dev/null http://127.0.0.1:3000/login; then
