@@ -146,7 +146,7 @@ export default async function OnboardingPage({ searchParams }: {
       {state.stage === "regional" && <div className="smart-onboarding-content">
         <div className="smart-onboarding-remaining"><strong>What still needs your attention</strong>
           <ul>{state.regionalMissing.map((item,i)=><li key={i}>{item}</li>)}</ul></div>
-        {career && <ClientRegionalIntakeEditor key={career.revision}
+        {career && <ClientRegionalIntakeEditor onboardingMode key={career.revision}
           initial={career.profile.regionalIntake} revision={career.revision}
           education={career.profile.education} employment={career.profile.workExperience}
           sourceId={state.sourceId} photoId={state.photoId}
