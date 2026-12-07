@@ -85,7 +85,7 @@ test("real local Auth: temporary-password first login cannot bypass onboarding i
     console.log("Local E2E: password replacement confirmed");
     console.log("Local E2E: checking second-tab onboarding restriction");
     await second.goto(APP+"/client/ats");
-      await expect(page).toHaveURL(new RegExp("/client/onboarding"),{timeout:15000});
+    await expect(second).toHaveURL(new RegExp("/client/onboarding"),{timeout:15000});
     console.log("Local E2E: onboarding restriction confirmed");
     console.log("Local E2E: checking session reload");
     await page.reload();
