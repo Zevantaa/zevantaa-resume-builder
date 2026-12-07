@@ -1,6 +1,6 @@
 -- Fictional records only, used by the hardcoded-local rehearsal harness.
 insert into public.package_definitions(code,display_name,target_markets,resume_format_families,sort_order)
-values ('indian-domestic','Fictional Domestic',array['indian-domestic']::public.target_market[],array['global-ats','domestic']::public.resume_format_family[],1);
+values ('indian-domestic','Fictional Domestic',array['indian-domestic']::public.target_market[],array['global-ats','domestic']::public.resume_format_family[],1) on conflict (code) do nothing;
 insert into auth.users(id,raw_app_meta_data) values ('22222222-2222-4222-8222-222222222222','{"must_change_password":false}');
 insert into public.candidate_profiles(id,full_name,primary_email,mobile_number,current_location,relocation_preference,selected_package_code,target_markets,regional_intake)
 values ('11111111-1111-4111-8111-111111111111','Fictional QA','qa@example.invalid','+910000000000','Fictional city','not-specified','indian-domestic',array['indian-domestic']::public.target_market[],
