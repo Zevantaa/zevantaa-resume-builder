@@ -102,6 +102,17 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
         <Text id="gcc-nationality" label="Nationality" value={draft.gcc?.nationality} onChange={(value) => setGcc({ nationality: value })} />
         <Text id="gcc-visa" label="Verified visa or work status" value={draft.gcc?.visaWorkStatus} onChange={(value) => setGcc({ visaWorkStatus: value })} />
         <Text id="gcc-notice" label="Verified notice period" value={draft.gcc?.noticePeriod} onChange={(value) => setGcc({ noticePeriod: value })} />
+        <Text id="gcc-residence" label="Current country of residence (verified)" value={draft.gcc?.currentResidenceCountry} onChange={(value) => setGcc({ currentResidenceCountry: value })} />
+        <label className="regional-field" htmlFor="gcc-target-country"><span>Target GCC country (optional)</span>
+          <select id="gcc-target-country" value={draft.gcc?.targetGccCountry ?? ""}
+            onChange={(event) => setGcc({ targetGccCountry: (event.target.value || undefined) as NonNullable<RegionalIntake["gcc"]>["targetGccCountry"] })}>
+            <option value="">Not yet selected</option>
+            {([["uae", "United Arab Emirates"], ["saudi-arabia", "Saudi Arabia"], ["qatar", "Qatar"],
+              ["kuwait", "Kuwait"], ["bahrain", "Bahrain"], ["oman", "Oman"]] as const).map(([value, label]) =>
+              <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <Text id="gcc-relocation" label="Relocation or mobilization availability (candidate-confirmed)" value={draft.gcc?.relocationAvailability} onChange={(value) => setGcc({ relocationAvailability: value })} />
         <Text id="gcc-driving" label="Driving licence details" value={draft.gcc?.drivingLicence} onChange={(value) => setGcc({ drivingLicence: value })} />
         <Text id="gcc-personal" label="Optional personal information" value={draft.gcc?.maritalStatus} onChange={(value) => setGcc({ maritalStatus: value })} />
       </div>
