@@ -89,6 +89,11 @@ test("real local Auth: temporary-password first login cannot bypass onboarding i
     console.log("Local E2E: onboarding restriction confirmed");
     console.log("Local E2E: checking session reload");
     await page.reload();
-    await expect(page.getByRole("heading",{name:"Build your verified career profile"})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Your professional profile starts here"})).toBeVisible();
+    const steps=page.getByRole("list",{name:"Getting started progress"});
+    await expect(steps.locator("li")).toHaveCount(3);
+    await expect(page.getByRole("heading",{name:"Upload your existing resume"})).toBeVisible();
+    await expect(page.locator('input[name="resume"][type="file"]')).toBeVisible();
+    await expect(page.getByRole("button",{name:"Upload & continue"})).toBeDisabled();
   }finally{await context.close().catch(()=>{});}
 });
