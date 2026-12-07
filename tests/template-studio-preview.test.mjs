@@ -22,7 +22,7 @@ test("Preview model contains fictional facts, not arbitrary manifest-provided co
 });
 test("Different static output kinds do not introduce actual candidate facts",()=>{
   const a=buildTemplateStudioPreviewModel({...sample(),outputKind:"germany-anschreiben",
-    blocks:[{kind:"field",field:"letter.body"}]});
+    blocks:[{kind:"field",field:"letter.recipient"},{kind:"field",field:"letter.body"}]});
   assert.match(JSON.stringify(a.model),/Fictional Employer/);
   assert.equal(a.model.templateVersion,"studio-preview-only-v1");
 });
