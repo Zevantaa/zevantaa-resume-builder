@@ -1,5 +1,9 @@
 # Issues 17/18 and Draft PR 19 — implementation evidence
 
+## Release-review follow-up
+
+The latest release review was read. Real staging remains blocked by denied Supabase development-branch access. Added a production-rejecting staging preflight, authenticated preview identity endpoint and pinned Playwright first-login/multi-tab test. These tests are prepared; no real staging migration, Auth/Storage E2E run or screenshot is claimed. Setup, evidence boundaries and remaining matrix: `docs/STAGING_E2E_PR19.md`.
+
 7 December 2026. Branch: `feature/final-onboarding-experience`, continued from `1a53c56`. No production deployment, migration application or queue mutation.
 
 ## Implemented locally
