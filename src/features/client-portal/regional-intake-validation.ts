@@ -6,6 +6,7 @@ export class RegionalIntakeValidationError extends Error {
 }
 
 const MARKET = new Set<GlobalAtsMarket>(["india", "global-mnc", "usa", "canada", "uk", "australia"]);
+const GCC_COUNTRIES = new Set(["uae", "saudi-arabia", "qatar", "kuwait", "bahrain", "oman"]);
 const CEFR = new Set<CefrLevel>(["A1", "A2", "B1", "B2", "C1", "C2"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
@@ -71,16 +72,23 @@ export function validateRegionalIntake(value: unknown): RegionalIntake {
   }
 
   const gcc = optionalSection(source.gcc, ["nationality", "visaWorkStatus", "noticePeriod", "drivingLicence",
+    "currentResidenceCountry", "targetGccCountry", "relocationAvailability",
     "maritalStatus", "photoConsent"], "GCC");
   if (gcc) {
     if (gcc.photoConsent !== undefined && typeof gcc.photoConsent !== "boolean") {
       throw new RegionalIntakeValidationError("Photo consent must be explicit.");
+    }
+    if (gcc.targetGccCountry !== undefined && !GCC_COUNTRIES.has(String(gcc.targetGccCountry))) {
+      throw new RegionalIntakeValidationError("Choose a supported GCC destination country.");
     }
     result.gcc = {
       ...(optionalText(gcc.nationality, "Nationality", 100) ? { nationality: optionalText(gcc.nationality, "Nationality", 100) } : {}),
       ...(optionalText(gcc.visaWorkStatus, "Visa or work status", 200) ? { visaWorkStatus: optionalText(gcc.visaWorkStatus, "Visa or work status", 200) } : {}),
       ...(optionalText(gcc.noticePeriod, "GCC notice period", 120) ? { noticePeriod: optionalText(gcc.noticePeriod, "GCC notice period", 120) } : {}),
       ...(optionalText(gcc.drivingLicence, "Driving licence", 160) ? { drivingLicence: optionalText(gcc.drivingLicence, "Driving licence", 160) } : {}),
+      ...(optionalText(gcc.currentResidenceCountry, "Current country of residence", 100) ? { currentResidenceCountry: optionalText(gcc.currentResidenceCountry, "Current country of residence", 100) } : {}),
+      ...(gcc.targetGccCountry ? { targetGccCountry: gcc.targetGccCountry as NonNullable<RegionalIntake["gcc"]>["targetGccCountry"] } : {}),
+      ...(optionalText(gcc.relocationAvailability, "Relocation availability", 160) ? { relocationAvailability: optionalText(gcc.relocationAvailability, "Relocation availability", 160) } : {}),
       ...(optionalText(gcc.maritalStatus, "Optional personal information", 80) ? { maritalStatus: optionalText(gcc.maritalStatus, "Optional personal information", 80) } : {}),
       ...(gcc.photoConsent === true ? { photoConsent: true } : {}),
     };
