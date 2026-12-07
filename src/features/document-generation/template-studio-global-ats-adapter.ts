@@ -1,6 +1,6 @@
 import type { PdfDocumentModel, PdfSection } from "./pdf/pdf-model";
 import type { PdfThemeOverrides } from "./pdf/pdf-theme";
-import { validateStudioDraft, type StudioField } from "./template-studio-draft";
+import { validateStudioDraft, type StudioField } from "./template-studio-draft.ts";
 
 /**
  * Global ATS Studio V1 is a safe layout adapter, NOT a second resume parser.
