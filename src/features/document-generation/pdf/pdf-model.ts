@@ -44,6 +44,9 @@ export type PdfIdentityStyle =
   | "cover-letter";
 
 export type PdfBlock =
+  | { kind: "germany-identity"; name: string; headline: string; contact: string[]; details: string[]; photoDataUri?: string }
+  | { kind: "germany-entry"; date?: string; title: string; subtitle?: string; description?: string; bullets?: string[] }
+  | { kind: "germany-letter-heading"; name: string; contact: string; recipientLines: string[]; cityDate: string }
   | { kind: "gcc-identity"; name: string; headline?: string; details: string[]; photoDataUri?: string }
   | { kind: "european-identity"; name: string; contact: string[]; context: string[] }
   | { kind: "premium-identity"; style: PdfIdentityStyle; name: string; headline?: string; contact: string[] }

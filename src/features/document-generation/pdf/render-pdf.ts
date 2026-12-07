@@ -138,6 +138,51 @@ function entryBody(block: Extract<PdfBlock, { kind: "entry" }>, theme: PdfTheme,
 
 function renderBlock(block: PdfBlock, theme: PdfTheme, key: string): ReactNode {
   const type = theme.typography;
+  if (block.kind === "germany-identity") {
+    return jsx(View, { wrap: false, style: { flexDirection: "row", gap: 16 }, children: [
+      jsx(View, { style: { flex: 1 }, children: [
+        text(block.name, { fontSize: adaptiveHeadingSize(block.name, 22, 16), fontWeight: 700, lineHeight: 1.2 }, theme, `${key}-name`),
+        text(block.headline, { fontSize: 12, color: theme.secondaryAccentColor, marginTop: 5, lineHeight: 1.3 }, theme, `${key}-role`),
+        ...[...block.contact, ...block.details].map((value, i) => text(wrapContact(value, block.photoDataUri ? 46 : 62),
+          { fontSize: type.smallSize, lineHeight: 1.35, marginTop: 3 }, theme, `${key}-${i}`)),
+      ] }, `${key}-identity`),
+      block.photoDataUri ? jsx(Image, { src: block.photoDataUri,
+        style: { width: 35 * 72 / 25.4, height: 45 * 72 / 25.4, objectFit: "cover" } }, `${key}-photo`) : null,
+    ] }, key);
+  }
+  if (block.kind === "germany-letter-heading") {
+    return jsx(View, { wrap: false, children: [
+      jsx(View, { style: { minHeight: 29 * 72 / 25.4 }, children: [
+        text(block.name, { fontSize: 15, fontWeight: 700, lineHeight: 1.2 }, theme, `${key}-name`),
+        text(wrapContact(block.contact, 85), { fontSize: 9, lineHeight: 1.35, marginTop: 4 }, theme, `${key}-contact`),
+      ] }, `${key}-sender`),
+      ...block.recipientLines.map((value, i) => text(value, { fontSize: 10, lineHeight: 1.35 }, theme, `${key}-recipient-${i}`)),
+      text(block.cityDate, { fontSize: 10, textAlign: "right", marginTop: 12, marginBottom: 12 }, theme, `${key}-date`),
+    ] }, key);
+  }
+  if (block.kind === "germany-entry") {
+    // Keep only the date/title together. Long detail content can flow without a detached date column.
+    const detailStyle = { marginLeft: "26%" };
+    const detailWidth = (595 - theme.margins.left - theme.margins.right) * 0.74;
+    const estimatedLines = [block.title, block.subtitle, block.description, ...(block.bullets ?? [])]
+      .filter(hasText).reduce((total, value) => total + Math.ceil(value.length / Math.max(20, detailWidth / (type.bodySize * 0.55))), 0);
+    const compactEntry = estimatedLines * type.bodySize * type.lineHeight + (block.bullets?.length ?? 0) * type.paragraphGap < 180;
+    return jsx(View, { wrap: !compactEntry, style: { marginBottom: type.paragraphGap * 1.5 }, children: [
+      jsx(View, { wrap: false, minPresenceAhead: type.bodySize * type.lineHeight * 2,
+        style: { flexDirection: "row" }, children: [
+          jsx(View, { style: { width: "26%", paddingRight: 10 }, children: text(block.date ?? "",
+            { fontSize: type.smallSize, lineHeight: type.lineHeight }, theme, `${key}-date`) }, `${key}-left`),
+          jsx(View, { style: { width: "74%" }, children: [
+            text(block.title, { fontSize: type.bodySize, fontWeight: 700, lineHeight: type.lineHeight }, theme, `${key}-title`),
+            block.subtitle ? text(block.subtitle, { fontSize: type.bodySize, lineHeight: type.lineHeight }, theme, `${key}-subtitle`) : null,
+          ] }, `${key}-right`),
+        ] }, `${key}-opening`),
+      jsx(View, { style: detailStyle, children: [
+        block.description ? text(block.description, { fontSize: type.bodySize, lineHeight: type.lineHeight, marginTop: 3 }, theme, `${key}-description`) : null,
+        bulletItems(block.bullets, theme, `${key}-bullets`),
+      ] }, `${key}-body`),
+    ] }, key);
+  }
   if (block.kind === "european-identity") {
     const nameSize = adaptiveHeadingSize(block.name, Math.max(type.heading1Size * 0.82, 16), 14.5);
     return jsx(View, { wrap: false, style: {
