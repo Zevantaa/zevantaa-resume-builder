@@ -48,6 +48,18 @@ jobs:
           if [ ! -f supabase/config.toml ] && [ ! -f supabase/config.jsonc ]; then
             ./node_modules/.bin/supabase init
           fi
+          # Use a non-default local database port to avoid GitHub runner port
+          # collisions. This changes only the disposable local config, not
+          # any hosted database or application URL.
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("supabase/config.toml")
+          text = path.read_text()
+          old = "[db]\\nport = 54322"
+          if old not in text:
+              raise SystemExit("Unexpected local Supabase db port configuration")
+          path.write_text(text.replace(old, "[db]\\nport = 55472", 1))
+          PY
           ./node_modules/.bin/supabase --version
           ./node_modules/.bin/supabase stop --no-backup || true
           # Inbucket is not used by this Auth/Storage test and binds port 54324.
