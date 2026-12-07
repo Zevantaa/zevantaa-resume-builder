@@ -1,4 +1,4 @@
-import { assessExtractedResumeDocument, type DocumentAtsAssessment } from "./document-ats-score";
+import { assessExtractedResumeDocument, type DocumentAtsAssessment } from "./document-ats-score.ts";
 
 /**
  * Opt-in, German-language document-ATS assessment.
