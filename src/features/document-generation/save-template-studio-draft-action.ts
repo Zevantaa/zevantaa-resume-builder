@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireApplicationRole } from "@/features/authentication/authorization";
 import { saveTemplateStudioDraft } from "./template-studio-service";
-import { StudioDraftValidationError } from "./template-studio-draft";
+import { StudioDraftValidationError } from "./template-studio-draft.ts";
 
 export type StudioDraftActionState = {
   status: "idle" | "success" | "error";
