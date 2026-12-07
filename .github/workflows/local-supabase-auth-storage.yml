@@ -1,0 +1,60 @@
+name: Isolated real Supabase Auth and Storage smoke
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/local-supabase-auth-storage.yml'
+      - 'tests/local-supabase-auth-storage-smoke.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-platform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_ACCESS_TOKEN: ''
+      SUPABASE_DB_PASSWORD: ''
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Enforce localhost-only and initialize local project
+        run: |
+          set -eu
+          test -z "$SUPABASE_ACCESS_TOKEN"
+          test -z "$SUPABASE_DB_PASSWORD"
+          test ! -e supabase/.temp/project-ref
+          if [ ! -f supabase/config.toml ] && [ ! -f supabase/config.jsonc ]; then
+            supabase init
+          fi
+          supabase --version
+          supabase start -x studio,logflare,vector,realtime,imgproxy
+      - name: Collect ephemeral local-only credentials without printing
+        run: |
+          set -eu
+          mkdir -p output
+          supabase status -o env | grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' > output/supabase-local-status.env
+          test "$(wc -l < output/supabase-local-status.env)" -eq 2
+          chmod 600 output/supabase-local-status.env
+      - name: Test real local Auth, private buckets and Storage isolation
+        run: node tests/local-supabase-auth-storage-smoke.mjs
+      - name: Scope evidence
+        if: always()
+        run: |
+          echo "Local Supabase containers only; no production project credentials, hosted connection or candidate data." >> "$GITHUB_STEP_SUMMARY"
+          echo "This smoke test does not certify full authenticated application E2E or production migration history." >> "$GITHUB_STEP_SUMMARY"
+      - name: Stop disposable services
+        if: always()
+        run: |
+          supabase stop --no-backup || true
+          rm -f output/supabase-local-status.env
