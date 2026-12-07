@@ -1,34 +1,199 @@
 import Link from "next/link";
-import { getClientOnboarding } from "@/features/client-portal/onboarding-service";
-import { confirmOnboardingAction } from "@/features/client-portal/confirm-onboarding-action";
 
-export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
+import { confirmOnboardingAction } from "@/features/client-portal/confirm-onboarding-action";
+import { getClientOnboarding } from "@/features/client-portal/onboarding-service";
+import { getClientDashboardSummary } from "@/features/client-portal/contact-profile-service";
+import { getClientIntakeFiles } from "@/features/client-portal/client-intake-service";
+import { getClientResumeInputReview } from "@/features/client-portal/client-resume-input-service";
+import { ClientResumeProposalForm, ClientCanonicalProfileConfirmation } from "@/features/client-portal/client-resume-input-forms";
+import { getCurrentClientCareerProfile } from "@/features/client-portal/career-profile-service";
+import { getCurrentClientSkillLibrary } from "@/features/client-portal/skill-library-service";
+import { toCareerDraft } from "@/features/client-portal/career-profile-model";
+import { ClientCareerEditor } from "@/features/client-portal/client-career-editor";
+import { ClientRegionalIntakeEditor } from "@/features/client-portal/client-regional-intake-editor";
+import { OnboardingResumeUpload } from "@/features/client-portal/onboarding-resume-upload";
+import { OnboardingProcessingStatus } from "@/features/client-portal/onboarding-processing-status";
+import { loadApprovedPackageCodes } from "@/features/document-generation/approved-package-service";
+import { packageAllowsOutput } from "@/features/document-generation/package-routing";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+const progress = [
+  { label: "Upload resume", description: "We read your existing CV" },
+  { label: "Review details", description: "Check your career information" },
+  { label: "Final preferences", description: "Personalize your documents" },
+] as const;
+
+function activeStep(stage: string): number {
+  if (stage === "upload" || stage === "processing") return 0;
+  if (stage === "review") return 1;
+  return 2;
+}
+
+export default async function OnboardingPage({ searchParams }: {
+  searchParams: Promise<{ result?: string }>;
+}) {
   const state = await getClientOnboarding();
-  const result = (await searchParams).result;
-  const steps = ["upload", "processing", "review", "regional", "confirm", "complete"] as const;
-  return <main className="dashboard-page layout-stack layout-container-readable">
-    <header><p className="type-label dashboard-kicker">Your private onboarding</p><h1 className="type-heading-1">Build your verified career profile</h1>
-      <p>Review your facts and regional details before authorizing generation. Your saved document history is preserved.</p></header>
-    <ol className="onboarding-steps" aria-label="Onboarding progress">{steps.map((step, index) => <li key={step} aria-current={state.stage === step ? "step" : undefined}>
-      <span>{index + 1}</span> {step}</li>)}</ol>
-    {result && <p role="alert">Your profile changed or a required review is incomplete. Review the current details and confirm again.</p>}
-    <section className="dashboard-workspace-panel layout-stack" aria-labelledby="next-step">
-      <h2 id="next-step" className="type-heading-3">Current step: {state.stage}</h2>
-      {state.stage === "upload" && <Link href="/client/profile">Upload your PDF, DOC or DOCX resume</Link>}
-      {state.stage === "processing" && <><p>Your resume is queued or being extracted. No facts are confirmed automatically.</p><Link href="/client/onboarding">Refresh processing status</Link></>}
-      {state.stage === "review" && <><Link href="/client/resume-input">Review extraction and confirm supported facts</Link><Link href="/client/career-profile">Edit your structured career profile</Link><Link href="/client/profile">Replace a file or retry with a corrected resume</Link></>}
-      {state.stage === "regional" && <><ul>{state.regionalMissing.map(item => <li key={item}>{item}</li>)}</ul><Link href="/client/regional-intake">Complete package-specific regional questions</Link><Link href="/client/career-profile">Review languages and career facts</Link></>}
-      {state.stage === "confirm" && <form action={confirmOnboardingAction} className="layout-stack">
-        <Link href="/client/career-profile">Review every saved career section</Link>
-        <Link href="/client/regional-intake">Review your regional answers and photo consent</Link>
-        <input type="hidden" name="revision" value={state.revision} />
-        <input type="hidden" name="sourceId" value={state.sourceId ?? ""} />
-        <input type="hidden" name="photoId" value={state.photoId ?? ""} />
-        <input type="hidden" name="packageCode" value={state.packageCode} />
-        <label><input name="confirm" value="yes" type="checkbox" required /> I reviewed my latest career facts and regional details and authorize generation of my package documents.</label>
-        <button className="dashboard-primary-link" type="submit">Confirm and generate my documents</button>
-      </form>}
-      {state.stage === "complete" && <Link href="/client">Open your workspace</Link>}
-    </section>
+  const [summary, files, career, review, skillLibrary] = await Promise.all([
+    getClientDashboardSummary(),
+    getClientIntakeFiles(),
+    getCurrentClientCareerProfile(),
+    state.stage === "review" ? getClientResumeInputReview() : Promise.resolve(null),
+    state.stage === "review" ? getCurrentClientSkillLibrary() : Promise.resolve([] as string[]),
+  ]);
+  const packageCode = state.packageCode;
+  const approved = await loadApprovedPackageCodes(packageCode);
+  const active = activeStep(state.stage);
+  const completed = state.stage === "complete";
+  const params = await searchParams;
+  const hasResume = Boolean(state.sourceId);
+  const showPhoto = packageAllowsOutput(packageCode,"gcc-resume",approved) ||
+    packageAllowsOutput(packageCode,"europass-eu-resume",approved) ||
+    approved.length > 0;
+
+  return <main className="dashboard-page layout-container-readable smart-onboarding">
+    <header className="smart-onboarding-intro">
+      <span className="smart-onboarding-eyebrow">ZEVANTAA CAREERS · GETTING STARTED</span>
+      <h1 className="type-heading-1">{completed ? "You're all set!" : "Your professional profile starts here"}</h1>
+      <p className="type-body">Hi{summary?.fullName ? `, ${summary.fullName.split(" ")[0]}` : ""}. {completed
+        ? "Your information has been confirmed. Your documents will appear as soon as they are prepared."
+        : "Three straightforward steps. We've already saved your package and contact information."}</p>
+      {summary && <div className="smart-onboarding-package" aria-label="Your assigned package">
+        <span>Your package</span><strong>{summary.packageName}</strong>
+      </div>}
+    </header>
+
+    <ol className="smart-onboarding-progress" aria-label="Getting started progress">
+      {progress.map((step,index) => <li key={step.label}
+        className={completed || index < active ? "is-done" : index === active ? "is-current" : ""}
+        aria-current={!completed && index === active ? "step" : undefined}>
+        <span className="smart-onboarding-step-number">{completed || index < active ? "✓" : index + 1}</span>
+        <span><strong>{step.label}</strong><small>{step.description}</small></span>
+      </li>)}
+    </ol>
+
+    {params.result && <div className="smart-onboarding-warning" role="alert">
+      Your information changed or needs another review. Nothing was lost. Check the highlighted step and continue.
+    </div>}
+
+    {completed ? <section className="smart-onboarding-panel smart-onboarding-finished">
+      <span className="smart-onboarding-finished-symbol" aria-hidden="true">✓</span>
+      <h2 className="type-heading-2">Your profile is confirmed</h2>
+      <p>We are preparing the documents included in your package. Only verified documents will be available to download.</p>
+      <Link className="auth-submit type-button smart-onboarding-primary" href="/client/documents">View my documents</Link>
+      <Link className="type-button dashboard-text-link" href="/client">Go to my dashboard</Link>
+    </section> : <section className="smart-onboarding-panel" aria-labelledby="smart-onboarding-current">
+      <div className="smart-onboarding-panel-header">
+        <span className="smart-onboarding-label">STEP {active + 1} OF 3</span>
+        <h2 id="smart-onboarding-current" className="type-heading-2">{active === 0 ? "Upload your existing resume" :
+          active === 1 ? "Let's check your career details" : "Just a few final preferences"}</h2>
+        <p>{active === 0 ? "Upload your resume and we'll prepare the career details we can find. You won't need to retype everything." :
+          active === 1 ? "We have kept your existing information. Confirm only what is accurate, and correct anything that needs attention." :
+          "These are the remaining questions for your assigned package. We won't ask about unrelated destinations."}</p>
+      </div>
+
+      {state.stage === "upload" && <OnboardingResumeUpload
+        hasResume={hasResume} fileName={files?.resume?.originalFileName} showPhoto={showPhoto}/>}
+
+      {state.stage === "processing" && <OnboardingProcessingStatus/>}
+
+      {state.stage === "review" && <div className="smart-onboarding-content">
+        <div className="smart-onboarding-success-note"><span aria-hidden="true">✓</span>
+          Your resume has been uploaded. Check the details before continuing.</div>
+        {career && <div className="smart-onboarding-review-grid">
+          {([
+            ["Work experience", career.profile.workExperience.length, "Positions and employers"],
+            ["Education", career.profile.education.length, "Institutions and qualifications"],
+            ["Skills", career.profile.skills.length, "Professional skills"],
+            ["Languages", career.profile.languages.length, "Languages and proficiency"],
+            ["Other information", career.profile.certifications.length +
+              career.profile.projects.length + career.profile.additionalSections.length,
+              "Certifications, projects and additional facts"],
+          ] as const).map(([title,count,detail])=><div className="smart-onboarding-review-card" key={title}>
+            <span className="smart-onboarding-review-check" aria-hidden="true">✓</span>
+            <div><strong>{title}</strong><small>{detail}</small></div>
+            <span className="smart-onboarding-review-count">{count} saved</span>
+          </div>)}
+        </div>}
+        {review?.findings.length ? <div className="smart-onboarding-warning" role="status">
+          <strong>We need your help with a few details</strong>
+          <ul>{review.findings.map(f=><li key={f.code}>{f.message}</li>)}</ul>
+        </div> : null}
+        {review?.proposals.length ? <div className="smart-onboarding-task">
+          <h3 className="type-heading-3">Confirm information from your resume</h3>
+          <p>Select only the extracted entries you recognize. You'll be able to correct them before saving.</p>
+          <ClientResumeProposalForm jobId={review.jobId} proposals={review.proposals}
+            proposalStates={review.proposalStates} profile={review.profile}/>
+        </div> : null}
+        {career && <details className="smart-onboarding-edit-details">
+          <summary><strong>Need to correct or add information?</strong><span>Open career editor</span></summary>
+          <div className="smart-onboarding-editor-container">
+            <ClientCareerEditor key={career.revision} initial={toCareerDraft(career.profile)}
+              revision={career.revision} skillLibrary={skillLibrary}/>
+          </div>
+        </details>}
+        {review && <div className="smart-onboarding-task">
+          <h3 className="type-heading-3">Already checked your saved profile?</h3>
+          <p>If all of your information is already correct, confirm your saved career details instead of selecting new extracted entries.</p>
+          <ClientCanonicalProfileConfirmation jobId={review.jobId}/>
+        </div>}
+        {!review && <div className="smart-onboarding-warning">
+          Your source needs a final check before you can continue. If processing has stopped, contact Zevantaa support.
+        </div>}
+      </div>}
+
+      {state.stage === "regional" && <div className="smart-onboarding-content">
+        <div className="smart-onboarding-remaining"><strong>What still needs your attention</strong>
+          <ul>{state.regionalMissing.map((item,i)=><li key={i}>{item}</li>)}</ul></div>
+        {career && <ClientRegionalIntakeEditor key={career.revision}
+          initial={career.profile.regionalIntake} revision={career.revision}
+          education={career.profile.education} employment={career.profile.workExperience}
+          sourceId={state.sourceId} photoId={state.photoId}
+          globalEnabled={packageAllowsOutput(packageCode,"global-ats-resume",approved)}
+          gccEnabled={packageAllowsOutput(packageCode,"gcc-resume",approved)}
+          euEnabled={packageAllowsOutput(packageCode,"europass-eu-resume",approved)}
+          germanyEnabled={approved.length > 0}
+          asOfMonth={new Date().toISOString().slice(0,7)}/>}
+        <p className="smart-onboarding-assurance">Save your answers to continue. Your progress is preserved, and you can return to this page at any time.</p>
+        <details className="smart-onboarding-edit-details">
+          <summary><strong>Need to update your career facts?</strong><span>Edit profile</span></summary>
+          <Link href="/client/career-profile" className="type-button dashboard-text-link">Open full career editor</Link>
+        </details>
+      </div>}
+
+      {state.stage === "confirm" && <div className="smart-onboarding-content">
+        <div className="smart-onboarding-success-note"><span aria-hidden="true">✓</span>
+          Your career details and package preferences are ready.</div>
+        <div className="smart-onboarding-final-summary">
+          <div><span>Assigned package</span><strong>{summary?.packageName ?? packageCode}</strong></div>
+          <div><span>Resume</span><strong>{files?.resume?.originalFileName ?? "Saved securely"}</strong></div>
+          <div><span>Career details</span><strong>Reviewed</strong></div>
+          <div><span>Regional details</span><strong>Completed</strong></div>
+        </div>
+        <form action={confirmOnboardingAction} className="smart-onboarding-confirm-form">
+          <input type="hidden" name="revision" value={state.revision}/>
+          <input type="hidden" name="sourceId" value={state.sourceId ?? ""}/>
+          <input type="hidden" name="photoId" value={state.photoId ?? ""}/>
+          <input type="hidden" name="packageCode" value={state.packageCode}/>
+          <label className="smart-onboarding-confirm-checkbox">
+            <input type="checkbox" name="confirm" value="yes" required/>
+            <span>I've checked my career information and regional details and confirm they are accurate. I authorize Zevantaa to prepare the documents in my package.</span>
+          </label>
+          <button type="submit" className="auth-submit type-button smart-onboarding-primary">Finish & prepare my documents</button>
+        </form>
+        <details className="smart-onboarding-edit-details">
+          <summary><strong>Want to double-check anything?</strong><span>Review saved information</span></summary>
+          <div className="smart-onboarding-review-links">
+            <Link href="/client/career-profile">Review career details</Link>
+            <Link href="/client/regional-intake">Review regional preferences</Link>
+          </div>
+        </details>
+      </div>}
+    </section>}
+    {!completed && <footer className="smart-onboarding-help">
+      <span>Need assistance? Zevantaa can help you complete your profile.</span>
+      <Link href="/client">Go to your dashboard</Link>
+    </footer>}
   </main>;
 }
