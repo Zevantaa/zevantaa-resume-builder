@@ -160,5 +160,6 @@ writeFileSync("output/local-e2e-credentials.env", [
   `userId=${userId}`,`profileId=${profileId}`,
   `adminEmail=${adminEmail}`,`adminPassword=${adminPassword}`,
   `deliveryUserId=${deliveryUserId}`,`deliveryProfileId=${deliveryId}`,
+  `deliveryEmail=${deliveryEmail}`,`deliveryPassword=${deliveryPassword}`,
 ].join("\n"),{mode:0o600});
 console.log("PASS: synthetic client profile, linked Auth user and temporary password flag created locally");
