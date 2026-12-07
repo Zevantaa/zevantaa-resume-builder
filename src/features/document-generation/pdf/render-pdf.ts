@@ -221,14 +221,16 @@ function renderBlock(block: PdfBlock, theme: PdfTheme, key: string): ReactNode {
     }, children: [
     jsx(View, { style: { backgroundColor: "#0F172A", paddingHorizontal: 18, paddingVertical: 15,
       flexDirection: "row", alignItems: "center", gap: 18 }, children: [
+    // GCC master: an 80 x 90 pt portrait on the left of the identity header.
+    block.photoDataUri ? jsx(Image, { src: block.photoDataUri, cache: false,
+      style: { width: 80, height: 90, objectFit: "cover", borderWidth: 2,
+        borderColor: theme.secondaryAccentColor } }, `${key}-photo`) : null,
     jsx(View, { style: { flex: 1 }, children: [
       text(block.name, { fontSize: nameSize, fontWeight: 700, lineHeight: 1.2,
         color: "#FFFFFF", marginBottom: 6 }, theme, `${key}-name`),
       hasText(block.headline) ? text(block.headline, { fontSize: type.heading2Size, fontWeight: 700,
         lineHeight: 1.25, color: theme.secondaryAccentColor }, theme, `${key}-headline`) : null,
     ] }, `${key}-details`),
-    block.photoDataUri ? jsx(Image, { src: block.photoDataUri, cache: false,
-      style: { width: 72, height: 88, borderWidth: 2, borderColor: theme.secondaryAccentColor } }, `${key}-photo`) : null,
     ] }, `${key}-lead`),
     block.details.some(hasText) ? jsx(View, { style: { flexDirection: "row", flexWrap: "wrap",
       backgroundColor: theme.surfaceColor, paddingHorizontal: 14, paddingVertical: 9, gap: 5 }, children:
