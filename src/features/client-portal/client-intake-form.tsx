@@ -114,10 +114,10 @@ export function ClientIntakeForm({
             {selectedResume.name && selectedResume.actionState === state && <p aria-live="polite" className="type-supporting client-intake-selection" role="status">Selected replacement: {selectedResume.name}</p>}
           </div>
           {(isGccPhotoAvailable(details.selectedPackageCode) || germanyPhotoEnabled) && <div className="client-intake-file-block">
-            <FileInput key={`photo-${state.savedAt ?? "initial"}`} id="profile-photo" name="photo" label="GCC profile photograph (optional)"
+            <FileInput key={`photo-${state.savedAt ?? "initial"}`} id="profile-photo" name="photo" label="Regional profile photograph (optional)"
               disabled={isPending}
               accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-              helperText="For entitled regional applications. JPEG, PNG or WebP, maximum 5 MB. A replacement becomes current only after a successful private save; review photograph consent afterward."
+              helperText="For entitled regional applications. JPEG, PNG or WebP, maximum 2 MB. A replacement becomes current only after a successful private save; review photograph consent afterward."
               error={errors.photo} onChange={(event) => setSelectedPhoto({ name: event.target.files?.[0]?.name ?? "", actionState: state })} />
             <p className="type-supporting text-text-muted">{files.photo ? `Current: ${files.photo.originalFileName} (${files.photo.status})` : "No photograph uploaded."}</p>
             {selectedPhoto.name && selectedPhoto.actionState === state && <p aria-live="polite" className="type-supporting client-intake-selection" role="status">Selected replacement: {selectedPhoto.name}</p>}
