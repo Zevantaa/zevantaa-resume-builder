@@ -46,6 +46,22 @@ grant all on auth.users,storage.buckets to service_role;
 `);
 for (const file of readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort()) {
   if (file.includes('supabase_automation_scheduler')) { console.log('SKIP platform scheduler extensions (not available in standalone PostgreSQL)'); continue; }
+  if (file.includes("20261207013028_germany_intake_and_publication")) {
+    // The production catalogue contains all seven V1 base packages.
+    // A disposable PostgreSQL fixture must mirror that catalogue before
+    // additive Germany variants are created.
+    sql(`insert into public.package_definitions
+      (code, display_name, target_markets, resume_format_families, sort_order)
+    values
+      ('indian-domestic','Fictional Domestic',array['indian-domestic']::public.target_market[],array['global-ats','domestic']::public.resume_format_family[],1),
+      ('gcc-middle-east','Fictional GCC',array['gcc-middle-east']::public.target_market[],array['global-ats','gcc-middle-east']::public.resume_format_family[],2),
+      ('europass-european-union','Fictional EU',array['european-union']::public.target_market[],array['global-ats','europass-european-union']::public.resume_format_family[],3),
+      ('domestic-gcc','Fictional Domestic + GCC',array['indian-domestic','gcc-middle-east']::public.target_market[],array['global-ats','domestic','gcc-middle-east']::public.resume_format_family[],4),
+      ('domestic-europass-european-union','Fictional Domestic + EU',array['indian-domestic','european-union']::public.target_market[],array['global-ats','domestic','europass-european-union']::public.resume_format_family[],5),
+      ('global-mobility-master','Fictional Global Mobility',array['indian-domestic','gcc-middle-east','european-union']::public.target_market[],array['global-ats','domestic','gcc-middle-east','europass-european-union']::public.resume_format_family[],6),
+      ('executive-transition-agency-distribution','Fictional Executive',array['indian-domestic','gcc-middle-east','european-union']::public.target_market[],array['global-ats','domestic','gcc-middle-east','europass-european-union']::public.resume_format_family[],7)
+    on conflict (code) do nothing;`);
+  }
   sql(readFileSync(`supabase/migrations/${file}`,'utf8'));
   console.log(`APPLIED isolated fixture: ${file}`);
 }
