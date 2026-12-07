@@ -67,5 +67,28 @@ test("admin generates, publishes and privately retrieves fictional client Global
     const anonymous=await request.get(APP+documentUrl,{maxRedirects:0});
     expect(anonymous.headers()["content-type"]??"").not.toMatch(/application\/pdf/);
     expect(anonymous.status()).not.toBe(200);
+
+    // A separately authenticated client may preview only their own current,
+    // verified output. No unauthenticated inline byte access is introduced.
+    const clientContext=await browser.newContext();
+    try {
+      const client=await clientContext.newPage();
+      await client.goto(APP+"/login?portal=client");
+      await client.locator('input[name="email"]').fill(user.deliveryEmail);
+      await client.locator('input[name="password"]').fill(user.deliveryPassword);
+      await client.locator('button[type="submit"]').click();
+      await expect(client).toHaveURL(/\\/client(?:\\/|$)/,{timeout:30000});
+      const docId=documentUrl!.split("/").at(-2);
+      expect(docId).toMatch(/^[a-f0-9-]{36}$/);
+      const preview=await client.request.get(
+        APP+"/client/documents/"+docId+"/download?preview=1");
+      expect(preview.status()).toBe(200);
+      expect(preview.headers()["content-disposition"]).toMatch(/^inline;/);
+      expect(preview.headers()["cache-control"]).toMatch(/no-store/);
+      expect((await preview.body()).equals(bytes)).toBe(true);
+      const privateInline=await request.get(
+        APP+"/client/documents/"+docId+"/download?preview=1",{maxRedirects:0});
+      expect(privateInline.status()).not.toBe(200);
+    } finally { await clientContext.close().catch(()=>{}); }
   }finally{await context.close().catch(()=>{});}
 });
