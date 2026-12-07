@@ -88,9 +88,9 @@ export default async function OnboardingPage({ searchParams }: {
         <span className="smart-onboarding-label">STEP {active + 1} OF 3</span>
         <h2 id="smart-onboarding-current" className="type-heading-2">{active === 0 ? "Upload your existing resume" :
           active === 1 ? "Let's check your career details" : "Just a few final preferences"}</h2>
-        <p>{active === 0 ? "Upload your resume and we'll prepare the career details we can find. You won't need to retype everything." :
+        <p>{active === 0 ? "Upload your resume and we'll prepare the career details we can find. You won’t need to retype everything." :
           active === 1 ? "We have kept your existing information. Confirm only what is accurate, and correct anything that needs attention." :
-          "These are the remaining questions for your assigned package. We won't ask about unrelated destinations."}</p>
+          "These are the remaining questions for your assigned package. We won’t ask about unrelated destinations."}</p>
       </div>
 
       {state.stage === "upload" && <OnboardingResumeUpload
@@ -122,7 +122,7 @@ export default async function OnboardingPage({ searchParams }: {
         </div> : null}
         {review?.proposals.length ? <div className="smart-onboarding-task">
           <h3 className="type-heading-3">Confirm information from your resume</h3>
-          <p>Select only the extracted entries you recognize. You'll be able to correct them before saving.</p>
+          <p>Select only the extracted entries you recognize. You’ll be able to correct them before saving.</p>
           <ClientResumeProposalForm jobId={review.jobId} proposals={review.proposals}
             proposalStates={review.proposalStates} profile={review.profile}/>
         </div> : null}
@@ -178,7 +178,7 @@ export default async function OnboardingPage({ searchParams }: {
           <input type="hidden" name="packageCode" value={state.packageCode}/>
           <label className="smart-onboarding-confirm-checkbox">
             <input type="checkbox" name="confirm" value="yes" required/>
-            <span>I've checked my career information and regional details and confirm they are accurate. I authorize Zevantaa to prepare the documents in my package.</span>
+            <span>I’ve checked my career information and regional details and confirm they are accurate. I authorize Zevantaa to prepare the documents in my package.</span>
           </label>
           <button type="submit" className="auth-submit type-button smart-onboarding-primary">Finish & prepare my documents</button>
         </form>
