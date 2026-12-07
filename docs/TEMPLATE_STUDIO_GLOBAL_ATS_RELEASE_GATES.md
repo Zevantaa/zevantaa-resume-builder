@@ -14,7 +14,7 @@ Development baseline: 7 December 2026. PR #19 is a draft. This runbook is not pe
 ## Engineering acceptance
 
 1. Quality/security CI green on exact reviewed commit, including schema, model and action tests.
-2. Isolated PostgreSQL 17 rehearsal green on all **31 source migrations** (platform-only scheduler migration excluded from synthetic execution) and Studio concurrent-activation one-winner/one-stale-rejection test.
+2. Isolated PostgreSQL 17 rehearsal green on all **32 source migrations** (platform-only scheduler migration excluded from synthetic execution) and Studio concurrent-activation one-winner/one-stale-rejection test.
 3. Real disposable Supabase Auth/Storage/optimized-Next.js browser E2E green for temporary-password onboarding plus administrator draft save, fictional preview, activation and restoration.
 4. Render a same-data canonical ATS sample with both built-in and Studio versions; independently compare every candidate fact and review all pages at 2×, typography, image bounds and selectable PDF text. The fictional preview is not an approved master-asset pixel match.
 5. Test generation of a new, authorized Global ATS PDF with the runtime flag OFF, then ON in a disposable backend. Confirm immutable `studio-v1:studio-draft-sha256-...` templateVersion, correct approved package, private storage, signed/authorized download and document history. Verify no change to the existing masked employer export.
