@@ -36,10 +36,12 @@ test("Invalid design cannot reach the fake-data compiler",()=>{
 test("Admin preview path is guarded, in-memory, and does not publish",()=>{
   const action=readFileSync("src/features/document-generation/preview-template-studio-action.ts","utf8");
   const form=readFileSync("src/features/document-generation/template-studio-draft-form.tsx","utf8");
+  const validator=readFileSync("src/features/document-generation/template-studio-preview-validation.ts","utf8");
   assert.match(action,/requireApplicationRole\("admin"\)/u);
-  assert.match(action,/renderPdfDocument/u);
-  assert.match(action,/pdf\.numPages/u);
-  assert.match(action,/getTextContent/u);
+  assert.match(action,/renderAndValidateStudioPreview/u);
+  assert.match(validator,/renderPdfDocument/u);
+  assert.match(validator,/pdf\.numPages/u);
+  assert.match(validator,/getTextContent/u);
   assert.doesNotMatch(action,/createSupabaseAdminClient|\.insert\(|\.update\(|publishTemplate/u);
   assert.match(form,/Preview fictional PDF/u);
   assert.match(form,/zevantaa-fictional-template-preview\.pdf/u);
