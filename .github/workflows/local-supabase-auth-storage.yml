@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/local-supabase-auth-storage.yml'
       - 'tests/local-supabase-auth-storage-smoke.mjs'
+      - 'tests/local-supabase-e2e-setup.mjs'
+      - 'e2e/local/**'
+      - 'playwright.local.config.ts'
   workflow_dispatch:
 
 permissions:
@@ -17,7 +20,12 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ''
       SUPABASE_DB_PASSWORD: ''
-      NODE_ENV: test
+      ZEVANTAA_LOCAL_E2E: '1'
+      DEPLOYMENT_ENV: local
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      SECURITY_RATE_LIMIT_KEY: synthetic-local-only-rate-limit-key-00000000000
+      AUTOMATION_WORKER_SECRET: synthetic-local-only-worker-secret-0000000000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,6 +55,35 @@ jobs:
           chmod 600 output/supabase-local-status.env
       - name: Test real local Auth, private buckets and Storage isolation
         run: node tests/local-supabase-auth-storage-smoke.mjs
+      - name: Supply isolated CLI keys to local Next.js process
+        run: |
+          set -eu
+          set -a
+          . output/supabase-local-status.env
+          set +a
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+      - name: Create synthetic app client fixture
+        run: node tests/local-supabase-e2e-setup.mjs
+      - name: Start local Next.js and verify local-only origin
+        run: |
+          set -eu
+          mkdir -p output
+          nohup npm run dev -- --hostname 127.0.0.1 --port 3000 > output/next-local-e2e.log 2>&1 &
+          echo $! > output/next-local-e2e.pid
+          for n in $(seq 1 80); do
+            if curl --silent --fail --output /dev/null http://127.0.0.1:3000/login; then
+              echo "Local Next.js login route responsive"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Local Next.js login route did not respond"
+          exit 1
+      - name: Install Chromium for isolated browser test
+        run: npx playwright install --with-deps chromium
+      - name: Verify real first-login, second-tab and reload behavior
+        run: npx playwright test --config playwright.local.config.ts
       - name: Scope evidence
         if: always()
         run: |
@@ -56,4 +93,5 @@ jobs:
         if: always()
         run: |
           ./node_modules/.bin/supabase stop --no-backup || true
-          rm -f output/supabase-local-status.env
+          rm -f output/supabase-local-status.env output/local-e2e-credentials.env
+          if [ -f output/next-local-e2e.pid ]; then kill $(cat output/next-local-e2e.pid) || true; fi
