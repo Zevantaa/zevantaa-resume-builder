@@ -35,11 +35,11 @@ function Text({ id, label, value, onChange, max = 200 }: {
 const lines = (values?: string[]) => values?.join("\n") ?? "";
 const splitLines = (value: string) => value.split(/\r?\n/u).map((item) => item.trim()).filter(Boolean);
 
-export function ClientRegionalIntakeEditor({ initial, revision, education, gccEnabled, euEnabled, globalEnabled = true, germanyEnabled = false, employment = [], sourceId = null, photoId = null, asOfMonth = "" }: {
+export function ClientRegionalIntakeEditor({ initial, revision, education, gccEnabled, euEnabled, globalEnabled = true, germanyEnabled = false, employment = [], sourceId = null, photoId = null, asOfMonth = "", onboardingMode = false }: {
   initial?: RegionalIntake; revision: number; education: EducationEntry[];
   gccEnabled: boolean; euEnabled: boolean;
   globalEnabled?: boolean;
-  germanyEnabled?: boolean; employment?: WorkExperienceEntry[]; sourceId?: string | null; photoId?: string | null; asOfMonth?: string;
+  germanyEnabled?: boolean; employment?: WorkExperienceEntry[]; sourceId?: string | null; photoId?: string | null; asOfMonth?: string; onboardingMode?: boolean;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<RegionalIntake>(() => initial?.germany?.photograph && initial.germany.photograph.fileId !== photoId
@@ -82,6 +82,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
         {showNotice && <Text id="global-notice" label="Verified notice period (optional)" value={draft.global?.noticePeriod} onChange={(value) => setGlobal({ noticePeriod: value })} />}
         {showWorkAuthorization && <Text id="global-rights" label="Verified work authorization (optional)" value={draft.global?.workAuthorization} onChange={(value) => setGlobal({ workAuthorization: value })} />}
       </div>
+      <details className="smart-onboarding-advanced" open={!onboardingMode}><summary>Optional: job descriptions and keywords</summary>
       <label className="regional-field" htmlFor="job-description"><span>Target job description</span>
         <textarea id="job-description" maxLength={8000} rows={6} value={draft.global?.jobDescription ?? ""}
           onChange={(event) => setGlobal({ jobDescription: event.target.value })} />
@@ -94,6 +95,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
         <span>{label} (one per line)</span><textarea id={key} rows={3} value={lines(draft.global?.[key])}
           onChange={(event) => setGlobal({ [key]: splitLines(event.target.value) })} />
       </label>)}
+      </details>
     </section>}
     {gccEnabled && <section className="regional-intake-card" aria-labelledby="gcc-heading">
       <h2 id="gcc-heading">GCC verified details</h2>
@@ -145,7 +147,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
         <button type="button" onClick={() => setEu({ cefr: draft.eu?.cefr?.filter((_, position) => position !== index) })}>Remove language</button>
       </fieldset>)}
       <button disabled={(draft.eu?.cefr?.length ?? 0) >= 12} type="button" onClick={addCefr}>Add language assessment</button>
-      {education.length > 0 && <><h3>Verified EQF classifications</h3>
+      {education.length > 0 && <details className="smart-onboarding-advanced" open={!onboardingMode}><summary>Optional: verified qualification classifications</summary><h3>Verified EQF classifications</h3>
         {education.map((item) => {
           const existing = draft.eu?.eqf?.find((row) => row.educationId === item.id);
           const update = (level: number | undefined, verificationBasis: string) => setEu({ eqf: [
@@ -160,7 +162,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
               {existing && <Text id={`eqf-source-${item.id}`} label="Verification source" value={existing.verificationBasis}
                 onChange={(value) => update(existing.level, value)} max={300} />}</div>
           </div>;
-        })}</>}
+        })}</details>}
     </section>}
     {germanyEnabled && <><input type="hidden" name="sourceId" value={sourceId ?? ""} /><input type="hidden" name="photoId" value={photoId ?? ""} />
       <GermanyIntakeFields value={draft.germany} onChange={germany => setDraft(current => ({ ...current, germany }))}
