@@ -11,7 +11,9 @@ test('onboarding cannot bypass upload, extraction, source review or regional que
   const ready={source:true,sourceConfirmed:true,processing:false,regionalMissing:[],confirmed:true};
   assert.equal(onboardingStage(ready),'complete');
   assert.equal(onboardingStage({...ready,source:false}),'upload');
-  assert.equal(onboardingStage({...ready,processing:true}),'processing');
+  assert.equal(onboardingStage({...ready,processing:true}),'complete',
+    'An explicit verified review is authoritative even when an old extraction job remains pending');
+  assert.equal(onboardingStage({...ready,processing:true,sourceConfirmed:false}),'processing');
   assert.equal(onboardingStage({...ready,sourceConfirmed:false}),'review');
   assert.equal(onboardingStage({...ready,regionalMissing:['target']}),'regional');
   assert.equal(onboardingStage({...ready,confirmed:false}),'confirm');
