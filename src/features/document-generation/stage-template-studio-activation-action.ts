@@ -17,7 +17,7 @@ export async function stageStudioActivationAction(
   if (!actor.userId ||
       form.getAll("draftId").length !== 1 ||
       form.getAll("expectedEventId").length !== 1 ||
-      [...form.keys()].some(key => !["draftId", "expectedEventId"].includes(key))) {
+      [...form.keys()].filter(key => !key.startsWith("$ACTION_")).some(key => !["draftId", "expectedEventId"].includes(key))) {
     return { status: "error", message: "Invalid activation request." };
   }
   const id = form.get("draftId");
