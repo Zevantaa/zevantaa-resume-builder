@@ -44,7 +44,7 @@ export function AdminPdfRequest({ action, label, fields = {} }: {
         window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
       setState("succeeded");
-      setMessage("A fresh PDF was generated from the current saved profile and downloaded. It was not stored as a client document.");
+      setMessage("A fresh PDF was generated from the current saved profile, securely stored as a new document version, and downloaded.");
     } catch (error) {
       setState("failed");
       setMessage(error instanceof Error && /^(The PDF|Your session|You do not|This document|The profile)/.test(error.message)
