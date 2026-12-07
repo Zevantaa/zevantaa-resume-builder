@@ -61,3 +61,11 @@ test("Admin page mounts the form and no activation or publish action",()=>{
   assert.match(form,/Save template draft/u);
   assert.doesNotMatch(form,/publishTemplate|activateTemplate|dangerouslySetInnerHTML/u);
 });
+
+test("Next.js action envelope metadata is allowed but never persisted as business input",async()=>{
+  const form=setup();form.set("$ACTION_REF_0","framework-envelope");
+  const result=await saveTemplateStudioDraftAction(previous,form);
+  assert.equal(result.status,"success");
+  assert.equal(globalThis.__studio.saved.length,1);
+  assert.equal(Object.keys(globalThis.__studio.saved[0]).includes("$ACTION_REF_0"),false);
+});
