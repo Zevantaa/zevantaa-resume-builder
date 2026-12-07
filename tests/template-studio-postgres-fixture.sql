@@ -44,3 +44,53 @@ begin
     raise exception 'Immutable snapshot lost';
   end if;
 end $$;
+
+-- Production-like activation record checks. The source draft remains immutable.
+do $$
+declare
+  admin_id uuid := 'abababab-abab-4bab-8bab-abababababab';
+  hash_id text := 'studio-draft-sha256-' || repeat('a',64);
+  first_id bigint; second_id bigint; restored_id bigint;
+begin
+  if has_table_privilege('authenticated','public.template_studio_activation_events','insert') or
+     has_table_privilege('anon','public.template_studio_activation_events','select') or
+     has_function_privilege('authenticated',
+       'public.record_template_studio_activation(public.generated_output_kind,text,bigint,uuid)','execute') then
+    raise exception 'Browser role can access Template Studio activation controls';
+  end if;
+  first_id := public.record_template_studio_activation('global-ats-resume',hash_id,0,admin_id);
+  if first_id is null then raise exception 'Initial activation failed'; end if;
+  begin
+    perform public.record_template_studio_activation('global-ats-resume',hash_id,0,admin_id);
+    raise exception 'Stale activation revision accepted';
+  exception when others then
+    if sqlerrm = 'Stale activation revision accepted' then raise; end if;
+  end;
+  begin
+    perform public.record_template_studio_activation('gcc-resume',hash_id,0,admin_id);
+    raise exception 'Cross-kind draft activated';
+  exception when others then
+    if sqlerrm = 'Cross-kind draft activated' then raise; end if;
+  end;
+  second_id := public.record_template_studio_activation('global-ats-resume',hash_id,first_id,admin_id);
+  restored_id := public.record_template_studio_activation('global-ats-resume',null,second_id,admin_id);
+  if (select count(*) from public.template_studio_activation_events where output_kind='global-ats-resume') <> 3 then
+    raise exception 'Activation history was overwritten';
+  end if;
+  if (select action from public.template_studio_activation_events where id=restored_id) <> 'restore_builtin' then
+    raise exception 'Built-in rollback record incorrect';
+  end if;
+  begin
+    update public.template_studio_activation_events set action='activate' where id=first_id;
+    raise exception 'Activation history was mutable';
+  exception when others then
+    if sqlerrm = 'Activation history was mutable' then raise; end if;
+  end;
+  begin
+    perform public.record_template_studio_activation('global-ats-resume',hash_id,restored_id,
+      '22222222-2222-4222-8222-222222222222');
+    raise exception 'Non-admin activation succeeded';
+  exception when others then
+    if sqlerrm = 'Non-admin activation succeeded' then raise; end if;
+  end;
+end $$;
