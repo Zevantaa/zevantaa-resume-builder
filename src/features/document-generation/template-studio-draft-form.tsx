@@ -25,6 +25,10 @@ export function TemplateStudioDraftForm() {
     { status: "idle", message: "" } as StudioPreviewState);
   const [source, setSource] = useState(SAMPLE);
   const [fileError, setFileError] = useState("");
+  const [previewRequestedSource, setPreviewRequestedSource] = useState<string | null>(null);
+  const [saveRequestedSource, setSaveRequestedSource] = useState<string | null>(null);
+  const previewMatchesCurrent = previewRequestedSource === source;
+  const savedDraftMatchesCurrent = saveRequestedSource === source;
   async function importJson(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -54,32 +58,33 @@ export function TemplateStudioDraftForm() {
         onChange={importJson} type="file" />
     </label>
     {fileError && <p role="alert" className="type-supporting">{fileError}</p>}
-    <form action={action} className="layout-stack">
+    <form action={action} onSubmit={() => setSaveRequestedSource(source)} className="layout-stack">
       <label className="regional-field" htmlFor="studio-manifest"><span>Validated JSON design definition</span>
         <textarea id="studio-manifest" name="manifest" rows={14} spellCheck={false}
           value={source} onChange={event => setSource(event.target.value)} disabled={pending}
           maxLength={24576} required />
       </label>
+      <p className="type-supporting">Editing the manifest after saving or previewing invalidates the displayed confirmation or preview until it is resubmitted.</p>
       <p className="type-supporting">Saved drafts are immutable and are not used for generated client documents until
         separately reviewed and explicitly published. Current live templates remain unchanged.</p>
-      {state.message && <p role={state.status === "error" ? "alert" : "status"} className="type-supporting">
+      {savedDraftMatchesCurrent && state.message && <p role={state.status === "error" ? "alert" : "status"} className="type-supporting">
         {state.message}
       </p>}
-      {state.draftId && <code>{state.draftId}</code>}
+      {savedDraftMatchesCurrent && state.draftId && <code>{state.draftId}</code>}
       <button className="type-button dashboard-primary-link" type="submit" disabled={pending || Boolean(fileError)}>
         {pending ? "Saving immutable draft…" : "Save template draft"}
       </button>
     </form>
-    <form action={previewAction} className="layout-stack">
+    <form action={previewAction} onSubmit={() => setPreviewRequestedSource(source)} className="layout-stack">
       <input type="hidden" name="manifest" value={source} />
       <button className="type-button" type="submit"
         disabled={previewPending || pending || Boolean(fileError)}>
         {previewPending ? "Validating fictional PDF…" : "Preview fictional PDF"}
       </button>
-      {preview.message && <p className="type-supporting" role={preview.status === "error" ? "alert" : "status"}>
+      {previewMatchesCurrent && preview.message && <p className="type-supporting" role={preview.status === "error" ? "alert" : "status"}>
         {preview.message}
       </p>}
-      {preview.status === "ready" && preview.pdfBase64 && <>
+      {previewMatchesCurrent && preview.status === "ready" && preview.pdfBase64 && <>
         <p className="type-supporting">Validated {preview.pageCount} page(s) using fictional candidate data only.</p>
         <a className="type-button" download="zevantaa-fictional-template-preview.pdf"
           href={"data:application/pdf;base64," + preview.pdfBase64}>Download fictional preview PDF</a>
