@@ -99,6 +99,13 @@ assert.ifError((await db.from("user_roles").insert({
   user_id:deliveryUserId,role_code:"client",
   candidate_profile_id:deliveryId,account_status:"active",
 })).error);
+// Match the durable provisioning ledger created by the real admin workflow.
+// The document library resolves client details through this ledger.
+assert.ifError((await db.from("client_onboarding_invitations").insert({
+  candidate_profile_id:deliveryId,auth_user_id:deliveryUserId,
+  email:deliveryEmail,account_status:"active",delivery_status:"not-sent",
+  attempt_count:0,created_by_user_id:adminId,
+})).error);
 assert.ifError((await db.from("profile_work_experiences").insert({
   candidate_profile_id:deliveryId,sort_order:0,employer_name:"Example Fictional Company",
   job_title:"Operations Analyst",start_date:"2023-01",is_current_role:true,
