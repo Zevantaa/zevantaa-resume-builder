@@ -58,7 +58,7 @@ function setup() {
         ? [{ code: profile.selectedPackage, is_active: true, archived_at: null }] : [];
     return {
       select() { return this; }, order() { return this; }, limit() { return this; },
-      single: async () => ({ data: rows().find((row) => filters.every((filter) => filter(row)) ?? null, error: null }),
+      single: async () => ({ data: rows().find((row) => filters.every((filter) => filter(row))) ?? null, error: null }),
       eq(key, value) { filters.push((row) => row[key] === value); return this; },
       is(key, value) { filters.push((row) => (row[key] ?? null) === value); return this; },
       maybeSingle: async () => ({ data: rows().find((row) => filters.every((filter) => filter(row))) ?? null, error: null }),
