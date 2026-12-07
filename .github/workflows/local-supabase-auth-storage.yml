@@ -25,9 +25,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
+      - name: Install pinned Supabase CLI without GitHub release API
+        run: npm install --no-save --no-package-lock supabase@2.81.3
       - name: Enforce localhost-only and initialize local project
         run: |
           set -eu
@@ -35,15 +34,15 @@ jobs:
           test -z "$SUPABASE_DB_PASSWORD"
           test ! -e supabase/.temp/project-ref
           if [ ! -f supabase/config.toml ] && [ ! -f supabase/config.jsonc ]; then
-            supabase init
+            ./node_modules/.bin/supabase init
           fi
-          supabase --version
-          supabase start -x studio,logflare,vector,realtime,imgproxy
+          ./node_modules/.bin/supabase --version
+          ./node_modules/.bin/supabase start -x studio,logflare,vector,realtime,imgproxy
       - name: Collect ephemeral local-only credentials without printing
         run: |
           set -eu
           mkdir -p output
-          supabase status -o env | grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' > output/supabase-local-status.env
+          ./node_modules/.bin/supabase status -o env | grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' > output/supabase-local-status.env
           test "$(wc -l < output/supabase-local-status.env)" -eq 2
           chmod 600 output/supabase-local-status.env
       - name: Test real local Auth, private buckets and Storage isolation
@@ -56,5 +55,5 @@ jobs:
       - name: Stop disposable services
         if: always()
         run: |
-          supabase stop --no-backup || true
+          ./node_modules/.bin/supabase stop --no-backup || true
           rm -f output/supabase-local-status.env
