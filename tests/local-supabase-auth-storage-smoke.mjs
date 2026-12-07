@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import sharp from "sharp";
 
 const URL = "http://127.0.0.1:54321";
 const status = readFileSync("output/supabase-local-status.env", "utf8");
@@ -45,15 +46,15 @@ try {
   assert.ok(intake && intake.public === false, "Intake must be private");
   assert.ok(documents && documents.public === false, "Generated PDFs must be private");
 
-  filePath = `zevantaa-e2e/${suffix}/synthetic.txt`;
-  const fake = Buffer.from("Synthetic non-candidate test content");
+  filePath = `${randomUUID()}/gcc-profile-photo/${suffix}.png`;
+  const fake = await sharp({create:{width:16,height:16,channels:3,background:{r:18,g:36,b:64}}}).png().toBuffer();
   const upload = await service.storage.from("candidate-intake-private").upload(filePath, fake, {
-    upsert: false, contentType: "text/plain",
+    upsert: false, contentType: "image/png",
   });
   assert.ifError(upload.error);
   const serviceRead = await service.storage.from("candidate-intake-private").download(filePath);
   assert.ifError(serviceRead.error);
-  assert.equal(Buffer.from(await serviceRead.data.arrayBuffer()).toString("utf8"), fake.toString("utf8"));
+  assert.deepEqual(Buffer.from(await serviceRead.data.arrayBuffer()), fake);
   const anonymousRead = await publicClient.storage.from("candidate-intake-private").download(filePath);
   assert.ok(anonymousRead.error, "Authenticated client without ownership must not read arbitrary private objects");
   console.log("PASS local Supabase: real Auth login, private buckets, private Storage deny, service readback");
