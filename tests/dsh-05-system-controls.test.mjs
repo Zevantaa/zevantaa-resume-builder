@@ -18,7 +18,7 @@ test("PDF request blocks duplicate submission and exposes real transient states"
   for (const state of ["idle", "generating", "succeeded", "failed"]) assert.match(pdfControl, new RegExp(state));
   assert.match(pdfControl, /response\.blob\(\)/);
   assert.match(pdfControl, /Generate fresh PDF/);
-  assert.match(pdfControl, /It was not stored as a client document/);
+  assert.match(pdfControl, /securely stored as a new document version/);
 });
 
 test("PDF request rejects redirects and non-PDF success bodies", () => {
