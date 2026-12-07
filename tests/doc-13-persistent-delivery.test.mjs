@@ -45,15 +45,21 @@ function setup() {
     downloadFail: false, publishFail: false, removeFail: false, pdf: new Uint8Array(Buffer.from(
       "%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\nstartxref\n9\n%%EOF\n")),
     objects: new Map(), docs: [], files: [], removed: [], jobs: [],
+    studioEvents: [], studioDrafts: [],
   };
   const table = (name) => {
     const filters = [];
     const rows = () => name === "candidate_profiles"
       ? [{ id: profile.id, career_revision: state.revision, selected_package_code: profile.selectedPackage }]
-      : name === "document_records" ? state.docs : name === "package_definitions" && state.approvedGermany
+      : name === "document_records" ? state.docs
+      : name === "template_studio_activation_events" ? state.studioEvents
+      : name === "template_studio_drafts" ? state.studioDrafts
+      : name === "package_definitions" && state.approvedGermany
         ? [{ code: profile.selectedPackage, is_active: true, archived_at: null }] : [];
     return {
-      select() { return this; }, eq(key, value) { filters.push((row) => row[key] === value); return this; },
+      select() { return this; }, order() { return this; }, limit() { return this; },
+      single: async () => ({ data: rows().find((row) => filters.every((filter) => filter(row)) ?? null, error: null }),
+      eq(key, value) { filters.push((row) => row[key] === value); return this; },
       is(key, value) { filters.push((row) => (row[key] ?? null) === value); return this; },
       maybeSingle: async () => ({ data: rows().find((row) => filters.every((filter) => filter(row))) ?? null, error: null }),
     };
@@ -277,4 +283,38 @@ test("entitlement orchestration enqueues exact outputs and preserves inaccessibl
   assert.match(sql, /lease_until = now\(\) \+ interval '6 minutes'/i);
   assert.match(sql, /revoke all on function public\.enqueue_entitled_document_outputs\(uuid\)[\s\S]*from public, anon, authenticated/i);
   assert.doesNotMatch(sql, /delete from public\.document_records/i);
+});
+
+
+test("Studio runtime switch uses only the selected immutable Global ATS version for new documents, preserving history", async () => {
+  const original=process.env.STUDIO_RUNTIME_ENABLED;
+  const state=setup();
+  const id="studio-draft-sha256-"+"a".repeat(64);
+  const manifest={schemaVersion:1,outputKind:"global-ats-resume",title:"Canonical Studio QA",
+    pageSize:"LETTER",accentColor:"#0F2042",blocks:[
+      {kind:"field",field:"identity.fullName"},
+      {kind:"section",title:"Career History",fields:["profile.experience"]},
+    ]};
+  state.studioDrafts.push({id,manifest});
+  state.studioEvents.push({id:1,output_kind:"global-ats-resume",draft_id:id});
+  try {
+    process.env.STUDIO_RUNTIME_ENABLED="false";
+    await generateAndPersistDocument(state.profile.id,"global-ats-resume",{actorUserId:"admin-test"});
+    assert.doesNotMatch(state.rendered.templateVersion??"",/studio-v1:/u);
+    const builtinCount=state.rendered.sections.flatMap(x=>x.blocks).length;
+    process.env.STUDIO_RUNTIME_ENABLED="true";
+    await generateAndPersistDocument(state.profile.id,"global-ats-resume",{actorUserId:"admin-test"});
+    assert.equal(state.rendered.templateVersion,"studio-v1:"+id);
+    assert.equal(state.rendered.pageSize,"LETTER");
+    assert.ok(state.rendered.sections.flatMap(x=>x.blocks).length>=builtinCount);
+    state.studioEvents.unshift({id:2,output_kind:"global-ats-resume",draft_id:null});
+    await generateAndPersistDocument(state.profile.id,"global-ats-resume",{actorUserId:"admin-test"});
+    assert.doesNotMatch(state.rendered.templateVersion??"",/studio-v1:/u);
+    assert.equal(state.docs.length,3);
+    assert.deepEqual(state.docs.map(row=>row.status),["superseded","superseded","available"]);
+    assert.equal(state.objects.size,3,"Historical private PDFs must remain stored");
+  } finally {
+    if(original===undefined)delete process.env.STUDIO_RUNTIME_ENABLED;
+    else process.env.STUDIO_RUNTIME_ENABLED=original;
+  }
 });
