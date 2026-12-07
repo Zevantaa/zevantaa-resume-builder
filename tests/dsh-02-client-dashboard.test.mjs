@@ -208,9 +208,11 @@ test("dashboard remains read-only, preserves ATS display, and uses approved uplo
   const dashboard = read("src/features/client-portal/client-dashboard-page.tsx");
   const panel = read("src/features/document-generation/indicative-ats-panel.tsx");
   const profile = read("src/features/client-portal/client-intake-form.tsx");
-  assert.match(dashboard, /IndicativeAtsPanel result=\{score\}/);
-  assert.match(dashboard, /View profile & manage uploads/);
-  assert.match(dashboard, /view\.routing\?\.gccPhotoAvailable/);
+  assert.match(dashboard, /getCurrentClientDocumentAtsComparison/);
+  assert.match(dashboard, /\/client\/ats/);
+  assert.match(dashboard, /\/client\/career-profile/);
+  assert.match(dashboard, /!view\.resumeAvailable/);
+  assert.match(dashboard, /view\.outputs/);
   assert.match(panel, /result\.score/);
   assert.match(panel, /Target: \{result\.benchmark\}/);
   assert.match(panel, /Internal optimization indicator; not a third-party ATS guarantee/);
