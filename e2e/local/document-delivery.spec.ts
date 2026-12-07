@@ -29,10 +29,14 @@ test("admin generates, publishes and privately retrieves fictional client Global
     const target=APP+"/admin/clients/"+encodeURIComponent(user.deliveryUserId);
     await page.goto(target+"/global-ats");
     await expect(page.getByRole("heading",{name:/Global ATS Resume for/})).toBeVisible();
-    const [download] = await Promise.all([
-      page.waitForEvent("download",{timeout:60000}),
-      page.getByRole("button",{name:"Generate Global ATS PDF"}).click(),
-    ]);
+    const waitDownload=page.waitForEvent("download",{timeout:20000}).catch(()=>null);
+    await page.getByRole("button",{name:"Generate Global ATS PDF"}).click();
+    const download=await waitDownload;
+    if (!download) {
+      const feedback=await page.locator('[role="alert"],[role="status"]').allTextContents();
+      throw new Error("Fictional PDF UI produced no download; feedback="+
+        JSON.stringify(feedback.map(value=>value.slice(0,220))));
+    }
     const localPath=await download.path();
     expect(localPath).toBeTruthy();
     const bytes=readFileSync(localPath!);
