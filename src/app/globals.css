@@ -2327,3 +2327,11 @@ form[aria-busy="true"] .auth-submit::after {
 .smart-onboarding-advanced > summary { cursor: pointer; color: var(--text); font-weight: 700; }
 .smart-onboarding-advanced[open] > summary { margin-bottom: 1rem; }
 .smart-onboarding-advanced .regional-field { margin-block: .6rem; }
+
+
+.smart-onboarding-proposal { border: 1px solid var(--border); background: var(--surface); border-radius: .85rem; overflow: hidden; }
+.smart-onboarding-proposal > summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; cursor: pointer; padding: 1rem; }
+.smart-onboarding-proposal > summary strong { text-transform: capitalize; }
+.smart-onboarding-proposal > summary span { color: var(--accent); font-size: .8rem; font-weight: 650; }
+.smart-onboarding-proposal[open] > summary { border-bottom: 1px solid var(--border); }
+.smart-onboarding-proposal > fieldset { border: 0; padding: 1rem; }
