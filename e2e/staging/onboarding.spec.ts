@@ -40,7 +40,7 @@ test("staging temporary-password session cannot bypass onboarding, including a s
     await second.goto(`${target.appOrigin}/client/ats`);
     await expect(second).toHaveURL(/\/client\/onboarding/);
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Build your verified career profile" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your professional profile starts here" })).toBeVisible();
     await page.screenshot({ path: "output/staging-e2e/onboarding-after-password.png", fullPage: true });
   } finally { await context.close(); }
 });
