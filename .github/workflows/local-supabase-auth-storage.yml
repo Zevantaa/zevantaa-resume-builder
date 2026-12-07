@@ -10,6 +10,10 @@ on:
       - 'playwright.local.config.ts'
   workflow_dispatch:
 
+concurrency:
+  group: zevantaa-isolated-local-supabase-smoke
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -45,7 +49,9 @@ jobs:
             ./node_modules/.bin/supabase init
           fi
           ./node_modules/.bin/supabase --version
-          ./node_modules/.bin/supabase start -x studio,logflare,vector,realtime,imgproxy
+          ./node_modules/.bin/supabase stop --no-backup || true
+          # Inbucket is not used by this Auth/Storage test and binds port 54324.
+          ./node_modules/.bin/supabase start -x studio,logflare,vector,realtime,imgproxy,inbucket
       - name: Collect ephemeral local-only credentials without printing
         run: |
           set -eu
