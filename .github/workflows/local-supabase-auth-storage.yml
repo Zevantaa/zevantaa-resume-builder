@@ -54,13 +54,21 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           path = Path("supabase/config.toml")
-          text = path.read_text()
-          old = "[db]\nport = 54322"
-          if old not in text:
-              raise SystemExit("Unexpected local Supabase db port configuration")
-          path.write_text(text.replace(old, "[db]\nport = 55472", 1))
-          PY
-          ./node_modules/.bin/supabase --version
+          lines = path.read_text().splitlines(keepends=True)
+          within_db = False
+          replaced = False
+          for index, line in enumerate(lines):
+              item = line.strip()
+              if item.startswith("[") and item.endswith("]"):
+                  within_db = item == "[db]"
+              elif within_db and item.startswith("port") and "=" in item:
+                  lines[index] = "port = 55472\\n"
+                  replaced = True
+                  break
+          if not replaced:
+              raise SystemExit("Missing local Supabase database port setting")
+          path.write_text("".join(lines))
+          PY         ./node_modules/.bin/supabase --version
           ./node_modules/.bin/supabase stop --no-backup || true
           # Inbucket is not used by this Auth/Storage test and binds port 54324.
           ./node_modules/.bin/supabase start -x studio,logflare,vector,realtime,imgproxy,inbucket
