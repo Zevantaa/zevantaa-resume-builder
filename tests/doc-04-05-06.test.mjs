@@ -142,7 +142,8 @@ test("dashboard display and server-side authorization boundaries remain explicit
   assert.match(panel, /out of 100/);
   assert.match(panel, /\/100/);
   assert.doesNotMatch(panel, /certified ATS|guaranteed employer|passed ATS/i);
-  assert.match(read("src/features/client-portal/client-dashboard-page.tsx"), /IndicativeAtsPanel/);
+  assert.match(read("src/features/client-portal/client-dashboard-page.tsx"), /getCurrentClientDocumentAtsComparison/);
+  assert.match(read("src/features/client-portal/client-dashboard-page.tsx"), /measured change/i);
   assert.match(read("src/app/client/ats/page.tsx"), /getCurrentClientAtsStatus/);
   assert.match(read("src/app/client/ats/page.tsx"), /IndicativeAtsPanel/);
   assert.match(read("src/app/admin/clients/[userId]/global-ats/page.tsx"), /IndicativeAtsPanel/);
