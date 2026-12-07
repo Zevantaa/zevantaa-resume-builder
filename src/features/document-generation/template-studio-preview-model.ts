@@ -1,6 +1,6 @@
 import type { PdfDocumentModel, PdfBlock, PdfSection } from "./pdf/pdf-model";
 import { createStudioDraftSnapshot, validateStudioDraft, type StudioField } from "./template-studio-draft.ts";
-import { applyStudioGlobalAtsLayout } from "./template-studio-global-ats-adapter";
+import { applyStudioGlobalAtsLayout } from "./template-studio-global-ats-adapter.ts";
 
 const SAMPLE: Record<StudioField, string | string[]> = {
   "identity.fullName": "Mira Sample",
