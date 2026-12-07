@@ -1,5 +1,5 @@
 import type { CefrAssessment, CefrLevel, EqfQualification, GlobalAtsMarket, RegionalIntake } from "@/types/regional-intake";
-import { validateGermanyIntake } from "./germany-intake-validation";
+import { validateGermanyIntake } from "./germany-intake-validation.ts";
 
 export class RegionalIntakeValidationError extends Error {
   constructor(message: string) { super(message); this.name = "RegionalIntakeValidationError"; }
