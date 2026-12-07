@@ -32,8 +32,11 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
   const sidebarRef = useRef<HTMLElement>(null);
   const pendingHref = pendingNavigation?.from === pathname ? pendingNavigation.href : null;
   const portalLabel = portal === "admin" ? "Administrator" : "Client";
+  const visiblePath = portal === "client" && ["/client/profile", "/client/regional-intake", "/client/resume-input"].includes(pathname)
+    ? "/client/career-profile"
+    : portal === "client" && pathname === "/client/cover-letters" ? "/client/documents" : pathname;
   const activeItem = navigation
-    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
+    .filter((item) => visiblePath === item.href || visiblePath.startsWith(`${item.href}/`))
     .sort((first, second) => second.href.length - first.href.length)[0];
 
   useEffect(() => {
