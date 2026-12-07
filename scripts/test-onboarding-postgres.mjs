@@ -128,3 +128,6 @@ assert.equal(concurrentStudio.filter(item=>item.status==='rejected').length,1,
   'Stale concurrent Studio activation must fail closed');
 console.log('PASS Studio activation concurrency: one winner, stale writer denied, no historical overwrite');
 
+
+sql(readFileSync('tests/auth-state-postgres-fixture.sql','utf8'));
+console.log('PASS Auth state: browser blocked, service role lacks Auth SELECT, protected password-state helper is usable');
