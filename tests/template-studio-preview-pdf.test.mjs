@@ -61,3 +61,13 @@ for (const pageSize of ["A4", "LETTER"]) {
     }finally{await task.destroy();}
   });
 }
+
+const { renderAndValidateStudioPreview } = await import(
+  "../src/features/document-generation/template-studio-preview-validation.ts");
+for (const paper of ["A4", "LETTER"]) {
+  test(`Shared Studio publish gate accepts the same searchable fictional ${paper} preview`, async()=>{
+    const checked=await renderAndValidateStudioPreview(draft(paper));
+    assert.ok(checked.bytes.subarray(0,5).toString("ascii")==="%PDF-");
+    assert.ok(checked.pageCount>=1 && checked.pageCount<=6);
+  });
+}
