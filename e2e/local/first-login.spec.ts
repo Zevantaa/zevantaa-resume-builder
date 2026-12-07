@@ -46,6 +46,10 @@ test("real local Auth: temporary-password first login cannot bypass onboarding i
       console.log("Local E2E: password replacement submitted");
     }catch{throw Error("Local password-change form interaction failed");}
     console.log("Local E2E: checking password replacement continuity");
+    const feedback = await page.locator(".auth-form [role=alert], .auth-form [role=status]").allTextContents();
+    if (feedback.some(message => /could not|invalid|sign in|try again|did not|must/i.test(message))) {
+      throw new Error("Password-change form reported an error in isolated E2E; review auth state and session refresh.");
+    }
     await expect(page).toHaveURL(/\/client\/onboarding/,{timeout:15000});
     console.log("Local E2E: password replacement confirmed");
     console.log("Local E2E: checking second-tab onboarding restriction");
