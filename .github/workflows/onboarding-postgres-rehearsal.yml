@@ -1,0 +1,48 @@
+name: Isolated onboarding migration rehearsal
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/test-onboarding-postgres.mjs'
+      - 'tests/onboarding-postgres-fixture.sql'
+      - '.github/workflows/onboarding-postgres-rehearsal.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-postgres17:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: 'true'
+      ZEVANTAA_ISOLATED_PG17: '1'
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:55439:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install isolated PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+      - name: Assert disposable fixture and rehearse all application migrations
+        run: node scripts/test-onboarding-postgres.mjs
+      - name: Scope and evidence
+        if: always()
+        run: |
+          echo "Synthetic PostgreSQL 17 fixture only; no Supabase credentials, real Auth, Storage, or production access." >> "$GITHUB_STEP_SUMMARY"
+          echo "Does not replace authenticated staging E2E or production migration-history reconciliation." >> "$GITHUB_STEP_SUMMARY"
