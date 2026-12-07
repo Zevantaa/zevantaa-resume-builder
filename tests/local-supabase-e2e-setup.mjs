@@ -120,6 +120,7 @@ assert.ifError((await db.from("file_records").insert({
   file_extension:"pdf",size_bytes:sourceBytes.length,
   storage_bucket_name:"candidate-intake-private",storage_object_key:sourceKey,
   access_level:"private",status:"available",version_number:1,
+  uploaded_at:new Date().toISOString(),
 })).error);
 assert.ifError((await db.from("candidate_profiles").update({
   existing_resume_file_id:deliverySourceId,
