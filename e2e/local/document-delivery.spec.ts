@@ -45,7 +45,15 @@ test("admin generates, publishes and privately retrieves fictional client Global
     await expect(page.getByText(/securely stored as a new document version/)).toBeVisible();
     await page.goto(target+"/documents");
     const link=page.locator('a[href^="/admin/clients/"][href*="/documents/"][href$="/download"]').first();
-    await expect(link).toBeVisible({timeout:15000});
+    try {
+      await expect(link).toBeVisible({timeout:5000});
+    } catch {
+      const headings=await page.locator("h1,h2").allTextContents();
+      const summaries=await page.locator('.admin-stored-document-list li, [role="alert"], .dashboard-workspace-panel').allTextContents();
+      throw new Error("Fictional stored-PDF listing missing; page="+new URL(page.url()).pathname+
+        "; headings="+JSON.stringify(headings.map(x=>x.slice(0,100)))+
+        "; panels="+JSON.stringify(summaries.map(x=>x.slice(0,200)).slice(0,5)));
+    }
     const documentUrl=await link.getAttribute("href");
     expect(documentUrl).toMatch(/\/documents\/[a-f0-9-]{36}\/download$/);
     const retrieved=await page.request.get(APP+documentUrl,{timeout:30000});
