@@ -1,5 +1,7 @@
 # Germany renderer increment — 7 December 2026
 
+Latest follow-up: [Germany end-to-end integration evidence](GERMANY_END_TO_END_INTEGRATION.md) supersedes the incomplete integration and sparse-page findings below. This earlier report is retained as historical evidence.
+
 Continued Draft PR #19 from `d2a783f`, on `feature/final-onboarding-experience`.
 **Status: renderer foundation tested; requested end-to-end Germany feature is incomplete. Do not merge or deploy.**
 No production queries, data changes, migration applications, credential changes or scheduler operations were performed.

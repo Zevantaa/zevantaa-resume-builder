@@ -24,7 +24,7 @@ export async function ClientDocumentWorkspace({ coverLettersOnly = false }: { co
     getCurrentClientDocumentAtsComparison(),
   ]);
   const view = buildClientDashboardView(summary, evidence, score);
-  const outputs = view.outputs.filter((item) => item.id.endsWith("cover-letter") === coverLettersOnly);
+  const outputs = view.outputs.filter((item) => (item.id.endsWith("cover-letter") || item.id === "germany-anschreiben") === coverLettersOnly);
   return <div className="dashboard-page dashboard-workspace-page client-v8-documents">
     <PageHeader
       description="Only outputs in your assigned package appear here. A download is shown only for a verified saved PDF."

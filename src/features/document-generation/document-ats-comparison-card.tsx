@@ -23,6 +23,7 @@ function variant(state: DocumentAssessmentState["status"]): "success" | "warning
 export function DocumentAtsComparisonCard({ comparison }: { comparison: DocumentAtsComparisonView | null }) {
   const [selectedId, setSelectedId] = useState(comparison?.variants[0]?.documentId ?? "");
   const selected = comparison?.variants.find((item) => item.documentId === selectedId) ?? comparison?.variants[0] ?? null;
+  const original = selected?.original ?? comparison?.original;
   return <section aria-labelledby="document-ats-comparison-heading" className="document-ats-comparison dashboard-workspace-panel">
     <div className="dashboard-module-heading">
       <span className="type-label dashboard-kicker">Indicative ATS Assessment</span>
@@ -38,8 +39,8 @@ export function DocumentAtsComparisonCard({ comparison }: { comparison: Document
       </label>}
       {!selected ? <p className="type-supporting">No generated resume is available for comparison yet.</p> : <>
         <div className="document-ats-comparison__scores">
-          <article><span>Original Resume</span><strong>{stateLabel(comparison.original)}</strong>
-            <StatusBadge variant={variant(comparison.original.status)}>{comparison.original.status}</StatusBadge></article>
+          <article><span>Original Resume</span><strong>{stateLabel(original!)}</strong>
+            <StatusBadge variant={variant(original!.status)}>{original!.status}</StatusBadge></article>
           <span aria-hidden="true" className="document-ats-comparison__arrow"><ArrowRightIcon /></span>
           <article><span>Generated Resume</span><strong>{stateLabel(selected.optimized)}</strong>
             <small>{selected.optimized.label} · v{selected.optimized.version}</small>
@@ -64,7 +65,7 @@ export function DocumentAtsComparisonCard({ comparison }: { comparison: Document
           {selected.improvements.length ? <ul>{selected.improvements.map((item) => <li key={item.dimension}>
             <strong>{item.label}: {item.before} to {item.after} (+{item.delta}).</strong> {item.explanation}
           </li>)}</ul> : <p className="type-supporting">No measured dimension increased between these document versions.</p>}
-          <p className="type-supporting text-text-muted">Methodology: {comparison.original.algorithmVersion}.</p>
+          <p className="type-supporting text-text-muted">Methodology: {original?.algorithmVersion}.</p>
         </details>}
       </>}
     </>}

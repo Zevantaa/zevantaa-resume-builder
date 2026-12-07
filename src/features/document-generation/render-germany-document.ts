@@ -3,6 +3,7 @@ import type { GermanyIntake } from "@/types/germany-intake";
 import type { DocumentDataMappingResult } from "./profile-mapper";
 import { buildGermanyAnschreiben, buildGermanyLebenslauf } from "./germany-documents";
 import { renderPdfDocument } from "./pdf/render-pdf";
+import { renderBalancedGermanyResume } from "./germany-pagination";
 import { extractResumeTextFromBytes, ExtractionInfrastructureError } from "./extract-resume-text";
 import { assessGermanResumeDocument, GERMAN_DOCUMENT_ATS_ALGORITHM_VERSION } from "./document-ats-score-de";
 import { assessExtractedResumeDocument, DOCUMENT_ATS_ALGORITHM_VERSION } from "./document-ats-score";
@@ -24,7 +25,8 @@ export async function renderGermanyDocument(input: {
   const output = input.kind === "lebenslauf"
     ? buildGermanyLebenslauf(input.mapping, input.intake, { asOfMonth: input.asOfMonth, photograph: input.photograph })
     : buildGermanyAnschreiben(input.mapping, input.intake);
-  const bytes = await renderPdfDocument(output.model, output.theme);
+  const bytes = input.kind === "lebenslauf" ? await renderBalancedGermanyResume(output.model, output.theme)
+    : await renderPdfDocument(output.model, output.theme);
   const extraction = await extractResumeTextFromBytes({ sourceFileId: "in-memory-germany-output",
     sourceMimeType: "application/pdf", sourceExtension: "pdf", bytes });
   if (extraction.status !== "success" || !extraction.normalizedText || !extraction.pageCount) {

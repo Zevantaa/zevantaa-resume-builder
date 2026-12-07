@@ -5,7 +5,7 @@ const moduleUrl = source => `data:text/javascript,${encodeURIComponent(source)}`
 registerHooks({ resolve(specifier, context, next) {
   if (specifier === 'server-only') return { url: moduleUrl('export {}'), shortCircuit: true };
   if (specifier === '@/lib/supabase/admin') return { url: moduleUrl('export function createSupabaseAdminClient(){return globalThis.atsDb}'), shortCircuit: true };
-  if (specifier === 'pdfjs-dist/legacy/build/pdf.mjs') return { url: moduleUrl('export function getDocument(){throw globalThis.pdfFailure}'), shortCircuit: true };
+  if (specifier === 'pdfjs-dist/legacy/build/pdf.mjs') return { url: moduleUrl('export function getDocument(){if(globalThis.pdfFixture)return globalThis.pdfFixture();throw globalThis.pdfFailure}'), shortCircuit: true };
   if (specifier.startsWith('@/')) return next(new URL(`../src/${specifier.slice(2)}.ts`, import.meta.url).href, context);
   if (specifier.startsWith('./') && context.parentURL?.endsWith('.ts') && !specifier.endsWith('.ts')) return next(`${specifier}.ts`, context);
   return next(specifier, context);
@@ -47,4 +47,25 @@ test('service sends sanitized runtime failure and lease to retry RPC, never comp
   assert.deepEqual(calls.find(([name])=>name==='fail_document_ats_assessment')[1], {
     p_assessment_id:'a',p_lease_token:'lease',p_error_code:'extraction-runtime-failed',
   });
+});
+
+test('German leased assessments use the versioned scorer and preserve the actual measured score', async () => {
+  const { assessGermanResumeDocument } = await import('../src/features/document-generation/document-ats-score-de.ts');
+  const text='Mara Beispiel\nEmail: fictional@example.invalid\nPhone: +49 000 000000\nKurzprofil\nAnalyst mit Erfahrung.\nBerufserfahrung\n01/2020 – 12/2025\nLeitete Projekte.\nAusbildung\nInformatik Hochschule\nKenntnisse\nExcel Python Analyse\nSprachkenntnisse\nDeutsch C1';
+  globalThis.pdfFixture=()=>({promise:Promise.resolve({numPages:1,getPage:async()=>({getTextContent:async()=>({items:text.split('\n').map((str,i)=>({str,transform:[1,0,0,1,40,800-i*12],hasEOL:true}))})})}),destroy:async()=>{}});
+  let claimed=false;const calls=[];
+  globalThis.atsDb={rpc:async(name,args)=>{
+    calls.push([name,args]);
+    if(name==='claim_document_ats_assessment'){if(claimed)return {data:[]};claimed=true;return {data:[{assessment_id:'a',source_kind:'generated',source_file_id:'f',document_record_id:'d',candidate_profile_id:'p',lease_token:'lease',algorithm_version:'zevantaa-document-ats-de-v1'}]};}
+    return {data:true};
+  },from(table){return {select(){return this},eq(){return this},is(){return this},maybeSingle:async()=>({data:table==='document_records'?{id:'d'}:{id:'f',status:'available',access_level:'private',purpose:'generated-document',storage_bucket_name:'candidate-documents-private',storage_object_key:'p/d/f.pdf',mime_type:'application/pdf',file_extension:'pdf'}})}},
+  storage:{from(){return {download:async()=>({data:new Blob([source().bytes])})}}}};
+  try {
+    assert.deepEqual(await processDocumentAtsAssessmentJobs(1),{completed:1,unavailable:0,failed:0});
+    const measured=assessGermanResumeDocument({text,pageCount:1,warnings:[]});
+    const completion=calls.find(([name])=>name==='complete_document_ats_assessment')[1];
+    assert.equal(completion.p_score,measured.score);
+    assert.ok(completion.p_score<93);
+    assert.equal(completion.p_lease_token,'lease');
+  } finally { delete globalThis.pdfFixture; }
 });

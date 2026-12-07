@@ -50,7 +50,8 @@ function setup() {
     const filters = [];
     const rows = () => name === "candidate_profiles"
       ? [{ id: profile.id, career_revision: state.revision, selected_package_code: profile.selectedPackage }]
-      : name === "document_records" ? state.docs : [];
+      : name === "document_records" ? state.docs : name === "package_definitions" && state.approvedGermany
+        ? [{ code: profile.selectedPackage, is_active: true, archived_at: null }] : [];
     return {
       select() { return this; }, eq(key, value) { filters.push((row) => row[key] === value); return this; },
       is(key, value) { filters.push((row) => (row[key] ?? null) === value); return this; },
@@ -177,6 +178,28 @@ test("global bounded claims use the active linked client provenance actor", asyn
   assert.deepEqual(await processGlobalDocumentRegenerationJobs(1), { completed: 1, failed: 0 });
   assert.equal(state.jobs[0].status, "completed");
   assert.equal(state.docs.length, 1);
+});
+
+for (const language of ["en", "de"]) test(`approved Germany ${language} jobs render actual PDFs, publish privately and do not duplicate`, async () => {
+  const state = setup();
+  state.profile.selectedPackage = "germany";
+  state.profile.workExperience = [];
+  state.profile.regionalIntake = { version: 1, germany: { language, targetJobTitle: "Analyst", workAuthorization: "Unknown",
+    gapReviews: [], letter: { recipientLines: ["Fictional employer"], city: "Berlin", date: "2026-12-07",
+      subject: "Application", salutation: "Dear hiring team,", paragraphs: ["I submit my application with my verified career profile."] } } };
+  await assert.rejects(generateAndPersistDocument(state.profile.id, "germany-lebenslauf", { actorUserId: "admin-test" }), /Package/);
+  assert.equal(state.objects.size, 0);
+  state.approvedGermany = true;
+  for (const output of ["germany-lebenslauf", "germany-anschreiben"]) state.jobs.push({ job_id: `de-${output}`, candidate_profile_id: state.profile.id,
+    output_kind: output, source_career_revision: 0, status: "pending", actor_user_id: "client-test" });
+  assert.deepEqual(await processGlobalDocumentRegenerationJobs(2), { completed: 2, failed: 0 });
+  assert.equal(state.docs.length, 2);
+  for (const bytes of state.objects.values()) { assertGeneratedPdf(bytes); assert.ok(bytes.length > 1000); }
+  assert.deepEqual(await processGlobalDocumentRegenerationJobs(2), { completed: 0, failed: 0 });
+  assert.equal(state.objects.size, 2);
+  state.approvedGermany = false;
+  await assert.rejects(generateAndPersistDocument(state.profile.id, "germany-anschreiben", { actorUserId: "admin-test" }), /Package/);
+  assert.equal(state.objects.size, 2);
 });
 
 test("stale career revision and an unentitled job cannot publish a current document", async () => {

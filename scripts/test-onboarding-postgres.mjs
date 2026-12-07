@@ -67,7 +67,7 @@ function session(input, onOutput = () => {}) {
     child.stdout.on('data', chunk => { output+=chunk; onOutput(output); });
     child.stderr.on('data', chunk => { error+=chunk; });
     child.on('error',reject);
-    child.on('exit',code=>code===0?resolve(output.trim()):reject(new Error(error)));
+    child.on('close',code=>code===0?resolve(output.trim()):reject(new Error(error)));
     child.stdin.end(input);
   });
 }

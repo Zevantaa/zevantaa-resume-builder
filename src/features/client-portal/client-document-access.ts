@@ -1,4 +1,4 @@
-import { packageAllowsOutput, V1_DOCUMENT_OUTPUTS } from "@/features/document-generation/package-routing";
+import { packageAllowsOutput, ALL_DOCUMENT_OUTPUTS } from "@/features/document-generation/package-routing";
 import type { PdfOutputKind } from "@/features/document-generation/pdf/pdf-filename";
 
 export const PRIVATE_DOCUMENT_BUCKET = "candidate-documents-private";
@@ -40,7 +40,7 @@ export type StoredDocumentFileRow = {
 export function resolveStoredDocumentOutput(document: StoredDocumentRow): PdfOutputKind | null {
   if (document.origin !== "generated" || document.status !== "available" ||
       document.is_privacy_masked || !document.file_name_stem || !document.file_record_id) return null;
-  return V1_DOCUMENT_OUTPUTS.find((output) => output === document.output_kind) ?? null;
+  return ALL_DOCUMENT_OUTPUTS.find((output) => output === document.output_kind) ?? null;
 }
 
 /** Metadata gate shared by dashboard visibility and the final download boundary. */
@@ -50,12 +50,13 @@ export function isDownloadableClientDocument(
   profileId: string,
   packageCode: unknown,
   careerRevision?: number,
+  approvedCodes: readonly string[] = [],
 ): file is StoredDocumentFileRow {
   const output = resolveStoredDocumentOutput(document);
   // package_code records the package under which this immutable version was
   // generated. Current entitlement is authoritative for access, so a package
   // change must not hide a still-entitled shared output or rewrite history.
-  if (!output || !packageAllowsOutput(packageCode, output) ||
+  if (!output || !packageAllowsOutput(packageCode, output, approvedCodes) ||
       (careerRevision !== undefined && document.source_career_revision !== careerRevision) ||
       document.candidate_profile_id !== profileId || !file || document.file_record_id !== file.id ||
       file.candidate_profile_id !== profileId || file.purpose !== "generated-document" ||

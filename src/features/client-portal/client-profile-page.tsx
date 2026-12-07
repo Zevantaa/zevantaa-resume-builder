@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Card, InlineAlert, PageHeader } from "@/components/ui";
 import { isGccPhotoAvailable } from "@/features/document-generation/package-routing";
+import { loadApprovedPackageCodes } from "@/features/document-generation/approved-package-service";
 
 import { ClientIntakeForm } from "./client-intake-form";
 import { getClientIntakeFiles } from "./client-intake-service";
@@ -17,6 +18,7 @@ export async function ClientProfilePage() {
     getClientResumeInputReview(),
   ]);
 
+  const germanyPhotoEnabled = (await loadApprovedPackageCodes(details?.selectedPackageCode)).length > 0;
   return (
     <div className="dashboard-page">
         <div className="dashboard-profile-content layout-stack">
@@ -37,7 +39,7 @@ export async function ClientProfilePage() {
               </p>
             </div>
             {profile && details && files ? (
-              <ClientIntakeForm profile={profile} details={details} files={files} />
+              <ClientIntakeForm profile={profile} details={details} files={files} germanyPhotoEnabled={germanyPhotoEnabled} />
             ) : (
               <InlineAlert variant="error">
                 Your linked profile is unavailable. Please contact Zevantaa

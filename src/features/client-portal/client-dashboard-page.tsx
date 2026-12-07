@@ -18,6 +18,7 @@ export async function ClientDashboardPage() {
     getCurrentClientDocumentAtsComparison(),
   ]);
   const view = buildClientDashboardView(summary, evidence, score);
+  const letterCount = view.outputs.filter(item => item.id.endsWith("cover-letter") || item.id === "germany-anschreiben").length;
 
   return <div className="dashboard-page dashboard-workspace-page dashboard-client-home">
     <PageHeader
@@ -38,8 +39,8 @@ export async function ClientDashboardPage() {
               <strong className="type-heading-4">{view.routing.displayName}</strong>
               <span className="type-supporting">Target markets: {summary.targetMarkets.map((market) =>
                 TARGET_MARKET_LABELS[market as TargetMarket] ?? market).join(" · ")}</span>
-              <span className="type-supporting">Includes {view.outputs.filter((item) => !item.id.endsWith("cover-letter")).length} resume outputs
-                {view.outputs.some((item) => item.id.endsWith("cover-letter")) ? " and 3 cover letters" : ""}.</span>
+              <span className="type-supporting">Includes {view.outputs.filter((item) => !item.id.endsWith("cover-letter") && item.id !== "germany-anschreiben").length} resume outputs
+                {letterCount ? ` and ${letterCount} cover letter${letterCount === 1 ? "" : "s"}` : ""}.</span>
             </div> : <InlineAlert variant="warning">Assigned package unavailable. Contact Zevantaa support; no document entitlement is assumed.</InlineAlert>}
             <p className="type-supporting text-text-muted">Package and contact details are managed by Zevantaa, not editable here.</p>
             <div className="dashboard-status-line"><span>Profile status</span><StatusBadge variant={view.reviewConfirmed ? "success" : "neutral"}>{view.profileStatus}</StatusBadge></div>

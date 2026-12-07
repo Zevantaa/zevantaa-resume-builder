@@ -111,9 +111,9 @@ begin
     and (public.is_v1_output_entitled(p.selected_package_code,'germany-lebenslauf')
       or p.regional_intake->'germany' = p_payload->'germany')) then raise exception 'Germany not entitled'; end if;
   update public.candidate_profiles set
-    germany_intake_revision = case when p_payload ? 'germany' then career_revision + case when regional_intake is distinct from p_payload then 1 else 0 end else null end,
-    germany_intake_source = case when p_payload ? 'germany' then existing_resume_file_id else null end,
-    germany_intake_photo = case when p_payload ? 'germany' then gcc_photo_file_id else null end,
+    germany_intake_revision = case when p_payload ? 'germany' and public.is_v1_output_entitled(selected_package_code,'germany-lebenslauf') then career_revision + case when regional_intake is distinct from p_payload then 1 else 0 end else null end,
+    germany_intake_source = case when p_payload ? 'germany' and public.is_v1_output_entitled(selected_package_code,'germany-lebenslauf') then existing_resume_file_id else null end,
+    germany_intake_photo = case when p_payload ? 'germany' and public.is_v1_output_entitled(selected_package_code,'germany-lebenslauf') then gcc_photo_file_id else null end,
     regional_intake = p_payload,
     -- Explicitly name career_revision in SET: the existing AFTER UPDATE OF
     -- career_revision lifecycle trigger then invalidates stale documents and

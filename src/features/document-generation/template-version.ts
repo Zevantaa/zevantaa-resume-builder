@@ -4,6 +4,8 @@ import type { PdfOutputKind } from "./pdf/pdf-filename";
 export const V1_TEMPLATE_IMPLEMENTATION_VERSION = "stage2-regional-2026-11-28.1";
 
 export const TEMPLATE_REFERENCE_STATUS: Record<PdfOutputKind, "paired-unverified" | "missing"> = {
+  "germany-lebenslauf": "paired-unverified",
+  "germany-anschreiben": "paired-unverified",
   "global-ats-resume": "paired-unverified",
   "domestic-resume-1": "paired-unverified", "domestic-resume-2": "paired-unverified",
   "domestic-resume-3": "paired-unverified", "domestic-resume-4": "paired-unverified",

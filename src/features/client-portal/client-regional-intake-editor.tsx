@@ -4,6 +4,8 @@ import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { InlineAlert } from "@/components/ui";
+import { GermanyIntakeFields } from "./germany-intake-fields";
+import type { WorkExperienceEntry } from "@/types/client-profile";
 import type { EducationEntry } from "@/types/client-profile";
 import type { CefrAssessment, CefrLevel, GlobalAtsMarket, RegionalIntake } from "@/types/regional-intake";
 
@@ -33,12 +35,15 @@ function Text({ id, label, value, onChange, max = 200 }: {
 const lines = (values?: string[]) => values?.join("\n") ?? "";
 const splitLines = (value: string) => value.split(/\r?\n/u).map((item) => item.trim()).filter(Boolean);
 
-export function ClientRegionalIntakeEditor({ initial, revision, education, gccEnabled, euEnabled }: {
+export function ClientRegionalIntakeEditor({ initial, revision, education, gccEnabled, euEnabled, globalEnabled = true, germanyEnabled = false, employment = [], sourceId = null, photoId = null, asOfMonth = "" }: {
   initial?: RegionalIntake; revision: number; education: EducationEntry[];
   gccEnabled: boolean; euEnabled: boolean;
+  globalEnabled?: boolean;
+  germanyEnabled?: boolean; employment?: WorkExperienceEntry[]; sourceId?: string | null; photoId?: string | null; asOfMonth?: string;
 }) {
   const router = useRouter();
-  const [draft, setDraft] = useState<RegionalIntake>(initial ?? { version: 1 });
+  const [draft, setDraft] = useState<RegionalIntake>(() => initial?.germany?.photograph && initial.germany.photograph.fileId !== photoId
+    ? { ...initial, germany: { ...initial.germany, photograph: undefined } } : initial ?? { version: 1 });
   const targetMarket = draft.global?.market;
   const showNotice = targetMarket === "india" || targetMarket === "global-mnc" || Boolean(draft.global?.noticePeriod);
   const showWorkAuthorization = targetMarket === "global-mnc" || targetMarket === "usa" ||
@@ -63,7 +68,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
     <input name="revision" type="hidden" value={revision} />
     <input name="regionalData" type="hidden" value={JSON.stringify(draft)} />
     {state.message && <InlineAlert variant={state.status === "success" ? "success" : "error"}>{state.message}</InlineAlert>}
-    <section className="regional-intake-card" aria-labelledby="global-heading">
+    {globalEnabled && <section className="regional-intake-card" aria-labelledby="global-heading">
       <h2 id="global-heading">Global ATS target</h2>
       <p>Choose one target market. These confirmed facts feed the existing Global ATS resume and a separate keyword comparison.</p>
       <label className="regional-field" htmlFor="global-market"><span>Target market</span>
@@ -89,7 +94,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
         <span>{label} (one per line)</span><textarea id={key} rows={3} value={lines(draft.global?.[key])}
           onChange={(event) => setGlobal({ [key]: splitLines(event.target.value) })} />
       </label>)}
-    </section>
+    </section>}
     {gccEnabled && <section className="regional-intake-card" aria-labelledby="gcc-heading">
       <h2 id="gcc-heading">GCC verified details</h2>
       <p>Only details you confirm appear in the GCC resume. Leave unknown status or personal information blank.</p>
@@ -141,6 +146,9 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
           </div>;
         })}</>}
     </section>}
+    {germanyEnabled && <><input type="hidden" name="sourceId" value={sourceId ?? ""} /><input type="hidden" name="photoId" value={photoId ?? ""} />
+      <GermanyIntakeFields value={draft.germany} onChange={germany => setDraft(current => ({ ...current, germany }))}
+        employment={employment} photoId={photoId} asOfMonth={asOfMonth} /></>}
     <button className="type-button dashboard-primary-link" disabled={pending} type="submit">
       {pending ? "Saving…" : "Confirm verified regional details"}
     </button>

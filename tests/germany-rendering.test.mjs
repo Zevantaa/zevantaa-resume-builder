@@ -14,7 +14,9 @@ const { buildGermanyLebenslauf, buildGermanyAnschreiben } = await import("../src
 const { renderPdfDocument } = await import("../src/features/document-generation/pdf/render-pdf.ts");
 const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
 const { renderGermanyDocument } = await import("../src/features/document-generation/render-germany-document.ts");
+const { renderBalancedGermanyResume } = await import("../src/features/document-generation/germany-pagination.ts");
 const { resolveGermanyEntitlement, GERMANY_PACKAGE_PROPOSALS } = await import("../src/features/document-generation/germany-entitlements.ts");
+const { isDownloadableClientDocument } = await import("../src/features/client-portal/client-document-access.ts");
 
 function fixture(count = 2) {
   return { canGenerate: true, findings: [], data: {
@@ -39,7 +41,7 @@ const intake = (language) => ({ language, targetJobTitle: "Softwareentwicklerin"
       "Über die Gelegenheit zu einem persönlichen Gespräch freue ich mich."] } });
 
 async function inspect(output, filename) {
-  const bytes = await renderPdfDocument(output.model, output.theme);
+  const bytes = output.model.title.endsWith("Lebenslauf") ? await renderBalancedGermanyResume(output.model, output.theme) : await renderPdfDocument(output.model, output.theme);
   const task = getDocument({ data: new Uint8Array(bytes), disableFontFace: true, isEvalSupported: false });
   const pdf = await task.promise;
   const pages = [];
@@ -50,6 +52,10 @@ async function inspect(output, filename) {
       assert.ok(Math.abs(page.view[3] - 841.89) < 1);
       const content = await page.getTextContent();
       const items = content.items.filter(item => "str" in item && item.str.trim());
+      if (filename.includes("15-resume") && i === pdf.numPages) {
+        const ys = items.map(item => item.transform[5]);
+        assert.ok((Math.max(...ys) - Math.min(...ys)) / page.view[3] >= 0.4, "Extensive profile must not strand a sparse final page");
+      }
       assert.ok(items.length > 3, `empty page ${i}`);
       for (const item of items) {
         assert.ok(item.transform[4] >= 47 && item.transform[4] + item.width <= 549, `horizontal clipping: ${item.str}`);
@@ -128,6 +134,22 @@ test("Germany standalone and combo proposals grant nothing without an explicit t
   }
   assert.equal(resolveGermanyEntitlement("unknown", ["unknown"]), null);
   assert.deepEqual(resolveGermanyEntitlement("germany", ["germany"]).outputs, ["germany-lebenslauf", "germany-anschreiben"]);
+});
+test("Germany private document access requires current ownership, approval, revision and immutable path", () => {
+  const document = { id: "d", candidate_profile_id: "p", origin: "generated", status: "available", is_privacy_masked: false,
+    file_name_stem: "Fictional", file_record_id: "f", output_kind: "germany-lebenslauf", source_career_revision: 4 };
+  const file = { id: "f", candidate_profile_id: "p", purpose: "generated-document", status: "available", access_level: "private",
+    mime_type: "application/pdf", file_extension: "pdf", size_bytes: 1000, storage_bucket_name: "candidate-documents-private",
+    stored_file_name: "f.pdf", storage_object_key: "p/d/f.pdf" };
+  const allowed = (d=document,f=file,id="p",revision=4,approvals=["germany"]) => isDownloadableClientDocument(d,f,id,"germany",revision,approvals);
+  assert.equal(allowed(),true);
+  assert.equal(allowed(document,file,"p",4,[]),false);
+  assert.equal(allowed(document,file,"other"),false);
+  assert.equal(allowed(document,file,"p",5),false);
+  assert.equal(allowed({...document,status:"superseded"}),false);
+  assert.equal(allowed(document,{...file,access_level:"public"}),false);
+  assert.equal(allowed(document,{...file,candidate_profile_id:"other"}),false);
+  assert.equal(allowed(document,{...file,storage_object_key:"other/d/f.pdf"}),false);
 });
 test("long names, URLs and a consented formal portrait remain within page geometry", async () => {
   const { default: sharp } = await import("sharp");

@@ -5,6 +5,8 @@ import { resolveLinkedClientProfile } from "./contact-profile-service";
 import { onboardingStage, regionalReadiness } from "./onboarding-state";
 import type { RegionalIntake } from "@/types/regional-intake";
 import { packageAllowsOutput } from "@/features/document-generation/package-routing";
+import { isGermanyPackage } from "@/features/document-generation/package-routing";
+import { loadApprovedPackageCodes } from "@/features/document-generation/approved-package-service";
 
 export const getClientOnboarding = cache(async () => {
   const linked = await resolveLinkedClientProfile();
@@ -18,8 +20,14 @@ export const getClientOnboarding = cache(async () => {
     .select("status,input_confirmed_at").eq("candidate_profile_id", linked.profileId)
     .eq("source_file_id", p.existing_resume_file_id ?? "00000000-0000-0000-0000-000000000000");
   if (jobError) throw new Error("Resume processing status is unavailable.");
-  const regionalMissing = regionalReadiness(p.selected_package_code, p.regional_intake as RegionalIntake);
-  if (packageAllowsOutput(p.selected_package_code, "gcc-resume")) {
+  const approvals = await loadApprovedPackageCodes(p.selected_package_code);
+  const regionalMissing = regionalReadiness(p.selected_package_code, p.regional_intake as RegionalIntake, approvals);
+  if (isGermanyPackage(p.selected_package_code)) {
+    const ready = await db.rpc("germany_profile_ready", { p_id: linked.profileId });
+    if (ready.error) throw new Error("Germany readiness could not be verified.");
+    if (ready.data !== true) regionalMissing.push(approvals.length ? "Review current Germany dates, letter and photo consent, then save regional details again." : "Germany package is awaiting explicit approval. Contact Zevantaa support.");
+  }
+  if (packageAllowsOutput(p.selected_package_code, "gcc-resume", approvals)) {
     const languages = await db.from("profile_languages").select("id")
       .eq("candidate_profile_id", linked.profileId).is("archived_at", null).limit(1);
     if (languages.error) throw new Error("Language readiness is unavailable.");

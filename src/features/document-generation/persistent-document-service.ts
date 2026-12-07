@@ -15,7 +15,9 @@ import { buildGccResumeModel } from "./gcc-resume";
 import { loadTrustedGccPhoto } from "./gcc-photo-service";
 import { buildGlobalAtsResumeModel } from "./global-ats-resume";
 import { loadCandidateProfileById } from "./admin-global-ats-service";
-import { packageAllowsOutput } from "./package-routing";
+import { packageAllowsOutput, germanyBasePackage, isGermanyPackage } from "./package-routing";
+import { loadApprovedPackageCodes } from "./approved-package-service";
+import { renderGermanyDocument } from "./render-germany-document";
 import { buildPdfFilename, type PdfOutputKind } from "./pdf/pdf-filename";
 import type { PdfDocumentModel } from "./pdf/pdf-model";
 import type { PdfThemeOverrides } from "./pdf/pdf-theme";
@@ -30,7 +32,7 @@ export const MAX_GENERATED_PDF_BYTES = 10 * 1024 * 1024;
 export type PersistedOutputKind = PdfOutputKind | "global-ats-employer-masked";
 export type RegenerationLease = { jobId: string; token: string; revision: number };
 
-type Rendered = { model: PdfDocumentModel; theme?: PdfThemeOverrides; filename: string };
+type Rendered = { model: PdfDocumentModel; theme?: PdfThemeOverrides; filename: string; bytes?: Uint8Array };
 export type PersistedPdf = { id: string; version: number; bytes: Uint8Array; filename: string };
 
 const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -61,7 +63,20 @@ async function loadStableProfile(profileId: string): Promise<{ profile: Candidat
 async function buildOutput(profile: CandidateProfile, output: PersistedOutputKind): Promise<Rendered> {
   const masked = output === "global-ats-employer-masked";
   const standard = masked ? "global-ats-resume" : output;
-  if (!packageAllowsOutput(profile.selectedPackage, standard)) throw new Error("Package does not include this output.");
+  const approvals = await loadApprovedPackageCodes(profile.selectedPackage);
+  if (!packageAllowsOutput(profile.selectedPackage, standard, approvals)) throw new Error("Package does not include this output.");
+  if (standard === "germany-lebenslauf" || standard === "germany-anschreiben") {
+    const intake = profile.regionalIntake?.germany;
+    if (!intake) throw new Error("Germany intake requires client review.");
+    const photo = intake.photograph ? await loadTrustedGccPhoto(profile.id) : null;
+    const rendered = await renderGermanyDocument({ kind: standard === "germany-lebenslauf" ? "lebenslauf" : "anschreiben",
+      mapping: mapCandidateProfileToDocumentData(profile, "resume"), intake, asOfMonth: new Date().toISOString().slice(0, 7),
+      photograph: photo ? { fileId: photo.reference.id, dataUri: `data:image/png;base64,${Buffer.from(photo.png).toString("base64")}` } : undefined });
+    return { model: { sourceProfileId: profile.id, sections: [], templateVersion: rendered.templateVersion }, bytes: rendered.bytes,
+      filename: buildPdfFilename({ candidateName: profile.fullName, output: standard }) };
+  }
+  // Existing builders retain their original package guards; the full combo was authorized above.
+  if (isGermanyPackage(profile.selectedPackage)) profile = { ...profile, selectedPackage: germanyBasePackage(profile.selectedPackage)! };
   const mapping = mapCandidateProfileToDocumentData(profile, standard.endsWith("cover-letter") ? "cover-letter" : "resume");
   if (masked) {
     const { model, referenceId } = buildPrivacyMaskedEmployerResume(mapping);
@@ -114,9 +129,9 @@ export async function generateAndPersistDocument(
     sourceId = source?.id ?? (await generateAndPersistDocument(profileId, "global-ats-resume",
       { actorUserId: options.actorUserId })).id;
   }
-  const { model, theme, filename } = await buildOutput(profile, output);
-  model.templateVersion = V1_TEMPLATE_IMPLEMENTATION_VERSION;
-  const bytes = new Uint8Array(await renderPdfDocument(model, theme));
+  const { model, theme, filename, bytes: germanyBytes } = await buildOutput(profile, output);
+  model.templateVersion ??= V1_TEMPLATE_IMPLEMENTATION_VERSION;
+  const bytes = germanyBytes ?? new Uint8Array(await renderPdfDocument(model, theme));
   assertGeneratedPdf(bytes);
   const { data: bucket, error: bucketError } = await db.storage.getBucket(GENERATED_DOCUMENT_BUCKET);
   if (bucketError || !bucket || bucket.public) throw new Error("The private document bucket is unavailable.");
