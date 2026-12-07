@@ -28,7 +28,15 @@ test("isolated admin can preview, save, stage and roll back a Global ATS Studio 
     await expect(page.getByRole("heading",{name:"Document template versions"})).toBeVisible();
     await expect(page.getByRole("heading",{name:"Global ATS template selection and rollback"})).toBeVisible();
     await page.getByRole("button",{name:"Preview fictional PDF"}).click();
-    await expect(page.getByText(/Fictional PDF preview validated/)).toBeVisible({timeout:30000});
+    try {
+      await expect(page.getByText(/Fictional PDF preview validated/)).toBeVisible({timeout:30000});
+    } catch {
+      const feedback=await page.locator('[role="alert"],[role="status"]').allTextContents();
+      const buttonText=await page.getByRole("button",{name:/Preview fictional PDF|Validating fictional PDF/}).allTextContents();
+      throw new Error("Fictional Studio preview did not validate. Sanitized UI feedback="+
+        JSON.stringify(feedback.map(value=>value.slice(0,240)))+
+        " button labels="+JSON.stringify(buttonText));
+    }
     await page.getByRole("button",{name:"Save template draft"}).click();
     await expect(page.getByText(/Immutable design draft saved/)).toBeVisible({timeout:30000});
     await page.reload();
