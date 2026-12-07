@@ -2,6 +2,7 @@
 
 import { useActionState, useState, type ChangeEvent } from "react";
 import { saveTemplateStudioDraftAction, type StudioDraftActionState } from "./save-template-studio-draft-action";
+import { previewTemplateStudioAction, type StudioPreviewState } from "./preview-template-studio-action";
 
 const initial: StudioDraftActionState = { status: "idle", message: "" };
 
@@ -20,6 +21,8 @@ const SAMPLE = JSON.stringify({
 /** UI only handles a constrained JSON document; neither HTML nor executable scripts. */
 export function TemplateStudioDraftForm() {
   const [state, action, pending] = useActionState(saveTemplateStudioDraftAction, initial);
+  const [preview, previewAction, previewPending] = useActionState(previewTemplateStudioAction,
+    { status: "idle", message: "" } as StudioPreviewState);
   const [source, setSource] = useState(SAMPLE);
   const [fileError, setFileError] = useState("");
   async function importJson(event: ChangeEvent<HTMLInputElement>) {
@@ -66,6 +69,21 @@ export function TemplateStudioDraftForm() {
       <button className="type-button dashboard-primary-link" type="submit" disabled={pending || Boolean(fileError)}>
         {pending ? "Saving immutable draft…" : "Save template draft"}
       </button>
+    </form>
+    <form action={previewAction} className="layout-stack">
+      <input type="hidden" name="manifest" value={source} />
+      <button className="type-button" type="submit"
+        disabled={previewPending || pending || Boolean(fileError)}>
+        {previewPending ? "Validating fictional PDF…" : "Preview fictional PDF"}
+      </button>
+      {preview.message && <p className="type-supporting" role={preview.status === "error" ? "alert" : "status"}>
+        {preview.message}
+      </p>}
+      {preview.status === "ready" && preview.pdfBase64 && <>
+        <p className="type-supporting">Validated {preview.pageCount} page(s) using fictional candidate data only.</p>
+        <a className="type-button" download="zevantaa-fictional-template-preview.pdf"
+          href={"data:application/pdf;base64," + preview.pdfBase64}>Download fictional preview PDF</a>
+      </>}
     </form>
   </section>;
 }
