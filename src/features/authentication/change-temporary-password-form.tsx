@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 import { InlineAlert, TextInput } from "@/components/ui";
@@ -9,9 +9,13 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { changeTemporaryPasswordAction, type ChangeTemporaryPasswordState } from "./change-temporary-password-action";
 
 const initial: ChangeTemporaryPasswordState = { ok: false, message: "" };
+const subscribe = () => () => {};
+const hydratedSnapshot = () => true;
+const ssrSnapshot = () => false;
 
 export function ChangeTemporaryPasswordForm() {
   const router = useRouter();
+  const hydrated = useSyncExternalStore(subscribe, hydratedSnapshot, ssrSnapshot);
   const [state, action, pending] = useActionState(changeTemporaryPasswordAction, initial);
   const [sessionError, setSessionError] = useState(false);
   useEffect(() => {
@@ -27,6 +31,6 @@ export function ChangeTemporaryPasswordForm() {
     {sessionError && <InlineAlert variant="error">Your password changed, but the session could not refresh. <a href="/login?portal=client">Sign in with your new password</a>.</InlineAlert>}
     <TextInput autoComplete="new-password" disabled={pending} helperText="Use 12–128 characters with upper- and lowercase letters, a number, and a symbol." id="temporary-new-password" label="New private password" minLength={12} name="password" required type="password" />
     <TextInput autoComplete="new-password" disabled={pending} id="temporary-confirmation" label="Confirm new password" minLength={12} name="confirmation" required type="password" />
-    <button className="type-button auth-submit" disabled={pending || state.ok} type="submit">{pending ? "Updating…" : "Replace temporary password"}</button>
+    <button className="type-button auth-submit" disabled={pending || state.ok || !hydrated} type="submit">{pending ? "Updating…" : "Replace temporary password"}</button>
   </form>;
 }
