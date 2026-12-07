@@ -41,6 +41,14 @@ export async function previewTemplateStudioAction(
       return { status:"error", message:error instanceof StudioDraftValidationError
         ? error.message : "Template JSON is malformed." };
     }
+    if (process.env.ZEVANTAA_LOCAL_E2E === "1" &&
+        process.env.DEPLOYMENT_ENV === "local" &&
+        process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:54321") {
+      // Disposable synthetic-only Auth/Storage CI. Never include credentials,
+      // real candidate contents, PDF bytes or provider responses in diagnostics.
+      return { status:"error", message:"Isolated preview QA: " +
+        (error instanceof Error ? error.message.slice(0,180) : "unclassified failure") };
+    }
     return { status:"error", message:"Preview could not be rendered or validated." };
   }
 }
