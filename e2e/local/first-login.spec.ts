@@ -30,7 +30,13 @@ test("real local Auth: temporary-password first login cannot bypass onboarding i
       console.log("Local E2E: login submitted");
     }catch{throw Error("Synthetic local login form interaction failed");}
     console.log("Local E2E: checking temporary-password redirect");
+    try {
     await expect(page).toHaveURL(/\/change-password/,{timeout:15000});
+    } catch {
+      const errors=await page.locator('.auth-form [role="alert"], .auth-form [role="status"]').allTextContents();
+      const safe=errors.map(value=>value.replaceAll(fixture.email,"[fixture-email]").replaceAll(fixture.temporary,"[redacted]").replaceAll(fixture.permanent,"[redacted]").slice(0,240));
+      throw new Error("Local temporary-login redirect failed; pathname="+new URL(page.url()).pathname+"; form feedback="+JSON.stringify(safe));
+    }
     console.log("Local E2E: temporary-password redirect confirmed");
     const second=await context.newPage();
     console.log("Local E2E: checking second-tab password gate");
