@@ -1,7 +1,7 @@
 // Synthetic Auth+profile setup for disposable local Supabase only.
 import assert from "node:assert/strict";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 assert.equal(process.env.ZEVANTAA_LOCAL_E2E, "1");
@@ -118,6 +118,7 @@ assert.ifError((await db.from("file_records").insert({
   original_file_name:"fictional-delivery-source.pdf",
   stored_file_name:deliverySourceId+".pdf",mime_type:"application/pdf",
   file_extension:"pdf",size_bytes:sourceBytes.length,
+  content_sha256:createHash("sha256").update(sourceBytes).digest("hex"),
   storage_bucket_name:"candidate-intake-private",storage_object_key:sourceKey,
   access_level:"private",status:"available",version_number:1,
   uploaded_at:new Date().toISOString(),
