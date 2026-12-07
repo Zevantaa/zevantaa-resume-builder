@@ -2321,3 +2321,9 @@ form[aria-busy="true"] .auth-submit::after {
 @media (prefers-reduced-motion: reduce) {
   .smart-onboarding-spinner { animation: none; }
 }
+
+
+.smart-onboarding-advanced { margin-block: .75rem; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); }
+.smart-onboarding-advanced > summary { cursor: pointer; color: var(--text); font-weight: 700; }
+.smart-onboarding-advanced[open] > summary { margin-bottom: 1rem; }
+.smart-onboarding-advanced .regional-field { margin-block: .6rem; }
