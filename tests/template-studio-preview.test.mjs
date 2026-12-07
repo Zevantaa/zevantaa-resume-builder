@@ -13,7 +13,10 @@ test("Preview model contains fictional facts, not arbitrary manifest-provided co
   const {model,accentColor}=buildTemplateStudioPreviewModel(sample());
   assert.equal(accentColor,"#0F2042");
   assert.equal(model.pageSize,"A4");
-  assert.equal(model.sections.length,3);
+  assert.ok(model.sections.length >= 7, "Preview preserves unmentioned canonical sections");
+  assert.equal(model.sections[0].id,"identity");
+  assert.equal(model.sections[1].id,"experience");
+  assert.ok(model.sections.some(section=>section.id==="skills"));
   const serialized=JSON.stringify(model);
   assert.match(serialized,/Mira Sample/);
   assert.match(serialized,/SAMPLE ONLY/);
