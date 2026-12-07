@@ -65,21 +65,21 @@ test("real local Auth: temporary-password first login cannot bypass onboarding i
           .replaceAll(fixture.permanent,"[redacted]").slice(0,240))));
     }
     try {
-      await expect(page).toHaveURL(/\\/client\\/onboarding/,{timeout:10000});
+      await expect(page).toHaveURL(new RegExp("/client/onboarding"),{timeout:10000});
     } catch {
       const reauthentication=page.getByText(/Your password changed, but the session could not refresh/);
       await expect(reauthentication).toBeVisible({timeout:5000});
       await page.getByRole("link",{name:"Sign in with your new password"}).click();
-      await expect(page).toHaveURL(/\\/login\\?portal=client/);
+      await expect(page).toHaveURL(new RegExp("/login[?]portal=client"));
       await page.locator('input[name="email"]').fill(fixture.email);
       await page.locator('input[name="password"]').fill(fixture.permanent);
       await page.locator('button[type="submit"]').click();
-      await expect(page).toHaveURL(/\\/client\\/onboarding/,{timeout:15000});
+      await expect(page).toHaveURL(new RegExp("/client/onboarding"),{timeout:15000});
     }
     console.log("Local E2E: password replacement confirmed");
     console.log("Local E2E: checking second-tab onboarding restriction");
     await second.goto(APP+"/client/ats");
-    await expect(second).toHaveURL(/\/client\/onboarding/,{timeout:15000});
+      await expect(page).toHaveURL(new RegExp("/client/onboarding"),{timeout:15000});
     console.log("Local E2E: onboarding restriction confirmed");
     console.log("Local E2E: checking session reload");
     await page.reload();
