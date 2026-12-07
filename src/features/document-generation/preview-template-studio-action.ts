@@ -15,7 +15,7 @@ export type StudioPreviewState = {
 export async function previewTemplateStudioAction(
   _previous: StudioPreviewState, form: FormData,
 ): Promise<StudioPreviewState> {
-  await requireApplicationRole("admin");
+  const actor = await requireApplicationRole("admin");
   if (form.getAll("manifest").length !== 1 ||
       [...form.keys()].some(key => key !== "manifest")) {
     return { status: "error", message: "Only a single static JSON manifest is accepted." };
@@ -25,6 +25,10 @@ export async function previewTemplateStudioAction(
     return { status: "error", message: "Provide a JSON manifest no larger than 24 KB." };
   }
   try {
+    if (process.env.NODE_ENV === "production") {
+      const { enforceRateLimit } = await import("@/lib/security/rate-limit");
+      await enforceRateLimit("career-save", actor.userId!, 8);
+    }
     const { model, accentColor } = buildTemplateStudioPreviewModel(JSON.parse(source));
     const { renderPdfDocument } = await import("./pdf/render-pdf");
     const bytes = await renderPdfDocument(model, { accentColor });
