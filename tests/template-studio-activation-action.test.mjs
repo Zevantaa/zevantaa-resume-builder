@@ -62,3 +62,10 @@ test("Activation errors remain sanitized and do not claim success",async()=>{
   assert.equal(state.status,"error");
   assert.doesNotMatch(state.message,/Database details/);
 });
+
+test("Next.js action-envelope metadata does not become an authorization field",async()=>{
+  const form=setup();form.set("$ACTION_ID_1","framework-envelope");
+  const result=await stageStudioActivationAction(baseline,form);
+  assert.equal(result.status,"success");
+  assert.deepEqual(globalThis.__studioActivation.calls,[[draft,0]]);
+});
