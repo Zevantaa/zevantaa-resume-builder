@@ -59,9 +59,24 @@ assert.equal(signedIn.data.user?.app_metadata?.must_change_password,true,
 assert.ifError((await anonymous.auth.signOut()).error);
 console.log("PASS: exact temporary credentials and mandatory-change claim verified with local GoTrue");
 
+// Separate fictional administrator for private Template Studio browser E2E.
+const adminEmail=`zevantaa-e2e-admin-local-${suffix}@example.invalid`;
+const adminPassword=`ZevantaaAdmin-${randomUUID()}`;
+const adminCreated=await db.auth.admin.createUser({
+  email:adminEmail,password:adminPassword,email_confirm:true,
+});
+assert.ifError(adminCreated.error);
+const adminId=adminCreated.data.user?.id;
+assert.ok(adminId,"Synthetic Studio administrator not created");
+const adminRole=await db.from("user_roles").insert({
+  user_id:adminId,role_code:"admin",account_status:"active",
+});
+assert.ifError(adminRole.error);
+
 mkdirSync("output",{recursive:true});
 writeFileSync("output/local-e2e-credentials.env", [
   `email=${email}`,`temporary=${tempPassword}`,`permanent=${newPassword}`,
   `userId=${userId}`,`profileId=${profileId}`,
+  `adminEmail=${adminEmail}`,`adminPassword=${adminPassword}`,
 ].join("\n"),{mode:0o600});
 console.log("PASS: synthetic client profile, linked Auth user and temporary password flag created locally");
