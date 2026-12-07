@@ -66,6 +66,6 @@ export function OnboardingResumeUpload({ hasResume, fileName, showPhoto }: {
     <button className="auth-submit type-button smart-onboarding-primary" type="submit" disabled={pending || (!resumeName && !photoName)}>
       {pending ? "Uploading securely…" : hasResume ? "Save selected file" : "Upload & continue"}
     </button>
-    <p className="smart-onboarding-assurance">Your file stays private. We'll prepare the details we can extract and ask you to check anything uncertain.</p>
+    <p className="smart-onboarding-assurance">Your file stays private. We’ll prepare the details we can extract and ask you to check anything uncertain.</p>
   </form>;
 }
