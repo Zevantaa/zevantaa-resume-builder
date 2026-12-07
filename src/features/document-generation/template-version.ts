@@ -1,7 +1,7 @@
 import type { PdfOutputKind } from "./pdf/pdf-filename";
 
 /** Implementation identity, not a claim that the static master files were reproduced exactly. */
-export const V1_TEMPLATE_IMPLEMENTATION_VERSION = "stage2-regional-2026-11-28.1";
+export const V1_TEMPLATE_IMPLEMENTATION_VERSION = "regional-consent-2026-12-07.1";
 
 export const TEMPLATE_REFERENCE_STATUS: Record<PdfOutputKind, "paired-unverified" | "missing"> = {
   "germany-lebenslauf": "paired-unverified",

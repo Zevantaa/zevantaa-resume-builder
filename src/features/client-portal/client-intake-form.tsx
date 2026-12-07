@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState, type FormEvent } from "react";
 
 import { FileInput, InlineAlert } from "@/components/ui";
-import { isGccPhotoAvailable } from "@/features/document-generation/package-routing";
+import { isGccPhotoAvailable, packageAllowsOutput } from "@/features/document-generation/package-routing";
 
 import type { ClientIntakeFiles } from "./client-intake-service";
 import { initialIntakeActionState } from "./client-intake-types";
@@ -113,7 +113,7 @@ export function ClientIntakeForm({
             <p className="type-supporting text-text-muted">{files.resume ? `Current: ${files.resume.originalFileName} (${files.resume.status})` : "No source resume yet. Upload one to begin secure extraction and review."}</p>
             {selectedResume.name && selectedResume.actionState === state && <p aria-live="polite" className="type-supporting client-intake-selection" role="status">Selected replacement: {selectedResume.name}</p>}
           </div>
-          {(isGccPhotoAvailable(details.selectedPackageCode) || germanyPhotoEnabled) && <div className="client-intake-file-block">
+          {(isGccPhotoAvailable(details.selectedPackageCode) || packageAllowsOutput(details.selectedPackageCode, "europass-eu-resume") || germanyPhotoEnabled) && <div className="client-intake-file-block">
             <FileInput key={`photo-${state.savedAt ?? "initial"}`} id="profile-photo" name="photo" label="Regional profile photograph (optional)"
               disabled={isPending}
               accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"

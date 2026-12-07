@@ -18,10 +18,10 @@ registerHooks({ resolve(specifier, context, nextResolve) {
   };
   if (specifier === "@/features/document-generation/gcc-photo-service" ||
       (specifier === "./gcc-photo-service" && context.parentURL?.endsWith("persistent-document-service.ts"))) return {
-    url: moduleUrl("export async function loadTrustedGccPhoto(){return null}"), shortCircuit: true,
+    url: moduleUrl("export async function loadTrustedGccPhoto(){return null} export async function loadTrustedEuPhoto(){globalThis.__doc13.euLoads=(globalThis.__doc13.euLoads??0)+1;return globalThis.__doc13.euPhoto??null}"), shortCircuit: true,
   };
   if (specifier === "./pdf/render-pdf" && context.parentURL?.endsWith("persistent-document-service.ts")) return {
-    url: moduleUrl("export async function renderPdfDocument(){if(globalThis.__doc13.renderFail)throw Error('render failed');return globalThis.__doc13.pdf}"), shortCircuit: true,
+    url: moduleUrl("export async function renderPdfDocument(model){globalThis.__doc13.rendered=model;if(globalThis.__doc13.renderFail)throw Error('render failed');return globalThis.__doc13.pdf}"), shortCircuit: true,
   };
   if (specifier.startsWith("@/features/")) return nextResolve(new URL(`../src/features/${specifier.slice("@/features/".length)}.ts`, import.meta.url).href, context);
   if (specifier.startsWith("@/types/")) return nextResolve(new URL(`../src/types/${specifier.slice(8)}.ts`, import.meta.url).href, context);
@@ -215,6 +215,24 @@ test("stale career revision and an unentitled job cannot publish a current docum
   assert.deepEqual(await processDocumentRegenerationJobs(state.profile.id, "admin-test", 1),
     { completed: 0, failed: 1 });
   assert.equal(state.docs.length, 0);
+});
+
+test("EU persistent generation loads only separately consented private photo and preserves prior versions", async () => {
+  const state=setup();state.profile.selectedPackage='europass-european-union';
+  const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  state.profile.regionalIntake={version:1,gcc:{photoConsent:true}};
+  await generateAndPersistDocument(state.profile.id,'europass-eu-resume',{actorUserId:'admin-test'});
+  assert.equal(state.euLoads,undefined);assert.equal(state.rendered.sections[0].blocks[0].photoDataUri,undefined);
+  state.revision++;
+  state.profile.regionalIntake.eu={photoConsent:true,photoFileId:id};
+  state.euPhoto={reference:{id},png:new Uint8Array([1,2,3])};
+  await generateAndPersistDocument(state.profile.id,'europass-eu-resume',{actorUserId:'admin-test'});
+  assert.equal(state.euLoads,1);assert.match(state.rendered.sections[0].blocks[0].photoDataUri,/^data:image\/png;base64,/);
+  assert.equal(state.docs.length,2);assert.equal(state.objects.size,2);
+  state.revision++;state.euPhoto=null;
+  await generateAndPersistDocument(state.profile.id,'europass-eu-resume',{actorUserId:'admin-test'});
+  assert.equal(state.rendered.sections[0].blocks[0].photoDataUri,undefined);
+  assert.equal(state.docs.length,3);assert.equal(state.objects.size,3);
 });
 
 test("cleanup failure leaves a private orphan but never changes the existing current version", async () => {

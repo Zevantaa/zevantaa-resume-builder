@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function ClientRegionalIntakePage() {
   const snapshot = await getCurrentClientCareerProfile();
   const approvals = await loadApprovedPackageCodes(snapshot?.profile.selectedPackage);
-  const onboarding = approvals.length ? await getClientOnboarding() : null;
+  const onboarding = snapshot ? await getClientOnboarding() : null;
   return <div className="dashboard-page layout-container-readable layout-stack">
     <PageHeader eyebrow="Client portal" title="Regional targets and verified details"
       description="Confirm optional facts for your existing package outputs. Unknown facts may remain blank; no visa, qualification, or metric is inferred." />

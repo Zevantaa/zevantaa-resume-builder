@@ -45,6 +45,9 @@ export interface RegionalIntake {
     photoConsent?: boolean;
   };
   eu?: {
+    /** Explicit EU-only consent bound to the exact private file. */
+    photoConsent?: boolean;
+    photoFileId?: string;
     motherTongue?: string;
     workAuthorization?: string;
     cefr?: CefrAssessment[];

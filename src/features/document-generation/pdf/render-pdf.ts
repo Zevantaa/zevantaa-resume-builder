@@ -197,9 +197,12 @@ function renderBlock(block: PdfBlock, theme: PdfTheme, key: string): ReactNode {
         backgroundColor: theme.accentColor, paddingHorizontal: 12, paddingVertical: 7 }, theme, `${key}-brand`),
     ] }, `${key}-heading`),
     jsx(View, { style: { flexDirection: "row", gap: 18 }, children: [
-      jsx(View, { style: { width: 112, paddingTop: 3 }, children: text("PERSONAL INFORMATION",
+      jsx(View, { style: { width: 112, paddingTop: 3 }, children: [text("PERSONAL INFORMATION",
         { fontSize: type.smallSize, fontWeight: 700, lineHeight: type.lineHeight, color: theme.accentColor },
-        theme, `${key}-label`) }, `${key}-rail`),
+        theme, `${key}-label`),
+        block.photoDataUri && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(block.photoDataUri)
+          ? jsx(Image, { src: block.photoDataUri, style: { width: 80, height: 100, objectFit: "cover", marginTop: 10 } }, `${key}-photo`) : null,
+      ] }, `${key}-rail`),
       jsx(View, { style: { flex: 1 }, children: [
         text(block.name, { fontSize: nameSize, fontWeight: 700, lineHeight: 1.2,
           color: theme.textColor, marginBottom: 7 }, theme, `${key}-name`),

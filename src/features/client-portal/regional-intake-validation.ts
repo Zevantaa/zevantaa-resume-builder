@@ -94,8 +94,11 @@ export function validateRegionalIntake(value: unknown): RegionalIntake {
     };
   }
 
-  const eu = optionalSection(source.eu, ["motherTongue", "workAuthorization", "cefr", "eqf"], "European");
+  const eu = optionalSection(source.eu, ["motherTongue", "workAuthorization", "cefr", "eqf", "photoConsent", "photoFileId"], "European");
   if (eu) {
+    if (eu.photoConsent !== undefined && typeof eu.photoConsent !== "boolean") throw new RegionalIntakeValidationError("EU photo consent must be explicit.");
+    if (eu.photoFileId !== undefined && (typeof eu.photoFileId !== "string" || !UUID.test(eu.photoFileId))) throw new RegionalIntakeValidationError("Choose a current private EU photograph.");
+    if (eu.photoConsent === true && !eu.photoFileId) throw new RegionalIntakeValidationError("EU consent requires the current photograph.");
     let cefr: CefrAssessment[] | undefined;
     if (eu.cefr !== undefined) {
       if (!Array.isArray(eu.cefr) || eu.cefr.length > 12) throw new RegionalIntakeValidationError("Too many CEFR assessments.");
@@ -132,6 +135,7 @@ export function validateRegionalIntake(value: unknown): RegionalIntake {
       }
     }
     result.eu = {
+      ...(eu.photoConsent === true ? { photoConsent: true, photoFileId: eu.photoFileId as string } : {}),
       ...(optionalText(eu.motherTongue, "Mother tongue", 100) ? { motherTongue: optionalText(eu.motherTongue, "Mother tongue", 100) } : {}),
       ...(optionalText(eu.workAuthorization, "EU or EEA work authorization", 200) ? { workAuthorization: optionalText(eu.workAuthorization, "EU or EEA work authorization", 200) } : {}),
       ...(cefr?.length ? { cefr } : {}), ...(eqf?.length ? { eqf } : {}),

@@ -1,4 +1,5 @@
 import type { CoverLetterType } from "@/types/document-record";
+import { gccMobilityDetails } from "./gcc-confirmed-details";
 import { packageAllowsOutput } from "./package-routing";
 
 import type { PdfBlock, PdfDocumentModel } from "./pdf/pdf-model";
@@ -146,6 +147,11 @@ export function buildCoverLetterContent(mapping: DocumentDataMappingResult, type
     });
   }
   if (type === "international-relocation") {
+    // Historic GCC fields must not leak into a letter for a subsequently changed package.
+    const mobility = packageAllowsOutput(data.packageContext.selectedPackage, "gcc-resume")
+      ? gccMobilityDetails(data.regionalIntake?.gcc) : [];
+    if (mobility.length) details.push({ text: mobility.map(item => sentence(item.text)).join(" "),
+      sourcePaths: mobility.map(item => item.sourcePath) });
     const preference = data.identity.relocationPreference;
     if (preference === "open") details.push({
       text: sentence(data.identity.currentLocation

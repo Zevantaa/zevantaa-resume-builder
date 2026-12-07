@@ -12,7 +12,7 @@ import { recordIndicativeAtsAssessment } from "./ats-assessment-snapshot-service
 import { buildDomesticResumeModel, type DomesticDesignId } from "./domestic-resumes";
 import { buildEuropeanResumeModel } from "./european-resume";
 import { buildGccResumeModel } from "./gcc-resume";
-import { loadTrustedGccPhoto } from "./gcc-photo-service";
+import { loadTrustedGccPhoto, loadTrustedEuPhoto } from "./gcc-photo-service";
 import { buildGlobalAtsResumeModel } from "./global-ats-resume";
 import { loadCandidateProfileById } from "./admin-global-ats-service";
 import { packageAllowsOutput, germanyBasePackage, isGermanyPackage } from "./package-routing";
@@ -99,7 +99,11 @@ async function buildOutput(profile: CandidateProfile, output: PersistedOutputKin
     const uri = photo ? `data:image/png;base64,${Buffer.from(photo.png).toString("base64")}` : undefined;
     return { ...buildGccResumeModel(trusted, uri), filename };
   }
-  if (standard === "europass-eu-resume") return { ...buildEuropeanResumeModel(mapping), filename };
+  if (standard === "europass-eu-resume") {
+    const photo = profile.regionalIntake?.eu?.photoConsent === true ? await loadTrustedEuPhoto(profile.id) : null;
+    return { ...buildEuropeanResumeModel(mapping, photo ? { fileId: photo.reference.id,
+      dataUri: `data:image/png;base64,${Buffer.from(photo.png).toString("base64")}` } : undefined), filename };
+  }
   const type = standard.slice(0, -"-cover-letter".length) as
     "general-corporate" | "international-relocation" | "technology-startup";
   return { ...buildCoverLetterModel(mapping, type), filename };

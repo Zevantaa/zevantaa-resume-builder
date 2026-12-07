@@ -122,6 +122,11 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
     </section>}
     {euEnabled && <section className="regional-intake-card" aria-labelledby="eu-heading">
       <h2 id="eu-heading">European language and qualification details</h2>
+      <label className="regional-checkbox"><input type="checkbox" disabled={!photoId}
+        checked={draft.eu?.photoConsent === true && draft.eu.photoFileId === photoId}
+        onChange={event => setEu({ photoConsent: event.target.checked, photoFileId: event.target.checked ? photoId! : undefined })} />
+        I consent to this current photograph appearing in my Europass CV only. GCC consent does not grant EU consent. Uncheck to revoke.</label>
+      {!photoId && <p>Optionally upload a regional photograph on your profile, then return to consent. A photograph is not required.</p>}
       <p>Enter only language levels and EQF classifications you can verify. A candidate-entered EQF level is shown with its source.</p>
       <div className="regional-field-grid">
         <Text id="mother-tongue" label="Mother tongue" value={draft.eu?.motherTongue} onChange={(value) => setEu({ motherTongue: value })} />
