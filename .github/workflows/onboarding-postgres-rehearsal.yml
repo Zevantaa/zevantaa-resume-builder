@@ -6,6 +6,7 @@ on:
       - 'supabase/migrations/**'
       - 'scripts/test-onboarding-postgres.mjs'
       - 'tests/onboarding-postgres-fixture.sql'
+      - 'tests/germany-postgres-fixture.sql'
       - '.github/workflows/onboarding-postgres-rehearsal.yml'
   workflow_dispatch:
 

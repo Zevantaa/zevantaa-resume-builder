@@ -1,5 +1,5 @@
 // Synthetic local PostgreSQL only. Never accepts an external connection string.
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -57,3 +57,43 @@ select has_function_privilege('authenticated','public.confirm_client_onboarding(
 console.log('PASS local migration compilation; platform Auth/Storage are minimal fixtures, not a Supabase E2E test');
 sql(readFileSync('tests/onboarding-postgres-fixture.sql','utf8'));
 console.log('PASS: confirmation required, six entitled outputs, duplicate confirmation idempotent, revision invalidation, blocked claim, stale tab rejected');
+sql(readFileSync('tests/germany-postgres-fixture.sql','utf8'));
+console.log('PASS Germany: default disabled, ownership/snapshot guards, two idempotent outputs, private versions, lease rejection and matching ATS provenance');
+
+function session(input, onOutput = () => {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(psql, ['-X','-A','-t','-h','127.0.0.1','-p','55439','-U','postgres','-d',database,'-v','ON_ERROR_STOP=1'], {env:environment});
+    let output='',error='';
+    child.stdout.on('data', chunk => { output+=chunk; onOutput(output); });
+    child.stderr.on('data', chunk => { error+=chunk; });
+    child.on('error',reject);
+    child.on('exit',code=>code===0?resolve(output.trim()):reject(new Error(error)));
+    child.stdin.end(input);
+  });
+}
+const profileId='11111111-1111-4111-8111-111111111111';
+const actorId='22222222-2222-4222-8222-222222222222';
+const sourceId='33333333-3333-4333-8333-333333333333';
+const revision=Number(await session(`select career_revision from public.candidate_profiles where id='${profileId}';`));
+const confirm=`select public.confirm_client_onboarding('${profileId}','${actorId}',${revision},'${sourceId}',null,'germany');`;
+const confirmations=await Promise.all([session(confirm),session(confirm)]);
+assert.deepEqual(confirmations,['t','t']);
+assert.equal(await session(`select count(*) from public.document_regeneration_jobs where candidate_profile_id='${profileId}' and source_career_revision=${revision};`),'2');
+const claims=await Promise.all([session(`select job_id from public.claim_document_regeneration_job('${profileId}');`),session(`select job_id from public.claim_document_regeneration_job('${profileId}');`)]);
+assert.ok(claims.every(id=>/^[0-9a-f-]{36}$/.test(id)) && claims[0]!==claims[1], 'Concurrent workers must claim distinct jobs');
+sql(`update public.document_regeneration_jobs set lease_until=now()-interval '1 second' where candidate_profile_id='${profileId}' and status='processing';`);
+assert.ok(await session(`select job_id from public.claim_document_regeneration_job('${profileId}');`),'Expired lease must recover');
+let releaseLock;
+const locked=new Promise(resolve=>{releaseLock=resolve;});
+const writer=session(`begin;
+select id from public.candidate_profiles where id='${profileId}' for update;
+\u005cecho GERMANY_FIXTURE_LOCKED
+select pg_sleep(0.5);
+update public.candidate_profiles set career_revision=career_revision+1 where id='${profileId}';
+commit;`, output=>{if(output.includes('GERMANY_FIXTURE_LOCKED'))releaseLock();});
+await Promise.race([locked,writer.then(()=>{throw new Error('Fixture lock marker missing');})]);
+const stale=session(confirm);
+await writer;
+assert.equal(await stale,'f','A confirmation waiting behind a profile change must reject the stale revision');
+assert.equal(await session(`select public.client_generation_confirmed('${profileId}');`),'f');
+console.log('PASS Germany concurrent sessions: duplicate confirmation, disjoint job claims, expired lease recovery and stale confirmation behind profile lock');

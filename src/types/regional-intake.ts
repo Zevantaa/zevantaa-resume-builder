@@ -20,6 +20,7 @@ export interface EqfQualification {
 
 export interface RegionalIntake {
   version: 1;
+  germany?: import("./germany-intake").GermanyIntake;
   global?: {
     market?: GlobalAtsMarket;
     targetJobTitle?: string;

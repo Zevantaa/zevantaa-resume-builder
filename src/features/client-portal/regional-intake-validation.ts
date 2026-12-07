@@ -1,4 +1,5 @@
 import type { CefrAssessment, CefrLevel, EqfQualification, GlobalAtsMarket, RegionalIntake } from "@/types/regional-intake";
+import { validateGermanyIntake } from "./germany-intake-validation";
 
 export class RegionalIntakeValidationError extends Error {
   constructor(message: string) { super(message); this.name = "RegionalIntakeValidationError"; }
@@ -43,9 +44,13 @@ function optionalSection(value: unknown, allowed: readonly string[], label: stri
 
 /** Fail closed on unknown keys, overlong facts and unsupported CEFR/EQF values. */
 export function validateRegionalIntake(value: unknown): RegionalIntake {
-  const source = object(value, ["version", "global", "gcc", "eu"], "Regional intake");
+  const source = object(value, ["version", "global", "gcc", "eu", "germany"], "Regional intake");
   if (source.version !== 1) throw new RegionalIntakeValidationError("Refresh the regional form before saving.");
   const result: RegionalIntake = { version: 1 };
+  if (source.germany !== undefined) {
+    try { result.germany = validateGermanyIntake(source.germany); }
+    catch { throw new RegionalIntakeValidationError("Review the Germany fields and confirmations."); }
+  }
 
   const global = optionalSection(source.global, ["market", "targetJobTitle", "jobDescription", "targetKeywords",
     "functionalCompetencies", "technicalSkills", "noticePeriod", "workAuthorization"], "Global ATS");
