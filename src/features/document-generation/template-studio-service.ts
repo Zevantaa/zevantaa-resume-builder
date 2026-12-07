@@ -56,3 +56,84 @@ export async function listTemplateStudioDrafts(): Promise<{
     id: row.id, title: row.title, outputKind: row.output_kind, createdAt: row.created_at,
   }));
 }
+
+/** Activation metadata is separate from immutable drafts and historical PDFs.
+ * The runtime requires the separately reviewed STUDIO_RUNTIME_ENABLED feature
+ * switch; recording an activation does not silently alter any generated file.
+ */
+export type StudioActivationState = {
+  eventId: number;
+  draftId: string | null;
+};
+const EMPTY_ACTIVATION: StudioActivationState = { eventId: 0, draftId: null };
+
+export async function getStudioActivationState(
+  outputKind: string,
+): Promise<StudioActivationState> {
+  await requireApplicationRole("admin");
+  const db = createSupabaseAdminClient();
+  const { data, error } = await db.from("template_studio_activation_events")
+    .select("id, draft_id").eq("output_kind", outputKind)
+    .order("id", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error("Template activation history is unavailable.");
+  return data ? { eventId: Number(data.id), draftId: data.draft_id } : EMPTY_ACTIVATION;
+}
+
+/** Only the Global ATS family has a verified canonical-data-preserving adapter.
+ * Other output kinds cannot be activated until equivalent adapters are tested.
+ */
+export async function stageStudioGlobalAtsActivation(
+  draftId: string | null,
+  expectedEventId: number,
+): Promise<number> {
+  const actor = await requireApplicationRole("admin");
+  if (!actor.userId || !Number.isSafeInteger(expectedEventId) || expectedEventId < 0) {
+    throw new Error("Invalid administrator or activation revision.");
+  }
+  const db = createSupabaseAdminClient();
+  if (draftId !== null) {
+    const { data, error } = await db.from("template_studio_drafts")
+      .select("id, output_kind, manifest").eq("id", draftId).maybeSingle();
+    if (error || !data || data.output_kind !== "global-ats-resume") {
+      throw new Error("Only validated Global ATS templates may be staged.");
+    }
+    const { validateStudioDraft } = await import("./template-studio-draft");
+    const manifest = validateStudioDraft(data.manifest);
+    if (manifest.outputKind !== "global-ats-resume") {
+      throw new Error("Template output classification changed.");
+    }
+  }
+  const { data, error } = await db.rpc("record_template_studio_activation", {
+    p_output_kind: "global-ats-resume",
+    p_draft_id: draftId,
+    p_expected_event_id: expectedEventId,
+    p_actor_user_id: actor.userId,
+  });
+  if (error || typeof data !== "number") {
+    throw new Error("Activation revision changed or the template could not be staged.");
+  }
+  return data;
+}
+
+/** Internal worker reads require a server secret and never accept user-selected
+ * candidate IDs, paths, output kinds, or executable manifest content.
+ */
+export async function getActiveStudioGlobalAtsManifest() {
+  if (process.env.STUDIO_RUNTIME_ENABLED !== "true") return null;
+  const db = createSupabaseAdminClient();
+  const { data: latest, error: historyError } = await db
+    .from("template_studio_activation_events")
+    .select("draft_id").eq("output_kind", "global-ats-resume")
+    .order("id", { ascending: false }).limit(1).maybeSingle();
+  if (historyError) throw new Error("Global ATS template selection is unavailable.");
+  if (!latest?.draft_id) return null;
+  const { data, error } = await db.from("template_studio_drafts")
+    .select("manifest").eq("id", latest.draft_id).single();
+  if (error || !data) throw new Error("Active immutable template is missing.");
+  const { validateStudioDraft } = await import("./template-studio-draft");
+  const manifest = validateStudioDraft(data.manifest);
+  if (manifest.outputKind !== "global-ats-resume") {
+    throw new Error("Active Studio template has an incompatible output kind.");
+  }
+  return { id: latest.draft_id as string, manifest };
+}
