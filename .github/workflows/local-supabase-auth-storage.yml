@@ -62,7 +62,7 @@ jobs:
               if item.startswith("[") and item.endswith("]"):
                   within_db = item == "[db]"
               elif within_db and item.startswith("port") and "=" in item:
-                  lines[index] = "port = 55472\\n"
+                  lines[index] = "port = 55472\n"
                   replaced = True
                   break
           if not replaced:
