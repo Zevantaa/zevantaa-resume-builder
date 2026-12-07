@@ -36,8 +36,9 @@ begin
       select 1 from public.profile_resume_reviews r where r.candidate_profile_id = p.id
         and r.source_file_id = p.existing_resume_file_id and r.review_mode in ('client-confirmed','admin-confirmed')
     ) then return false; end if;
-  if coalesce(p.regional_intake #>> '{global,market}', '') not in ('india','global-mnc','usa','canada','uk','australia')
-    or length(trim(coalesce(p.regional_intake #>> '{global,targetJobTitle}', ''))) = 0 then return false; end if;
+  if not public.germany_profile_ready(p.id) then return false; end if;
+  if p.selected_package_code::text <> 'germany' and (coalesce(p.regional_intake #>> '{global,market}', '') not in ('india','global-mnc','usa','canada','uk','australia')
+    or length(trim(coalesce(p.regional_intake #>> '{global,targetJobTitle}', ''))) = 0) then return false; end if;
   if public.is_v1_output_entitled(p.selected_package_code, 'gcc-resume') and (
     length(trim(coalesce(p.regional_intake #>> '{gcc,nationality}', ''))) = 0 or
     length(trim(coalesce(p.regional_intake #>> '{gcc,visaWorkStatus}', ''))) = 0 or
