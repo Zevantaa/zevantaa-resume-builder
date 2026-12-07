@@ -1,7 +1,8 @@
 import type { FilePurpose, SupportedUploadMimeType } from "@/types/file-upload";
 
 export const RESUME_LIMIT_BYTES = 10 * 1024 * 1024;
-export const PHOTO_LIMIT_BYTES = 5 * 1024 * 1024;
+/** Regional portrait cap; enforce before private upload and photo decode. */
+export const PHOTO_LIMIT_BYTES = 2 * 1024 * 1024;
 
 type SupportedFile = {
   extension: string;
