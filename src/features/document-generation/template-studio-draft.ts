@@ -56,7 +56,7 @@ function record(input: unknown, permitted: readonly string[], label: string): Re
   return input as Record<string, unknown>;
 }
 function boundedLabel(input: unknown, name: string, maximum: number): string {
-  if (typeof input !== "string" || input.length > maximum || !input.trim() || !LABEL.test(input)) {
+  if (typeof input !== "string" || input.length > maximum || !input.trim() ||\n      /[\\u0000-\\u001f\\u007f]/u.test(input) || !LABEL.test(input)) {
     throw new StudioDraftValidationError(`Invalid ${name}.`);
   }
   return input.trim();
