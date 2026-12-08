@@ -54,8 +54,21 @@ function parseVisualDraft(source: string): VisualDraft | null {
     if (item.outputKind !== "global-ats-resume" || item.schemaVersion !== 1 ||
         !Array.isArray(item.blocks)) return null;
     // The server remains the authority for final strict validation.
-    if (!item.blocks.every(block => block && typeof block === "object" &&
-      ["field", "section", "divider"].includes((block as {kind?: string}).kind ?? ""))) return null;
+    if (typeof item.title !== "string" ||
+        (item.pageSize !== "A4" && item.pageSize !== "LETTER") ||
+        typeof item.accentColor !== "string" || !/^#[0-9a-fA-F]{6}$/u.test(item.accentColor) ||
+        item.blocks.length < 1 || item.blocks.length > 24) return null;
+    const known = new Set(FIELD_CHOICES.map(choice => choice.value));
+    if (!item.blocks.every(block => {
+      if (!block || typeof block !== "object" || Array.isArray(block)) return false;
+      const entry = block as Record<string, unknown>;
+      if (entry.kind === "divider") return true;
+      if (entry.kind === "field") return typeof entry.field === "string" && known.has(entry.field as VisualField);
+      if (entry.kind === "section") return typeof entry.title === "string" &&
+        Array.isArray(entry.fields) && entry.fields.length > 0 &&
+        entry.fields.every((field: unknown) => typeof field === "string" && known.has(field as VisualField));
+      return false;
+    })) return null;
     return value as VisualDraft;
   } catch { return null; }
 }
