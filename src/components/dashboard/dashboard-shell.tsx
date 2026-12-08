@@ -27,6 +27,7 @@ type DashboardShellProps = {
 export function DashboardShell({ children, navigation, portal, logoSrc = "/branding/zevantaa-logo-reversed.svg" }: DashboardShellProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [rail, setRail] = useState(false);
   const [compactNavigation, setCompactNavigation] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState<{ from: string; href: string } | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -62,7 +63,7 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
   }, []);
 
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 39.99rem)");
+    const media = window.matchMedia("(max-width: 63.99rem)");
     const update = () => {
       setCompactNavigation(media.matches);
       if (!media.matches) setMenuOpen(false);
@@ -112,7 +113,7 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
       window.cancelAnimationFrame(focusFrame);
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onMenuKeyDown);
-      if (window.matchMedia("(max-width: 39.99rem)").matches) safeOpener.focus();
+      if (window.matchMedia("(max-width: 63.99rem)").matches) safeOpener.focus();
     };
   }, [compactNavigation, menuOpen]);
 
@@ -131,7 +132,7 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
   }
 
   return (
-    <div aria-busy={pendingHref ? "true" : undefined} className="dashboard-shell">
+    <div aria-busy={pendingHref ? "true" : undefined} className={`dashboard-shell final-shell${rail ? " final-shell--rail" : ""}`}>
       <a className="skip-link type-button" href="#main-content">
         Skip to main content
       </a>
@@ -188,13 +189,15 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
                   className="dashboard-navigation-link"
                   data-pending={pendingHref === item.href ? "true" : undefined}
                   href={item.href}
+                  title={item.label}
+                  aria-label={item.label}
                   prefetch={portal === "client" && item.href === "/client/documents"}
                   onClick={(event) => {
                     beginNavigation(event, item.href);
                     setMenuOpen(false);
                   }}
                 >
-                  <span>{item.label}</span>
+                  <span className="final-nav-icon" aria-hidden="true">{item.label.slice(0,1)}</span><span className="final-nav-label">{item.label}</span>
                   {pendingHref === item.href ? <span aria-hidden="true" className="dashboard-navigation-spinner" /> : null}
                   {item.note ? <small>{item.note}</small> : null}
                 </Link>
@@ -202,6 +205,7 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
               );
             })}
           </nav>
+          <button type="button" className="final-rail-toggle" aria-expanded={!rail} onClick={() => setRail(v => !v)}>{rail ? "Expand" : "Collapse sidebar"}</button>
         </div>
 
       </aside>
