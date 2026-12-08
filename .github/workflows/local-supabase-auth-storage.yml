@@ -112,6 +112,24 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Verify real first-login, second-tab and reload behavior
         run: npx playwright test --config playwright.local.config.ts
+      - name: Diagnose synthetic local server render after E2E failure
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path=Path("output/next-local-e2e.log")
+          if not path.exists():
+            print("No isolated local app log")
+          else:
+            lines=path.read_text(errors="replace").splitlines()
+            print("Local application log lines:",len(lines))
+            for line in lines[-350:]:
+              if re.search(r"Error:|TypeError:|ReferenceError:|PGRST[0-9]+|Failed to|unhandled|digest|\/client\/onboarding",line,re.I):
+                sanitized=re.sub(r"[a-f0-9]{8}-[a-f0-9-]{27,}","[uuid]",line)
+                sanitized=re.sub(r"[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+","[fixture-email]",sanitized)
+                print(sanitized[:240])
+          PY
       - name: Scope evidence
         if: always()
         run: |
