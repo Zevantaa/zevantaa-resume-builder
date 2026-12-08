@@ -153,3 +153,6 @@ console.log('PASS Regional deferral: snapshot/identity guards, deferred workspac
 
 sql(readFileSync('tests/help-desk-postgres-fixture.sql','utf8'));
 console.log('PASS Help Desk: published seed, browser role denied, immutable knowledge revisions');
+
+sql(readFileSync('tests/admin-directory-pagination-postgres-fixture.sql','utf8'));
+console.log('PASS Admin directory: private RPC authorization, filtered SQL paging and count clamps');
