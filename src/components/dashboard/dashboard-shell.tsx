@@ -14,6 +14,7 @@ export type DashboardNavigationItem = {
   href: string;
   label: string;
   note?: string;
+  group?: string;
 };
 
 type DashboardShellProps = {
@@ -177,16 +178,17 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
         id="dashboard-sidebar" inert={compactNavigation && !menuOpen ? true : undefined} ref={sidebarRef}>
         <div className="dashboard-sidebar-group">
           <nav aria-label={`${portalLabel} navigation`} className="dashboard-navigation">
-            {navigation.map((item) => {
+            {navigation.map((item, index) => {
               const isActive = item.href === activeItem?.href;
               return (
+                <div key={item.href}>
+                  {item.group && (index === 0 || navigation[index - 1]?.group !== item.group) ? <div className="dashboard-nav-heading">{item.group}</div> : null}
                 <Link
                   aria-current={isActive ? "page" : undefined}
                   className="dashboard-navigation-link"
                   data-pending={pendingHref === item.href ? "true" : undefined}
                   href={item.href}
                   prefetch={portal === "client" && item.href === "/client/documents"}
-                  key={item.href}
                   onClick={(event) => {
                     beginNavigation(event, item.href);
                     setMenuOpen(false);
@@ -196,6 +198,7 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
                   {pendingHref === item.href ? <span aria-hidden="true" className="dashboard-navigation-spinner" /> : null}
                   {item.note ? <small>{item.note}</small> : null}
                 </Link>
+                </div>
               );
             })}
           </nav>
