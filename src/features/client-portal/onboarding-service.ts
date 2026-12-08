@@ -18,22 +18,42 @@ export const getClientOnboarding = cache(async () => {
     .select("career_revision, existing_resume_file_id, gcc_photo_file_id, selected_package_code, regional_intake, onboarding_confirmed_revision, onboarding_confirmed_source, onboarding_confirmed_photo, onboarding_confirmed_package")
     .eq("id", linked.profileId).is("archived_at", null).single();
   if (error || !p) throw new Error("Onboarding status is unavailable. Please try again.");
-  const { data: jobs, error: jobError } = await db.from("resume_processing_jobs")
-    .select("status,input_confirmed_at").eq("candidate_profile_id", linked.profileId)
-    .eq("source_file_id", p.existing_resume_file_id ?? "00000000-0000-0000-0000-000000000000");
-  if (jobError) throw new Error("Resume processing status is unavailable.");
-  const approvals = await loadApprovedPackageCodes(p.selected_package_code);
+  // Independent reads run concurrently after the authorized client/profile
+  // lookup. No cross-request cache: each render checks the current revision.
+  const [jobsResult, approvals, reviews, regionalDeferral] = await Promise.all([
+    db.from("resume_processing_jobs").select("status,input_confirmed_at")
+      .eq("candidate_profile_id", linked.profileId)
+      .eq("source_file_id", p.existing_resume_file_id ?? "00000000-0000-0000-0000-000000000000"),
+    loadApprovedPackageCodes(p.selected_package_code),
+    db.from("profile_resume_reviews").select("id")
+      .eq("candidate_profile_id", linked.profileId)
+      .eq("source_file_id", p.existing_resume_file_id ?? "00000000-0000-0000-0000-000000000000")
+      .in("review_mode", ["client-confirmed", "admin-confirmed"]).limit(1),
+    getRegionalDeferral(linked.profileId,p.existing_resume_file_id,p.selected_package_code),
+  ]);
+  if (jobsResult.error) throw new Error("Resume processing status is unavailable.");
+  if (reviews.error) throw new Error("Source review status is unavailable.");
+  const jobs = jobsResult.data ?? [];
   const regionalMissing = regionalReadiness(p.selected_package_code, p.regional_intake as RegionalIntake, approvals);
-  if (isGermanyPackage(p.selected_package_code)) {
-    const ready = await db.rpc("germany_profile_ready", { p_id: linked.profileId });
-    if (ready.error) throw new Error("Germany readiness could not be verified.");
-    if (ready.data !== true) regionalMissing.push(approvals.length ? "Review current Germany dates, letter and photo consent, then save regional details again." : "Germany package is awaiting explicit approval. Contact Zevantaa support.");
+
+  const [germanyReady, languagesReady] = await Promise.all([
+    isGermanyPackage(p.selected_package_code)
+      ? db.rpc("germany_profile_ready", { p_id: linked.profileId })
+      : Promise.resolve(null),
+    packageAllowsOutput(p.selected_package_code, "gcc-resume", approvals)
+      ? db.from("profile_languages").select("id")
+          .eq("candidate_profile_id", linked.profileId).is("archived_at", null).limit(1)
+      : Promise.resolve(null),
+  ]);
+  if (germanyReady) {
+    if (germanyReady.error) throw new Error("Germany readiness could not be verified.");
+    if (germanyReady.data !== true) regionalMissing.push(approvals.length
+      ? "Review current Germany dates, letter and photo consent, then save regional details again."
+      : "Germany package is awaiting explicit approval. Contact Zevantaa support.");
   }
-  if (packageAllowsOutput(p.selected_package_code, "gcc-resume", approvals)) {
-    const languages = await db.from("profile_languages").select("id")
-      .eq("candidate_profile_id", linked.profileId).is("archived_at", null).limit(1);
-    if (languages.error) throw new Error("Language readiness is unavailable.");
-    if (!languages.data?.length) regionalMissing.push("Add at least one language and proficiency in your career profile.");
+  if (languagesReady) {
+    if (languagesReady.error) throw new Error("Language readiness is unavailable.");
+    if (!languagesReady.data?.length) regionalMissing.push("Add at least one language and proficiency in your career profile.");
   }
   const regionalGroups = groupRegionalMissing(regionalMissing);
   const global = (p.regional_intake as RegionalIntake | null)?.global;
@@ -47,15 +67,9 @@ export const getClientOnboarding = cache(async () => {
       explanation:"Relevant, truthful role keywords may improve matching analysis. Only add skills you genuinely have.",
     }] : []),
   ] : [];
-  const regionalDeferral = await getRegionalDeferral(linked.profileId,p.existing_resume_file_id,p.selected_package_code);
   const regionalDeferred = isRegionalDeferred(regionalGroups,regionalDeferral.skippedGroups,regionalDeferral.skipAll);
   // Completed legacy sources still require the new explicit snapshot confirmation.
-  const reviews = await db.from("profile_resume_reviews").select("id")
-    .eq("candidate_profile_id", linked.profileId)
-    .eq("source_file_id", p.existing_resume_file_id ?? "00000000-0000-0000-0000-000000000000")
-    .in("review_mode", ["client-confirmed", "admin-confirmed"]).limit(1);
-  if (reviews.error) throw new Error("Source review status is unavailable.");
-  const sourceConfirmed = (jobs ?? []).some(j => j.status === "completed") || Boolean(reviews.data?.length);
+  const sourceConfirmed = jobs.some(j => j.status === "completed") || Boolean(reviews.data?.length);
   const confirmed = p.onboarding_confirmed_revision === p.career_revision &&
     p.onboarding_confirmed_source === p.existing_resume_file_id &&
     p.onboarding_confirmed_photo === p.gcc_photo_file_id && p.onboarding_confirmed_package === p.selected_package_code;
@@ -63,5 +77,5 @@ export const getClientOnboarding = cache(async () => {
     regionalGroups, regionalDeferral, performanceTips,
     sourceId: p.existing_resume_file_id as string | null, photoId: p.gcc_photo_file_id as string | null, packageCode: p.selected_package_code as string,
     stage: onboardingStage({ source: Boolean(p.existing_resume_file_id), sourceConfirmed,
-      processing: (jobs ?? []).some(j => ["pending", "processing"].includes(j.status)), regionalMissing, confirmed, regionalDeferred }) };
+      processing: jobs.some(j => ["pending", "processing"].includes(j.status)), regionalMissing, confirmed, regionalDeferred }) };
 });
