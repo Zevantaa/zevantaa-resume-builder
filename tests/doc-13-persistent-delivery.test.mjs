@@ -321,3 +321,38 @@ test("Studio runtime switch uses only the selected immutable Global ATS version 
     else process.env.STUDIO_RUNTIME_ENABLED=original;
   }
 });
+
+test("Queued Studio jobs retain their original pinned version across administrator activation changes",async()=>{
+  const original=process.env.STUDIO_RUNTIME_ENABLED;
+  const state=setup();
+  const manifest={schemaVersion:1,outputKind:"global-ats-resume",title:"Pinned Version",
+    pageSize:"LETTER",accentColor:"#0F2042",
+    blocks:[{kind:"field",field:"identity.fullName"},{kind:"section",title:"Career",fields:["profile.experience"]}]};
+  const snapshot=createStudioDraftSnapshot(manifest);
+  state.studioDrafts.push({id:snapshot.id,content_hash:snapshot.contentHash,
+    output_kind:"global-ats-resume",manifest:snapshot.manifest});
+  state.studioEvents.push({id:1,output_kind:"global-ats-resume",draft_id:snapshot.id});
+  state.jobs.push({job_id:"pinned-job",candidate_profile_id:state.profile.id,
+    output_kind:"global-ats-resume",source_career_revision:0,status:"pending",
+    studio_template_draft_id:snapshot.id});
+  try{
+    process.env.STUDIO_RUNTIME_ENABLED="true";
+    // Administrator has already rolled back; the in-flight queue still owns
+    // its pinned immutable version, not the latest activation.
+    state.studioEvents.unshift({id:2,output_kind:"global-ats-resume",draft_id:null});
+    assert.deepEqual(await processDocumentRegenerationJobs(state.profile.id,"admin-test",1),
+      {completed:1,failed:0});
+    assert.equal(state.rendered.templateVersion,"studio-v1:"+snapshot.id);
+    state.jobs.push({job_id:"builtin-job",candidate_profile_id:state.profile.id,
+      output_kind:"global-ats-resume",source_career_revision:0,status:"pending",
+      studio_template_draft_id:null});
+    assert.deepEqual(await processDocumentRegenerationJobs(state.profile.id,"admin-test",1),
+      {completed:1,failed:0});
+    assert.doesNotMatch(state.rendered.templateVersion??"",/studio-v1:/u);
+    assert.equal(state.docs.length,2);
+    assert.deepEqual(state.docs.map(x=>x.status),["superseded","available"]);
+  }finally{
+    if(original===undefined)delete process.env.STUDIO_RUNTIME_ENABLED;
+    else process.env.STUDIO_RUNTIME_ENABLED=original;
+  }
+});
