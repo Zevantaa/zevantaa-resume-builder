@@ -20,7 +20,16 @@ test("regional group and full skip provide dashboard access but never claim docu
     await page.locator('input[name="password"]').fill(user.deferredPassword);
     await page.locator('button[type="submit"]').click();
     await expect(page).toHaveURL(/\/client\/onboarding/u,{timeout:30000});
-    await expect(page.getByRole("heading",{name:"Just a few final preferences"})).toBeVisible();
+    try {
+      await expect(page.getByRole("heading",{name:"Just a few final preferences"}))
+        .toBeVisible({timeout:15000});
+    } catch {
+      const headings=await page.locator("h1,h2").allTextContents();
+      const statuses=await page.locator('[role="alert"],[role="status"]').allTextContents();
+      throw new Error("Regional fixture did not reach preferences; route="+
+        new URL(page.url()).pathname+"; headings="+JSON.stringify(headings.slice(0,8))+
+        "; feedback="+JSON.stringify(statuses.map(x=>x.slice(0,120)).slice(0,5)));
+    }
     await page.getByRole("button",{name:"Skip this group for now"}).first().click();
     await expect(page).toHaveURL(/\/client\/onboarding/u);
     await expect(page.getByRole("button",{name:"Mark for completion"})).toBeVisible();
