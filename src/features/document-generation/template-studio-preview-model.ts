@@ -1,6 +1,7 @@
 import type { PdfDocumentModel, PdfBlock, PdfSection } from "./pdf/pdf-model";
 import { createStudioDraftSnapshot, validateStudioDraft, type StudioField } from "./template-studio-draft.ts";
 import { applyStudioGlobalAtsLayout } from "./template-studio-global-ats-adapter.ts";
+import { applyStudioFamilyLayout } from "./template-studio-family-adapter.ts";
 
 const SAMPLE: Record<StudioField, string | string[]> = {
   "identity.fullName": "Mira Sample",
@@ -77,26 +78,47 @@ export function buildTemplateStudioPreviewModel(input: unknown): {
       accentColor: draft.accentColor,
     };
   }
-  const sections: PdfSection[] = draft.blocks.map((block, index) => {
-    let blocks: PdfBlock[];
-    if (block.kind === "divider") blocks = [{ kind: "rule" }];
-    else if (block.kind === "field") blocks = blocksForField(block.field, block.label);
-    else blocks = block.fields.flatMap(field => blocksForField(field));
-    return {
-      id: `studio-section-${index}`,
-      ...(block.kind === "section" ? { title: block.title, headingStyle: "ruled" as const } : {}),
-      blocks,
-    };
-  });
+  const letter = draft.outputKind.endsWith("-cover-letter") ||
+    draft.outputKind === "germany-anschreiben";
+  // Fictional but canonical-like source sections: the same safe adapter used
+  // by workers must preserve these sections rather than fabricating output
+  // from user-specified manifest field names.
+  const sourceSections: PdfSection[] = letter ? [
+    { id: "letter", blocks: [
+      { kind: "premium-identity", style: "cover-letter",
+        name: String(SAMPLE["identity.fullName"]), headline: "Operations Analyst",
+        contact: [String(SAMPLE["identity.email"]), String(SAMPLE["identity.phone"])] },
+      ...blocksForField("letter.recipient", "Recipient"),
+      ...blocksForField("letter.body", "Application"),
+      { kind: "paragraph", text: "Yours sincerely, Mira Sample" },
+    ] },
+  ] : [
+    { id: "identity", blocks: [
+      { kind: "premium-identity", style: "global-ats",
+        name: String(SAMPLE["identity.fullName"]),
+        headline: String(SAMPLE["target.jobTitle"]),
+        contact: [String(SAMPLE["identity.email"]), String(SAMPLE["identity.phone"])] },
+    ] },
+    { id: "regional-rights", title: "Application Preferences",
+      blocks: [{ kind: "paragraph", text: "Fictional candidate preferences; no inferred work rights." }] },
+    { id: "summary", title: "Professional Summary", blocks: blocksForField("profile.summary") },
+    { id: "experience", title: "Professional Experience", blocks: blocksForField("profile.experience") },
+    { id: "education", title: "Education", blocks: blocksForField("profile.education") },
+    { id: "skills", title: "Skills", blocks: blocksForField("profile.skills") },
+    { id: "languages", title: "Languages", blocks: blocksForField("profile.languages") },
+  ];
+  const baseline: PdfDocumentModel = {
+    sourceProfileId: "11111111-1111-4111-8111-111111111111",
+    title: "FICTIONAL PREVIEW — " + draft.title,
+    sections: sourceSections,
+    footer: { text: "SAMPLE ONLY", pageNumbers: "current-of-total", alignment: "right" },
+  };
+  const output = applyStudioFamilyLayout(baseline, {}, draft,
+    createStudioDraftSnapshot(draft).id, draft.outputKind);
   return {
-    model: {
-      sourceProfileId: "11111111-1111-4111-8111-111111111111",
-      title: `FICTIONAL PREVIEW — ${draft.title}`,
+    model: { ...output.model, title: "FICTIONAL PREVIEW — " + draft.title,
       templateVersion: "studio-preview-only-v1",
-      pageSize: draft.pageSize,
-      sections,
-      footer: { text: "SAMPLE ONLY", pageNumbers: "current-of-total", alignment: "right" },
-    },
+      footer: { text: "SAMPLE ONLY", pageNumbers: "current-of-total", alignment: "right" } },
     accentColor: draft.accentColor,
   };
 }
