@@ -81,10 +81,13 @@ test("mobile viewport keeps core client routes usable without page-level horizon
   try{
     const page=await context.newPage();
     await signIn(page,f.deliveryEmail,f.deliveryPassword,"client");
-    for(const path of ["/client","/client/documents","/client/career-profile","/client/help"]){
+    for(const path of ["/client","/client/documents","/client/career-profile","/client/career-profile?edit=workExperience","/client/help"]){
       const started=Date.now();
       await page.goto(APP+path,{waitUntil:"domcontentloaded",timeout:30000});
       await expect(page.locator("h1").first()).toBeVisible({timeout:30000});
+      if (path.includes("?edit=")) {
+        await expect(page.locator("#career-edit-heading")).toBeVisible({timeout:30000});
+      }
       const width=await page.evaluate(()=>({
         pageWidth:document.documentElement.scrollWidth,
         viewportWidth:document.documentElement.clientWidth,
@@ -93,6 +96,35 @@ test("mobile viewport keeps core client routes usable without page-level horizon
         route:path,elapsedToHeadingMs:Date.now()-started,...width,
       }));
       expect(width.pageWidth).toBeLessThanOrEqual(width.viewportWidth+4);
+    }
+  }finally{await context.close().catch(()=>{});}
+});
+
+test("admin mobile workspace stays within the viewport for directory, Studio and support",async({browser})=>{
+  const f=localCredentials();
+  const context=await browser.newContext({viewport:{width:390,height:844},
+    deviceScaleFactor:1,isMobile:true});
+  try{
+    const page=await context.newPage();
+    await signIn(page,f.adminEmail,f.adminPassword,"admin");
+    for(const path of ["/admin","/admin/clients","/admin/templates","/admin/support"]){
+      const started=Date.now();
+      await page.goto(APP+path,{waitUntil:"domcontentloaded",timeout:30000});
+      await expect(page.locator("h1").first()).toBeVisible({timeout:30000});
+      if(path==="/admin"||path==="/admin/clients") {
+        await expect(page.locator("#admin-directory-heading")).toBeVisible({timeout:30000});
+      }
+      if(path==="/admin/templates") {
+        await expect(page.getByRole("heading",{name:"Document template versions"})).toBeVisible({timeout:30000});
+      }
+      const size=await page.evaluate(()=>({
+        pageWidth:document.documentElement.scrollWidth,
+        viewportWidth:document.documentElement.clientWidth,
+      }));
+      console.log("LOCAL_MOBILE_ADMIN_PERF "+JSON.stringify({
+        route:path,elapsedToUsefulMs:Date.now()-started,...size,
+      }));
+      expect(size.pageWidth).toBeLessThanOrEqual(size.viewportWidth+4);
     }
   }finally{await context.close().catch(()=>{});}
 });
