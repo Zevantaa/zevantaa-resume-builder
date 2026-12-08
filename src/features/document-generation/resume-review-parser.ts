@@ -66,6 +66,7 @@ function dateRange(value: string): { startDate: string; endDate: string; isCurre
 
 function parseEmployment(value: string): Record<string, string> | null {
   const fields = parts(value);
+  if(fields.length===3 && /\b(manager|engineer|executive|analyst|officer|consultant|specialist|director|developer|lead|assistant|intern)\b/iu.test(fields[1]) && !/\b(manager|engineer|executive|analyst|officer|consultant|specialist|director|developer|lead|assistant|intern)\b/iu.test(fields[0])) [fields[0],fields[1]]=[fields[1],fields[0]];
   if (fields.length !== 3 && fields.length !== 4) return null;
   const range = dateRange(fields.at(-1)!);
   if (!fields[0] || !fields[1] || !range || (fields.length === 4 && !fields[2])) return null;
