@@ -8,6 +8,12 @@ const ids=rows.map(r=>r.id);
 if(new Set(ids).size!==450||ids.some(id=>typeof id!=="string"||!/^ZVATS-\d{3}$/u.test(id)))throw Error("Invalid candidate inventory");
 const hash=id=>createHash("sha256").update("zevantaa-v2-partition-1:"+id).digest("hex");
 ids.sort((a,b)=>hash(a).localeCompare(hash(b)));
-const partitions={development:ids.slice(0,270),validation:ids.slice(270,360),acceptance:ids.slice(360)};
-writeFileSync(output,JSON.stringify({version:1,partitions},null,2),{flag:"wx",mode:0o600});
+// Preserve the previously delivered 270-candidate development manifest.
+ // IDs 001–100 had previously exposed ground truth, so none may be held out.
+const exposed=id=>Number(id.slice(6))<=100;
+const development=ids.slice(0,270),validationOriginal=ids.slice(270,360),acceptanceOriginal=ids.slice(360);
+const partitions={development,developmentSupplement:[...validationOriginal,...acceptanceOriginal].filter(exposed),validation:validationOriginal.filter(id=>!exposed(id)),acceptance:acceptanceOriginal.filter(id=>!exposed(id))};
+const assigned=Object.values(partitions).flat();
+if(assigned.length!==450||new Set(assigned).size!==450||[...partitions.validation,...partitions.acceptance].some(exposed))throw Error("Partition leakage or missing candidate");
+writeFileSync(output,JSON.stringify({version:2,partitions},null,2),{flag:"wx",mode:0o600});
 console.log(JSON.stringify(Object.fromEntries(Object.entries(partitions).map(([k,v])=>[k,v.length]))));
