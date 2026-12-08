@@ -2574,3 +2574,7 @@ form[aria-busy="true"] .auth-submit::after {
 .studio-preview{background:#edf2f7;padding:1rem;border-radius:.75rem;}
 .studio-pdf-frame{width:100%;height:clamp(25rem,65vh,55rem);border:1px solid var(--border);background:white;}
 @media(min-width:75rem){.studio-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}.studio-preview{position:sticky;top:5rem;}.studio-split .final-studio-editor{grid-template-columns:minmax(0,1fr);}}
+
+.final-shell .final-nav-icon{border:0;border-radius:0;width:1.4rem;height:1.4rem;color:#b8c8dd;}
+.final-shell .dashboard-navigation-link[aria-current=page] .final-nav-icon{color:#00d26a;}
+.final-shell .dashboard-navigation-link:hover .final-nav-icon{color:white;}
