@@ -178,6 +178,23 @@ assert.ifError((await db.from("user_roles").insert({
   user_id:deferredUserId,role_code:"client",
   candidate_profile_id:deferredProfileId,account_status:"active",
 })).error);
+// Mirror a normally provisioned client with verified career facts and the
+// durable invitation ledger. The destination answers remain deliberately empty.
+assert.ifError((await db.from("client_onboarding_invitations").insert({
+  candidate_profile_id:deferredProfileId,auth_user_id:deferredUserId,
+  email:deferredEmail,account_status:"active",delivery_status:"not-sent",
+  attempt_count:0,created_by_user_id:adminId,
+})).error);
+assert.ifError((await db.from("profile_work_experiences").insert({
+  candidate_profile_id:deferredProfileId,sort_order:0,
+  employer_name:"Fictional Example Firm",job_title:"Business Analyst",
+  start_date:"2022-01",is_current_role:true,
+  description:"Documented example processes and operational reporting.",
+  highlights:["Recorded reporting improvements"],
+})).error);
+assert.ifError((await db.from("profile_skills").insert({
+  candidate_profile_id:deferredProfileId,sort_order:0,name:"Reporting",
+})).error);
 const deferredKey=`${deferredProfileId}/source-resume/${deferredSourceId}.pdf`;
 assert.ifError((await db.storage.from("candidate-intake-private").upload(
   deferredKey,sourceBytes,{contentType:"application/pdf",upsert:false}

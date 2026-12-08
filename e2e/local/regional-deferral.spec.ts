@@ -26,9 +26,11 @@ test("regional group and full skip provide dashboard access but never claim docu
     } catch {
       const headings=await page.locator("h1,h2").allTextContents();
       const statuses=await page.locator('[role="alert"],[role="status"]').allTextContents();
+      const body=await page.locator("body").innerText();
       throw new Error("Regional fixture did not reach preferences; route="+
         new URL(page.url()).pathname+"; headings="+JSON.stringify(headings.slice(0,8))+
-        "; feedback="+JSON.stringify(statuses.map(x=>x.slice(0,120)).slice(0,5)));
+        "; feedback="+JSON.stringify(statuses.map(x=>x.slice(0,120)).slice(0,5))+
+        "; page="+JSON.stringify(body.replaceAll(user.deferredEmail,"[fixture-email]").slice(0,360)));
     }
     await page.getByRole("button",{name:"Skip this group for now"}).first().click();
     await expect(page).toHaveURL(/\/client\/onboarding/u);
