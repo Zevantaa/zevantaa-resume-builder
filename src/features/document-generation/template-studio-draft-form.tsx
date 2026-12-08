@@ -109,11 +109,11 @@ function formatVisualDraft(value: VisualDraft): string {
 }
 
 /** UI only handles a constrained JSON document; neither HTML nor executable scripts. */
-export function TemplateStudioDraftForm() {
+export function TemplateStudioDraftForm({initialKind}: {initialKind?: string} = {}) {
   const [state, action, pending] = useActionState(saveTemplateStudioDraftAction, initial);
   const [preview, previewAction, previewPending] = useActionState(previewTemplateStudioAction,
     { status: "idle", message: "" } as StudioPreviewState);
-  const [source, setSource] = useState(SAMPLE);
+  const [source, setSource] = useState(() => { const kind = OUTPUT_CHOICES.find(x => x.value === initialKind); return kind ? formatVisualDraft({schemaVersion:1, outputKind:kind.value,title:kind.label,pageSize:"A4",accentColor:"#0F2042",blocks:defaultBlocks(kind.value)}) : SAMPLE; });
   const [advanced, setAdvanced] = useState(false);
   const visual = parseVisualDraft(source);
   const letterFields = visual ? isLetter(visual.outputKind) : false;
@@ -162,17 +162,17 @@ export function TemplateStudioDraftForm() {
   }
   return <section className="dashboard-workspace-panel layout-stack" aria-labelledby="studio-draft-heading">
     <header>
-      <h2 className="type-heading-3" id="studio-draft-heading">Create a safe template draft</h2>
-      <p className="type-supporting">Import a structured JSON design manifest or edit the example. Only allowlisted fields
-        and layout blocks are accepted. Uploading HTML, DOCX, scripts or external assets is not supported.</p>
+      <h2 className="type-heading-3" id="studio-draft-heading">Customize your design</h2>
+      <p className="type-supporting">Choose the page format, colors and sections, then preview and save your design.</p>
     </header>
-    <label className="regional-field" htmlFor="studio-json-file"><span>Import design manifest (.json)</span>
+    <details><summary>Advanced import</summary><label className="regional-field" htmlFor="studio-json-file"><span>Import design manifest (.json)</span>
       <input accept=".json,application/json" disabled={pending} id="studio-json-file"
         onChange={importJson} type="file" />
     </label>
+    </details>
     {fileError && <p role="alert" className="type-supporting">{fileError}</p>}
 
-    <div className="layout-stack" aria-label="Visual document template editor">
+    <div className="layout-stack final-studio-editor" aria-label="Visual document template editor">
       <h3 className="type-heading-3">Design your document template</h3>
       <p className="type-supporting">Use these controls to organize headings, resume sections, page format and accent color. Candidate information is always taken from the confirmed career profile; these controls cannot edit or delete candidate facts.</p>
       {visual ? <>
@@ -209,7 +209,7 @@ export function TemplateStudioDraftForm() {
         {visual.blocks.map((block, index) => <div key={index}
           className="dashboard-workspace-panel layout-stack">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <strong>Block {index + 1}: {block.kind === "section" ? "Section" : block.kind === "field" ? "Field" : "Divider"}</strong>
+            <strong>{block.kind === "section" ? block.title : block.kind === "field" ? FIELD_CHOICES.find(x => x.value === block.field)?.label : "Divider"}</strong>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="type-button" aria-label={"Move block " + (index + 1) + " up"}
                 disabled={index === 0} onClick={() => moveBlock(index, -1)}>Up</button>
@@ -263,7 +263,7 @@ export function TemplateStudioDraftForm() {
           value={source} onChange={event => setSource(event.target.value)} disabled={pending}
           maxLength={24576} required />
       </label>
-      <p className="type-supporting">Editing the manifest after saving or previewing invalidates the displayed confirmation or preview until it is resubmitted.</p>
+      <p className="type-supporting">After editing, refresh the preview before publishing.</p>
       <p className="type-supporting">Saved drafts are immutable and are not used for generated client documents until
         separately reviewed and explicitly published. Current live templates remain unchanged.</p>
       {savedDraftMatchesCurrent && state.message && <p role={state.status === "error" ? "alert" : "status"} className="type-supporting">
@@ -271,14 +271,14 @@ export function TemplateStudioDraftForm() {
       </p>}
       {savedDraftMatchesCurrent && state.draftId && <code>{state.draftId}</code>}
       <button className="type-button dashboard-primary-link" type="submit" disabled={pending || Boolean(fileError)}>
-        {pending ? "Saving immutable draft…" : "Save template draft"}
+        {pending ? "Saving draft…" : "Save template draft"}
       </button>
     </form>
     <form action={previewAction} onSubmit={() => setPreviewRequestedSource(source)} className="layout-stack">
       <input type="hidden" name="manifest" value={source} />
       <button className="type-button" type="submit"
         disabled={previewPending || pending || Boolean(fileError)}>
-        {previewPending ? "Validating fictional PDF…" : "Preview fictional PDF"}
+        {previewPending ? "Validating fictional PDF…" : "Preview sample PDF"}
       </button>
       {previewMatchesCurrent && preview.message && <p className="type-supporting" role={preview.status === "error" ? "alert" : "status"}>
         {preview.message}
@@ -286,7 +286,7 @@ export function TemplateStudioDraftForm() {
       {previewMatchesCurrent && preview.status === "ready" && preview.pdfBase64 && <>
         <p className="type-supporting">Validated {preview.pageCount} page(s) using fictional candidate data only.</p>
         <a className="type-button" download="zevantaa-fictional-template-preview.pdf"
-          href={"data:application/pdf;base64," + preview.pdfBase64}>Download fictional preview PDF</a>
+          href={"data:application/pdf;base64," + preview.pdfBase64}>Download sample PDF</a>
       </>}
     </form>
   </section>;
