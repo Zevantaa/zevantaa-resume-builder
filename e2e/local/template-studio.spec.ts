@@ -60,7 +60,13 @@ test("isolated admin can preview, save, stage and roll back a Global ATS Studio 
       response.request().method()==="POST" &&
       new URL(response.url()).pathname==="/admin/templates",{timeout:30000});
     await regional.getByRole("button",{name:"Select validated version"}).click();
-    await stageResponse;
+    const stageResult=await stageResponse;
+    const responseText=await stageResult.text();
+    const reason=responseText.indexOf("Isolated Studio staging QA");
+    if(reason!==-1){
+      throw new Error("Isolated GCC template activation rejected: "+
+        responseText.slice(reason,reason+220).replace(/(?:[a-z0-9_+.-]+)@(?:[a-z0-9.-]+)/giu,"[fixture-email]"));
+    }
     await page.reload();
     const selectedRegion=page.locator('section[aria-labelledby="studio-family-heading"] article')
       .filter({has:page.getByRole("heading",{name:"GCC / Middle East Resume"})});
