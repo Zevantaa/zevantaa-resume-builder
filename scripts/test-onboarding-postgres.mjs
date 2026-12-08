@@ -150,3 +150,6 @@ console.log('PASS Auth state: browser blocked, service role lacks Auth SELECT, p
 
 sql(readFileSync('tests/regional-deferral-postgres-fixture.sql','utf8'));
 console.log('PASS Regional deferral: snapshot/identity guards, deferred workspace state, no synthetic confirmation or publication');
+
+sql(readFileSync('tests/help-desk-postgres-fixture.sql','utf8'));
+console.log('PASS Help Desk: published seed, browser role denied, immutable knowledge revisions');
