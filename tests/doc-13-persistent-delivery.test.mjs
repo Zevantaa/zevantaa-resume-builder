@@ -31,6 +31,7 @@ registerHooks({ resolve(specifier, context, nextResolve) {
 } });
 
 const { createLongGlobalAtsQaProfile } = await import("../src/features/document-generation/global-ats-qa-fixture.ts");
+const { createStudioDraftSnapshot } = await import("../src/features/document-generation/template-studio-draft.ts");
 const { generateAndPersistDocument, generateAndPersistAdminDocument, assertGeneratedPdf } =
   await import("../src/features/document-generation/persistent-document-service.ts");
 const { processDocumentRegenerationJobs, processGlobalDocumentRegenerationJobs } = await import("../src/features/document-generation/document-regeneration-service.ts");
@@ -52,6 +53,7 @@ function setup() {
     const rows = () => name === "candidate_profiles"
       ? [{ id: profile.id, career_revision: state.revision, selected_package_code: profile.selectedPackage }]
       : name === "document_records" ? state.docs
+      : name === "document_regeneration_jobs" ? state.jobs
       : name === "template_studio_activation_events" ? state.studioEvents
       : name === "template_studio_drafts" ? state.studioDrafts
       : name === "package_definitions" && state.approvedGermany
@@ -289,13 +291,14 @@ test("entitlement orchestration enqueues exact outputs and preserves inaccessibl
 test("Studio runtime switch uses only the selected immutable Global ATS version for new documents, preserving history", async () => {
   const original=process.env.STUDIO_RUNTIME_ENABLED;
   const state=setup();
-  const id="studio-draft-sha256-"+"a".repeat(64);
   const manifest={schemaVersion:1,outputKind:"global-ats-resume",title:"Canonical Studio QA",
     pageSize:"LETTER",accentColor:"#0F2042",blocks:[
       {kind:"field",field:"identity.fullName"},
       {kind:"section",title:"Career History",fields:["profile.experience"]},
     ]};
-  state.studioDrafts.push({id,manifest});
+  const snapshot=createStudioDraftSnapshot(manifest);
+  const id=snapshot.id;
+  state.studioDrafts.push({id,content_hash:snapshot.contentHash,output_kind:"global-ats-resume",manifest:snapshot.manifest});
   state.studioEvents.push({id:1,output_kind:"global-ats-resume",draft_id:id});
   try {
     process.env.STUDIO_RUNTIME_ENABLED="false";
