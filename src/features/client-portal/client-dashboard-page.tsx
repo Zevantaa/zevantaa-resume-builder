@@ -5,13 +5,14 @@ import { getClientDashboardEvidence } from "./client-dashboard-service";
 import { buildClientDashboardView } from "./client-dashboard-view";
 import { getClientDashboardSummary } from "./contact-profile-service";
 import { getCurrentClientAtsScore } from "./client-ats-score-service";
+import { getClientOnboarding } from "./onboarding-service";
 
 function isLetter(id:string) { return id.endsWith("cover-letter")||id==="germany-anschreiben"; }
 
 export async function ClientDashboardPage() {
-  const [summary,evidence,score,documentComparison] = await Promise.all([
+  const [summary,evidence,score,documentComparison,onboarding] = await Promise.all([
     getClientDashboardSummary(),getClientDashboardEvidence(),
-    getCurrentClientAtsScore(),getCurrentClientDocumentAtsComparison(),
+    getCurrentClientAtsScore(),getCurrentClientDocumentAtsComparison(),getClientOnboarding(),
   ]);
   const view=buildClientDashboardView(summary,evidence,score);
   const expected=view.outputs.length;
@@ -23,10 +24,15 @@ export async function ClientDashboardPage() {
   const generatedScore=comparison?.optimized?.score??null;
   const delta=comparison?.delta??null;
   const requiresAttention=view.outputs.some(item=>item.state==="Update failed");
+  const remaining=onboarding.regionalGroups;
+  const incomplete=remaining.length > 0;
+  const deferred=onboarding.stage === "deferred";
   const nextAction=!view.resumeAvailable?
     {href:"/client/profile",label:"Upload your resume",message:"Add your existing resume to start preparing your documents."}:
-    !view.reviewConfirmed?
+    !view.reviewConfirmed && !deferred?
     {href:"/client/onboarding",label:"Complete your profile",message:"Check the information in your resume and finish your preferences."}:
+    deferred?
+    {href:"/client/onboarding",label:"Complete skipped details",message:"You can use your dashboard now. Add remaining regional information to unlock eligible document preparation."}:
     requiresAttention?
     {href:"/client/documents",label:"Review document status",message:"A document needs attention from Zevantaa."}:
     ready<expected?
@@ -58,6 +64,38 @@ export async function ClientDashboardPage() {
         </div>
         <Link className="type-button dashboard-primary-link" href={nextAction.href}>{nextAction.label}</Link>
       </section>
+
+      {incomplete && <section className="dashboard-workspace-panel layout-stack"
+        aria-labelledby="outcome-regional-reminders">
+        <div className="client-outcome-section-title">
+          <div>
+            <span className="client-outcome-kicker">YOUR PROFILE CHECKLIST</span>
+            <h2 className="type-heading-3" id="outcome-regional-reminders">
+              {deferred ? "Skipped for now — complete for better results" : "Information still needed"}
+            </h2>
+            <p>These details can improve regional accuracy and readiness.
+              Skipping them does not confirm eligibility, authorization or language proficiency.
+              Documents dependent on missing facts may remain unavailable.</p>
+          </div>
+          <Link href="/client/onboarding" className="type-button dashboard-text-link">
+            Complete missing details
+          </Link>
+        </div>
+        <div className="client-outcome-document-list">
+          {remaining.map(group=><article key={group.id}>
+            <div className="client-outcome-doc-icon" aria-hidden="true">!</div>
+            <div><strong>{group.label}</strong>
+              <small>{group.missing.join(" ")}</small>
+            </div>
+            <StatusBadge variant="neutral">
+              {onboarding.regionalDeferral.skipAll ||
+                onboarding.regionalDeferral.skippedGroups.includes(group.id) ? "Skipped for now" : "Needs attention"}
+            </StatusBadge>
+          </article>)}
+        </div>
+        <p className="type-supporting">Your saved resume and previously generated documents are preserved.
+          No missing fact is automatically invented.</p>
+      </section>}
 
       <section className="client-outcome-metrics" aria-label="Your current results">
         <div><span>Documents ready</span><strong>{ready} / {expected}</strong><small>{resumeCount} resumes · {letterCount} cover letters in your package</small></div>

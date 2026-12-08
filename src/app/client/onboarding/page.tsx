@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { confirmOnboardingAction } from "@/features/client-portal/confirm-onboarding-action";
+import { deferRegionalGroupAction } from "@/features/client-portal/defer-regional-group-action";
 import { getClientOnboarding } from "@/features/client-portal/onboarding-service";
 import { getClientDashboardSummary } from "@/features/client-portal/contact-profile-service";
 import { getClientIntakeFiles } from "@/features/client-portal/client-intake-service";
@@ -90,7 +91,7 @@ export default async function OnboardingPage({ searchParams }: {
           active === 1 ? "Let's check your career details" : "Just a few final preferences"}</h2>
         <p>{active === 0 ? "Upload your resume and we'll prepare the career details we can find. You won’t need to retype everything." :
           active === 1 ? "We have kept your existing information. Confirm only what is accurate, and correct anything that needs attention." :
-          "These are the remaining questions for your assigned package. We won’t ask about unrelated destinations."}</p>
+          "These are the remaining questions for your assigned package. You can skip them for now and finish later."}</p>
       </div>
 
       {state.stage === "upload" && <OnboardingResumeUpload
@@ -143,9 +144,40 @@ export default async function OnboardingPage({ searchParams }: {
         </div>}
       </div>}
 
-      {state.stage === "regional" && <div className="smart-onboarding-content">
-        <div className="smart-onboarding-remaining"><strong>What still needs your attention</strong>
-          <ul>{state.regionalMissing.map((item,i)=><li key={i}>{item}</li>)}</ul></div>
+      {(state.stage === "regional" || state.stage === "deferred") && <div className="smart-onboarding-content">
+        <div className="smart-onboarding-remaining">
+          <strong>{state.stage === "deferred" ? "You can continue to your dashboard" : "A few details are still missing"}</strong>
+          <p>Answer now, skip individual groups, or choose Skip regional details for now.
+            Nothing is filled in automatically. Documents requiring missing facts will remain pending until you complete them.</p>
+          {state.regionalDeferral.skipAll && <p role="status">Regional questions skipped for now. You can return any time.</p>}
+          {state.regionalGroups.map(group => <div className="regional-subcard" key={group.id}>
+            <strong>{group.label}</strong>
+            <ul>{group.missing.map(item => <li key={item}>{item}</li>)}</ul>
+            <form action={deferRegionalGroupAction}>
+              <input type="hidden" name="revision" value={state.revision}/>
+              <input type="hidden" name="sourceId" value={state.sourceId ?? ""}/>
+              <input type="hidden" name="packageCode" value={state.packageCode}/>
+              <input type="hidden" name="group" value={group.id}/>
+              <input type="hidden" name="defer" value={state.regionalDeferral.skippedGroups.includes(group.id) ? "no" : "yes"}/>
+              <button className="type-button" type="submit">
+                {state.regionalDeferral.skippedGroups.includes(group.id) ? "Mark for completion" : "Skip this group for now"}
+              </button>
+            </form>
+          </div>)}
+          <form action={deferRegionalGroupAction}>
+            <input type="hidden" name="revision" value={state.revision}/>
+            <input type="hidden" name="sourceId" value={state.sourceId ?? ""}/>
+            <input type="hidden" name="packageCode" value={state.packageCode}/>
+            <input type="hidden" name="group" value="all"/>
+            <input type="hidden" name="defer" value={state.regionalDeferral.skipAll ? "no" : "yes"}/>
+            <button type="submit" className="type-button dashboard-primary-link">
+              {state.regionalDeferral.skipAll ? "Resume regional questions" : "Skip regional details for now"}
+            </button>
+          </form>
+          {state.stage === "deferred" && <Link href="/client" className="type-button dashboard-text-link">
+            Open my dashboard
+          </Link>}
+        </div>
         {career && <ClientRegionalIntakeEditor onboardingMode key={career.revision}
           initial={career.profile.regionalIntake} revision={career.revision}
           education={career.profile.education} employment={career.profile.workExperience}
@@ -155,7 +187,7 @@ export default async function OnboardingPage({ searchParams }: {
           euEnabled={packageAllowsOutput(packageCode,"europass-eu-resume",approved)}
           germanyEnabled={approved.length > 0}
           asOfMonth={new Date().toISOString().slice(0,7)}/>}
-        <p className="smart-onboarding-assurance">Save your answers to continue. Your progress is preserved, and you can return to this page at any time.</p>
+        <p className="smart-onboarding-assurance">Save any confirmed answers when ready. Skipped groups are not assumed accurate; your progress is preserved and you can return here later.</p>
         <details className="smart-onboarding-edit-details">
           <summary><strong>Need to update your career facts?</strong><span>Edit profile</span></summary>
           <Link href="/client/career-profile" className="type-button dashboard-text-link">Open full career editor</Link>
