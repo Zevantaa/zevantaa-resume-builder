@@ -154,6 +154,59 @@ assert.ifError(accepted.error);
 assert.equal(accepted.data,true,"Fictional document client confirmation must succeed");
 console.log("PASS: fictional local delivery client, verified source and snapshot confirmation");
 
+// Independent, source-reviewed fictional client with deliberately unanswered
+// regional questions. No document confirmation or production access.
+const deferredProfileId=randomUUID();
+const deferredSourceId=randomUUID();
+const deferredEmail=`zevantaa-e2e-deferred-${suffix}@example.invalid`;
+const deferredPassword=`ZevantaaDeferred-${randomUUID()}`;
+const deferredAccount=await db.auth.admin.createUser({
+  email:deferredEmail,password:deferredPassword,email_confirm:true,
+  app_metadata:{must_change_password:false},
+});
+assert.ifError(deferredAccount.error);
+const deferredUserId=deferredAccount.data.user?.id;
+assert.ok(deferredUserId);
+assert.ifError((await db.from("candidate_profiles").insert({
+  id:deferredProfileId,full_name:"Fictional Deferred Candidate",
+  primary_email:deferredEmail,mobile_number:"+910000000002",
+  current_location:"Fictional City",relocation_preference:"not-specified",
+  selected_package_code:packageCode,target_markets:["indian-domestic"],
+  regional_intake:{version:1},
+})).error);
+assert.ifError((await db.from("user_roles").insert({
+  user_id:deferredUserId,role_code:"client",
+  candidate_profile_id:deferredProfileId,account_status:"active",
+})).error);
+const deferredKey=`${deferredProfileId}/source-resume/${deferredSourceId}.pdf`;
+assert.ifError((await db.storage.from("candidate-intake-private").upload(
+  deferredKey,sourceBytes,{contentType:"application/pdf",upsert:false}
+)).error);
+assert.ifError((await db.from("file_records").insert({
+  id:deferredSourceId,candidate_profile_id:deferredProfileId,purpose:"source-resume",
+  original_file_name:"fictional-deferred-source.pdf",
+  stored_file_name:deferredSourceId+".pdf",mime_type:"application/pdf",
+  file_extension:"pdf",size_bytes:sourceBytes.length,
+  content_sha256:createHash("sha256").update(sourceBytes).digest("hex"),
+  storage_bucket_name:"candidate-intake-private",storage_object_key:deferredKey,
+  access_level:"private",status:"available",version_number:1,
+  uploaded_at:new Date().toISOString(),
+})).error);
+assert.ifError((await db.from("candidate_profiles").update({
+  existing_resume_file_id:deferredSourceId,
+}).eq("id",deferredProfileId)).error);
+assert.ifError((await db.from("profile_resume_reviews").insert({
+  candidate_profile_id:deferredProfileId,source_file_id:deferredSourceId,
+  extractor:"pdfjs-dist",normalized_text_sha256:"b".repeat(64),
+  approved_entries:[{source:"fictional-deferred-qa"}],approved_entry_count:1,
+  confirmed_by_user_id:adminId,review_mode:"admin-confirmed",
+})).error);
+const deferredJobCount=await db.from("document_regeneration_jobs")
+  .select("id",{count:"exact",head:true}).eq("candidate_profile_id",deferredProfileId);
+assert.ifError(deferredJobCount.error);
+assert.equal(deferredJobCount.count,0,"Regional skip fixture must not pre-enqueue documents");
+console.log("PASS: regional-deferral fixture has a reviewed source and no confirmed outputs");
+
 mkdirSync("output",{recursive:true});
 writeFileSync("output/local-e2e-credentials.env", [
   `email=${email}`,`temporary=${tempPassword}`,`permanent=${newPassword}`,
@@ -161,5 +214,6 @@ writeFileSync("output/local-e2e-credentials.env", [
   `adminEmail=${adminEmail}`,`adminPassword=${adminPassword}`,
   `deliveryUserId=${deliveryUserId}`,`deliveryProfileId=${deliveryId}`,
   `deliveryEmail=${deliveryEmail}`,`deliveryPassword=${deliveryPassword}`,
+  `deferredEmail=${deferredEmail}`,`deferredPassword=${deferredPassword}`,
 ].join("\n"),{mode:0o600});
 console.log("PASS: synthetic client profile, linked Auth user and temporary password flag created locally");
