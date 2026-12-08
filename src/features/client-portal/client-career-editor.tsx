@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { InlineAlert, SelectField, TextareaField, TextInput } from "@/components/ui";
@@ -79,7 +79,11 @@ export function ClientCareerEditor({ initial, revision, skillLibrary, initialSec
   const [customSkill, setCustomSkill] = useState("");
   const [localMessage, setLocalMessage] = useState("");
   const [state, action, isPending] = useActionState(saveCareerProfileAction, initialState);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  // Serialize once per edit, not multiple times on each keystroke.
+  // The same serialized payload is used by the server-action form.
+  const initialJson = useMemo(() => JSON.stringify(initial), [initial]);
+  const draftJson = useMemo(() => JSON.stringify(draft), [draft]);
+  const dirty = draftJson !== initialJson;
   useEffect(() => { if (state.status === "success") router.refresh(); }, [router, state.status, state.savedAt]);
   useEffect(() => {
     if (!dirty) return;
@@ -143,12 +147,20 @@ export function ClientCareerEditor({ initial, revision, skillLibrary, initialSec
   const activeRows = REPEATING.includes(section as CareerSection) ? draft[section as CareerSection] : [];
   const activeRow = activeRows.find((row) => row.key === selected) ?? activeRows[0];
   const activeAdditional = draft.additionalSections.find((item) => item.key === selected) ?? draft.additionalSections[0];
-  const visibleSkills = skillLibrary.filter((name) => name.toLocaleLowerCase().includes(skillSearch.toLocaleLowerCase()) &&
-    !draft.skills.some((item) => normalizeSkillName(String(item.name)).key === normalizeSkillName(name).key)).slice(0, 12);
+  // Keep typing responsive when the skill library is large.
+  const deferredSkillSearch = useDeferredValue(skillSearch);
+  const selectedSkillKeys = useMemo(() => new Set(draft.skills.map(item =>
+    normalizeSkillName(String(item.name)).key)), [draft.skills]);
+  const visibleSkills = useMemo(() => {
+    const needle = deferredSkillSearch.toLocaleLowerCase();
+    if (!needle) return [];
+    return skillLibrary.filter(name => name.toLocaleLowerCase().includes(needle) &&
+      !selectedSkillKeys.has(normalizeSkillName(name).key)).slice(0, 12);
+  }, [skillLibrary, deferredSkillSearch, selectedSkillKeys]);
 
   return <form action={action} aria-busy={isPending} className="career-v8-editor">
     <input name="revision" type="hidden" value={revision} />
-    <input name="careerData" type="hidden" value={JSON.stringify(draft)} />
+    <input name="careerData" type="hidden" value={draftJson} />
     <aside aria-label="Career sections" className="career-v8-sidebar">
       <p className="career-v8-sidebar-title">Career profile</p>
       <nav aria-label="Career editor sections" className="career-v8-section-list">
