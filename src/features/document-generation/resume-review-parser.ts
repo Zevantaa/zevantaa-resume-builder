@@ -10,6 +10,7 @@ export interface ResumeReviewProposal {
 export interface ResumeReviewDraft {
   proposals: ResumeReviewProposal[];
   warnings: string[];
+  coverage?: { mapped: number[]; headings: number[]; unresolved: number[] };
 }
 
 const headings: Record<string, ReviewSection> = {
@@ -39,7 +40,7 @@ const bullet = /^[•●▪◦*➢\-–]\s*/u;
 const clean = (value: string) => value.trim().replace(/\s+/g, " ");
 const withoutBullet = (value: string) => clean(value.replace(bullet, ""));
 const parts = (value: string) => value.split("|").map(clean);
-const headingOf = (value: string) => headings[value.trim().replace(/:$/, "").toLowerCase()];
+const headingOf = (value: string) => { const key=value.trim().replace(/:$/, "").toLowerCase().replace(/\s+/gu," "); return headings[key] ?? Object.entries(headings).find(([name])=>name.replace(/\s/gu,"")===key.replace(/\s/gu,""))?.[1]; };
 
 function dateValue(value: string): { month?: string; year?: string } | null {
   const date = clean(value).replace(/,\s*/g," ");
@@ -128,6 +129,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
   const lines = text.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu,"").split(/\n/);
   let section: ReviewSection | null = null;
   let sectionLines: { value: string; line: number }[] = [];
+  const headingLines = new Set<number>();
   const seen = new Set<ReviewSection>();
   const seenSkills = new Map<string, ResumeReviewProposal>();
   const add = (kind: ReviewSection, sourceLines: number[], fields: Record<string, string>) => {
@@ -220,7 +222,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
     if (next) {
       flush();
       if (seen.has(next)) warnings.push(`Repeated ${next} heading at line ${index + 1}; entries remain separately reviewable.`);
-      seen.add(next); section = next;
+      headingLines.add(index+1); seen.add(next); section = next;
     } else if (section && (section !== "skills" || value.trim().endsWith(":")) && /^[A-Z][A-Z &/]{2,40}:?$/.test(value.trim()) && value.trim().split(/\s+/).length <= 5) {
       flush(); warnings.push(`Unrecognized heading at line ${index + 1}; following text left unresolved.`); section = null;
     } else if (section) sectionLines.push({ value, line: index + 1 });
@@ -230,5 +232,9 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
   for (const kind of ["employment", "education", "skills", "certifications"] as const) {
     if (!proposals.some((item) => item.section === kind)) warnings.push(`No unambiguous ${kind} entries were proposed.`);
   }
-  return { proposals, warnings };
+  const mapped = [...new Set(proposals.flatMap(p=>p.sourceLines))].sort((a,b)=>a-b);
+  const mappedSet=new Set(mapped);
+  const unresolved=lines.flatMap((value,i)=>clean(value)&&!mappedSet.has(i+1)&&!headingLines.has(i+1)?[i+1]:[]);
+  if(unresolved.length)warnings.push(`${unresolved.length} source lines have no mapped proposal; review original text.`);
+  return { proposals, warnings, coverage:{mapped,headings:[...headingLines],unresolved} };
 }
