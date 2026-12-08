@@ -84,13 +84,21 @@ test("client access handoff never persists or retrieves plaintext passwords", ()
   assert.doesNotMatch(action, /console\.|logger/u);
 });
 
-test("comparison is shown in every required client and admin workspace", () => {
-  for (const path of [
-    "src/features/client-portal/client-dashboard-page.tsx",
-    "src/app/client/ats/page.tsx",
-    "src/features/client-portal/client-document-workspace.tsx",
-    "src/features/admin-portal/edit-client-account-page.tsx",
-  ]) assert.match(read(path), /DocumentAtsComparisonCard/u, path);
+test("ATS is summarized on overview and fully compared on dedicated ATS page", () => {
+  const home = read("src/features/client-portal/client-dashboard-page.tsx");
+  const ats = read("src/app/client/ats/page.tsx");
+  const docs = read("src/features/client-portal/client-document-workspace.tsx");
+  const admin = read("src/features/admin-portal/edit-client-account-page.tsx");
+  const streamed = read("src/features/client-portal/client-dashboard-ats-panel.tsx");
+  assert.match(home, /<Suspense/u);
+  assert.match(home, /ClientDashboardAtsPanel/u);
+  assert.match(streamed, /getCurrentClientDocumentAtsComparison/u);
+  assert.match(streamed, /item\.compatible&&item\.delta!==null/u);
+  assert.match(streamed, /ATS Performance/u);
+  assert.match(ats, /DocumentAtsComparisonCard/u);
+  assert.match(admin, /DocumentAtsComparisonCard/u);
+  assert.match(docs, /href="\/client\/ats"/u);
+  assert.match(docs, /getCurrentClientDocumentHistory/u);
   const card = read("src/features/document-generation/document-ats-comparison-card.tsx");
   assert.match(card, /Indicative ATS Assessment/u);
   assert.match(card, /not a third-party ATS guarantee/u);

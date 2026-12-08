@@ -12,7 +12,7 @@ export default async function ClientResumeInputPage() {
     <header className="layout-stack">
       <p className="type-label dashboard-kicker">Client portal: Resume input</p>
       <h1 className="type-heading-1">Review and confirm your extracted resume details</h1>
-      <p className="type-body text-text-muted">Check every supported fact, correct anything uncertain, and confirm only information you can verify. Your confirmation starts all package-entitled document generation automatically.</p>
+      <p className="type-body text-text-muted">Check every supported fact, correct anything uncertain, and confirm only information you can verify. After reviewing these facts, complete regional questions and explicitly confirm generation.</p>
     </header>
     {!review ? <InlineAlert variant="information">There is no current resume input request. Processing may still be running, or your profile is already ready.</InlineAlert> : <>
       <SectionCard title="Why input is needed" description="These findings contain no private resume text.">

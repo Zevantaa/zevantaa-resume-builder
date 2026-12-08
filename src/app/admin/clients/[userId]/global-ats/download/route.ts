@@ -14,7 +14,12 @@ export async function POST(request: Request, context: { params: Promise<{ userId
   if (!profile) return new Response("Client profile was not found.", { status: 404 });
 
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
+  // Next.js can normalize the internal request URL to localhost behind Vercel
+  // or a local proxy. Compare to the operator-configured public app origin,
+  // never to user-controlled forwarding headers or a supplied form field.
+  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
+  const allowedOrigin = configuredOrigin ? new URL(configuredOrigin).origin : new URL(request.url).origin;
+  if (origin && origin !== allowedOrigin) {
     return new Response("Cross-origin PDF requests are not allowed.", { status: 403 });
   }
   if (!packageAllowsOutput(profile.selectedPackage, "global-ats-resume")) {

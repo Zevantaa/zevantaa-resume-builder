@@ -12,10 +12,12 @@ import { recordIndicativeAtsAssessment } from "./ats-assessment-snapshot-service
 import { buildDomesticResumeModel, type DomesticDesignId } from "./domestic-resumes";
 import { buildEuropeanResumeModel } from "./european-resume";
 import { buildGccResumeModel } from "./gcc-resume";
-import { loadTrustedGccPhoto } from "./gcc-photo-service";
+import { loadTrustedGccPhoto, loadTrustedEuPhoto } from "./gcc-photo-service";
 import { buildGlobalAtsResumeModel } from "./global-ats-resume";
 import { loadCandidateProfileById } from "./admin-global-ats-service";
-import { packageAllowsOutput } from "./package-routing";
+import { packageAllowsOutput, germanyBasePackage, isGermanyPackage } from "./package-routing";
+import { loadApprovedPackageCodes } from "./approved-package-service";
+import { renderGermanyDocument } from "./render-germany-document";
 import { buildPdfFilename, type PdfOutputKind } from "./pdf/pdf-filename";
 import type { PdfDocumentModel } from "./pdf/pdf-model";
 import type { PdfThemeOverrides } from "./pdf/pdf-theme";
@@ -24,13 +26,17 @@ import { buildPrivacyMaskedEmployerResume } from "./privacy-masked-resume";
 import { mapCandidateProfileToDocumentData } from "./profile-mapper";
 import { calculateIndicativeAtsScore } from "./indicative-ats-score";
 import { V1_TEMPLATE_IMPLEMENTATION_VERSION } from "./template-version";
+import { getStudioManifestForOutput } from "./template-studio-service";
+import { applyStudioFamilyLayout } from "./template-studio-family-adapter";
+import type { StudioDraft } from "./template-studio-draft";
 
 export const GENERATED_DOCUMENT_BUCKET = "candidate-documents-private";
 export const MAX_GENERATED_PDF_BYTES = 10 * 1024 * 1024;
 export type PersistedOutputKind = PdfOutputKind | "global-ats-employer-masked";
 export type RegenerationLease = { jobId: string; token: string; revision: number };
 
-type Rendered = { model: PdfDocumentModel; theme?: PdfThemeOverrides; filename: string };
+type Rendered = { model: PdfDocumentModel; theme?: PdfThemeOverrides; filename: string; bytes?: Uint8Array };
+type StudioSelection = { id: string; manifest: StudioDraft } | null;
 export type PersistedPdf = { id: string; version: number; bytes: Uint8Array; filename: string };
 
 const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -58,10 +64,25 @@ async function loadStableProfile(profileId: string): Promise<{ profile: Candidat
   return { profile, revision: after };
 }
 
-async function buildOutput(profile: CandidateProfile, output: PersistedOutputKind): Promise<Rendered> {
+async function buildOutput(profile: CandidateProfile, output: PersistedOutputKind,
+  studio: StudioSelection): Promise<Rendered> {
   const masked = output === "global-ats-employer-masked";
   const standard = masked ? "global-ats-resume" : output;
-  if (!packageAllowsOutput(profile.selectedPackage, standard)) throw new Error("Package does not include this output.");
+  const approvals = await loadApprovedPackageCodes(profile.selectedPackage);
+  if (!packageAllowsOutput(profile.selectedPackage, standard, approvals)) throw new Error("Package does not include this output.");
+  if (standard === "germany-lebenslauf" || standard === "germany-anschreiben") {
+    const intake = profile.regionalIntake?.germany;
+    if (!intake) throw new Error("Germany intake requires client review.");
+    const photo = intake.photograph ? await loadTrustedGccPhoto(profile.id) : null;
+    const rendered = await renderGermanyDocument({ kind: standard === "germany-lebenslauf" ? "lebenslauf" : "anschreiben",
+      mapping: mapCandidateProfileToDocumentData(profile, "resume"), intake, asOfMonth: new Date().toISOString().slice(0, 7),
+      photograph: photo ? { fileId: photo.reference.id, dataUri: `data:image/png;base64,${Buffer.from(photo.png).toString("base64")}` } : undefined,
+      studio: studio ?? undefined });
+    return { model: { sourceProfileId: profile.id, sections: [], templateVersion: rendered.templateVersion }, bytes: rendered.bytes,
+      filename: buildPdfFilename({ candidateName: profile.fullName, output: standard }) };
+  }
+  // Existing builders retain their original package guards; the full combo was authorized above.
+  if (isGermanyPackage(profile.selectedPackage)) profile = { ...profile, selectedPackage: germanyBasePackage(profile.selectedPackage)! };
   const mapping = mapCandidateProfileToDocumentData(profile, standard.endsWith("cover-letter") ? "cover-letter" : "resume");
   if (masked) {
     const { model, referenceId } = buildPrivacyMaskedEmployerResume(mapping);
@@ -69,11 +90,16 @@ async function buildOutput(profile: CandidateProfile, output: PersistedOutputKin
       output: "global-ats-resume", privacyMasked: true }) };
   }
   const filename = buildPdfFilename({ candidateName: profile.fullName, output: standard });
-  if (standard === "global-ats-resume") return { model: buildGlobalAtsResumeModel(mapping), filename };
+  const selectLayout = (rendered: { model: PdfDocumentModel; theme?: PdfThemeOverrides }) =>
+    studio ? { ...applyStudioFamilyLayout(rendered.model, rendered.theme, studio.manifest, studio.id, standard), filename }
+      : { ...rendered, filename };
+  if (standard === "global-ats-resume") {
+    return selectLayout({ model: buildGlobalAtsResumeModel(mapping) });
+  }
   if (standard.startsWith("domestic-resume-")) {
     const design = standard.slice("domestic-resume-".length) as DomesticDesignId;
     const result = buildDomesticResumeModel(mapping, design);
-    return { ...result, filename };
+    return selectLayout(result);
   }
   if (standard === "gcc-resume") {
     // The caller has already resolved an authorized profile. Never accept a
@@ -82,12 +108,16 @@ async function buildOutput(profile: CandidateProfile, output: PersistedOutputKin
       ? await loadTrustedGccPhoto(profile.id) : null;
     const trusted = photo ? mapCandidateProfileToDocumentData({ ...profile, gccPhoto: photo.reference }, "resume") : mapping;
     const uri = photo ? `data:image/png;base64,${Buffer.from(photo.png).toString("base64")}` : undefined;
-    return { ...buildGccResumeModel(trusted, uri), filename };
+    return selectLayout(buildGccResumeModel(trusted, uri));
   }
-  if (standard === "europass-eu-resume") return { ...buildEuropeanResumeModel(mapping), filename };
+  if (standard === "europass-eu-resume") {
+    const photo = profile.regionalIntake?.eu?.photoConsent === true ? await loadTrustedEuPhoto(profile.id) : null;
+    return selectLayout(buildEuropeanResumeModel(mapping, photo ? { fileId: photo.reference.id,
+      dataUri: `data:image/png;base64,${Buffer.from(photo.png).toString("base64")}` } : undefined));
+  }
   const type = standard.slice(0, -"-cover-letter".length) as
     "general-corporate" | "international-relocation" | "technology-startup";
-  return { ...buildCoverLetterModel(mapping, type), filename };
+  return selectLayout(buildCoverLetterModel(mapping, type));
 }
 
 /** Store, read back, and atomically publish only verified private PDF bytes. */
@@ -114,9 +144,25 @@ export async function generateAndPersistDocument(
     sourceId = source?.id ?? (await generateAndPersistDocument(profileId, "global-ats-resume",
       { actorUserId: options.actorUserId })).id;
   }
-  const { model, theme, filename } = await buildOutput(profile, output);
-  model.templateVersion = V1_TEMPLATE_IMPLEMENTATION_VERSION;
-  const bytes = new Uint8Array(await renderPdfDocument(model, theme));
+  // Queued work must consume its enqueue-time immutable template, never a
+  // mutable currently active selection. Null pin selects the built-in engine.
+  let pinned: string | null | undefined;
+  if (options.job) {
+    const { data: selected, error: selectError } = await db
+      .from("document_regeneration_jobs")
+      .select("studio_template_draft_id")
+      .eq("id", options.job.jobId)
+      .eq("lease_token", options.job.token)
+      .eq("status", "processing")
+      .maybeSingle();
+    if (selectError || !selected) throw new Error("Pinned Studio job snapshot is unavailable.");
+    pinned = selected.studio_template_draft_id ?? null;
+  }
+  const studio = output === "global-ats-employer-masked" ? null :
+    await getStudioManifestForOutput(output, pinned);
+  const { model, theme, filename, bytes: germanyBytes } = await buildOutput(profile, output, studio);
+  model.templateVersion ??= V1_TEMPLATE_IMPLEMENTATION_VERSION;
+  const bytes = germanyBytes ?? new Uint8Array(await renderPdfDocument(model, theme));
   assertGeneratedPdf(bytes);
   const { data: bucket, error: bucketError } = await db.storage.getBucket(GENERATED_DOCUMENT_BUCKET);
   if (bucketError || !bucket || bucket.public) throw new Error("The private document bucket is unavailable.");
@@ -134,12 +180,13 @@ export async function generateAndPersistDocument(
     if (stored.length !== bytes.length || digest(stored) !== digest(bytes)) {
       throw new Error("The stored PDF failed verification.");
     }
-    const { data, error } = await db.rpc("publish_generated_document", {
+    const { data, error } = await db.rpc("publish_studio_generated_document", {
       p_profile_id: profileId, p_output_kind: output, p_document_id: documentId,
       p_file_id: fileId, p_object_key: objectKey, p_file_name: filename,
       p_byte_size: bytes.length, p_career_revision: revision,
       p_package_code: profile.selectedPackage, p_mask_source_id: sourceId,
       p_job_id: options.job?.jobId ?? null, p_lease_token: options.job?.token ?? null,
+      p_studio_draft_id: studio?.id ?? null,
     });
     if (error || !Array.isArray(data) || data[0]?.published_document_id !== documentId) {
       throw new Error("The generated PDF could not be published.");

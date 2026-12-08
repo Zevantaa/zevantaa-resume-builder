@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import { ArrowUpIcon } from "@/components/ui/icons";
+import { helpContextFromPath } from "@/features/help-desk/help-catalog";
 import { LogoutButton } from "@/features/authentication";
 import type { AuthPortalIntent } from "@/features/authentication/types";
 
@@ -32,8 +33,14 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
   const sidebarRef = useRef<HTMLElement>(null);
   const pendingHref = pendingNavigation?.from === pathname ? pendingNavigation.href : null;
   const portalLabel = portal === "admin" ? "Administrator" : "Client";
+  const helpTopic = helpContextFromPath(pathname);
+  const helpHref = portal === "admin" ? "/admin/help" :
+    helpTopic ? `/client/help?topic=${encodeURIComponent(helpTopic)}` : "/client/help";
+  const visiblePath = portal === "client" && ["/client/profile", "/client/regional-intake", "/client/resume-input"].includes(pathname)
+    ? "/client/career-profile"
+    : portal === "client" && pathname === "/client/cover-letters" ? "/client/documents" : pathname;
   const activeItem = navigation
-    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
+    .filter((item) => visiblePath === item.href || visiblePath.startsWith(`${item.href}/`))
     .sort((first, second) => second.href.length - first.href.length)[0];
 
   useEffect(() => {
@@ -178,6 +185,7 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
                   className="dashboard-navigation-link"
                   data-pending={pendingHref === item.href ? "true" : undefined}
                   href={item.href}
+                  prefetch={portal === "client" && item.href === "/client/documents"}
                   key={item.href}
                   onClick={(event) => {
                     beginNavigation(event, item.href);
@@ -201,7 +209,10 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
             <span className="type-label dashboard-topbar-eyebrow">Zevantaa workspace</span>
             <span className="type-button">{activeItem?.label ?? "Overview"}</span>
           </div>
-          <span className="type-supporting dashboard-topbar-context">Private {portalLabel.toLowerCase()} access</span>
+          <div className="dashboard-masthead-actions">
+            <Link href={helpHref} className="type-button dashboard-text-link">Help for this page</Link>
+            <span className="type-supporting dashboard-topbar-context">Private {portalLabel.toLowerCase()} access</span>
+          </div>
         </header>
         <main className="dashboard-content" id="main-content">
           <div className="dashboard-route-frame" key={pathname}>

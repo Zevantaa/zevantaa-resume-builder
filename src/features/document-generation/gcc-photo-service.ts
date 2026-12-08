@@ -79,3 +79,22 @@ export async function loadAdminGccPhoto(profileId: string): Promise<{ reference:
   await requireApplicationRole("admin");
   return loadTrustedGccPhoto(profileId);
 }
+
+/** EU consent is independent of GCC consent and bound to current file and career revision. */
+export async function loadTrustedEuPhoto(profileId: string): Promise<{ reference: PhotoReference; png: Uint8Array } | null> {
+  const db = createSupabaseAdminClient();
+  const snapshot = async () => db.from("candidate_profiles").select("career_revision, gcc_photo_file_id, eu_photo_consent_at, regional_intake")
+    .eq("id", profileId).is("archived_at", null).maybeSingle();
+  const before = await snapshot();
+  const p = before.data;
+  if (before.error || !p?.eu_photo_consent_at || p.regional_intake?.eu?.photoConsent !== true ||
+    p.regional_intake.eu.photoFileId !== p.gcc_photo_file_id) return null;
+  const photo = await loadTrustedGccPhoto(profileId);
+  const after = await snapshot();
+  const q = after.data;
+  if (!photo || photo.reference.id !== p.gcc_photo_file_id || after.error || !q ||
+    q.career_revision !== p.career_revision || q.gcc_photo_file_id !== p.gcc_photo_file_id ||
+    q.eu_photo_consent_at !== p.eu_photo_consent_at || q.regional_intake?.eu?.photoConsent !== true ||
+    q.regional_intake.eu.photoFileId !== photo.reference.id) return null;
+  return photo;
+}

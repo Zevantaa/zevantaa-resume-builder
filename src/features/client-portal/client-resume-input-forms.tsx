@@ -42,7 +42,12 @@ export function ClientResumeProposalForm({ jobId, proposals, proposalStates, pro
         </select></label>
       </div>
     </fieldset>
-    {proposals.map((proposal) => <fieldset className="resume-review-entry" key={proposal.id}>
+    {proposals.map((proposal) => <details className="smart-onboarding-proposal" key={proposal.id}
+      open={proposalStates[proposal.id] === "conflict"}>
+      <summary><strong>{proposal.section.replace(/-/g, " ")}</strong>
+        <span>{proposalStates[proposal.id] === "already-saved" ? "Already saved" :
+          proposalStates[proposal.id] === "conflict" ? "Needs a closer look" : "Review and confirm"}</span></summary>
+      <fieldset className="resume-review-entry">
       <legend className="type-heading-4">{proposal.section}: source line {proposal.sourceLines.join(", ")}</legend>
       {proposalStates[proposal.id] === "conflict" && <InlineAlert variant="warning">This appears to conflict with a previously confirmed {proposal.section} entry. Leave it unselected to preserve the saved fact, or correct and confirm it as an additional entry.</InlineAlert>}
       {proposalStates[proposal.id] === "already-saved" && <InlineAlert variant="information">This fact already exists in your saved structured profile and will not be duplicated.</InlineAlert>}
@@ -53,7 +58,8 @@ export function ClientResumeProposalForm({ jobId, proposals, proposalStates, pro
           ? <textarea className="form-control form-textarea" name={`field:${proposal.id}:${key}`} defaultValue={value} maxLength={5000} />
           : <input className="form-control" name={`field:${proposal.id}:${key}`} defaultValue={value} maxLength={5000} />}
       </label>)}</div>
-    </fieldset>)}
+      </fieldset>
+    </details>)}
     <label className="type-body"><input type="checkbox" name="confirmReview" value="yes" required /> I checked the selected details and confirm they are accurate.</label>
     <button className="auth-submit type-button" type="submit" disabled={pending}>{pending ? "Saving..." : "Save confirmed details"}</button>
   </form>;

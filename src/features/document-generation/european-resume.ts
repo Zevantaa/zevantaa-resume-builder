@@ -61,7 +61,7 @@ export function isEuropeanPackageEligible(data: DocumentData): boolean {
 }
 
 /** Pure presentation of reviewed canonical data; never queries storage or creates candidate facts. */
-export function buildEuropeanResumeModel(mapping: DocumentDataMappingResult): EuropeanResumeOutput {
+export function buildEuropeanResumeModel(mapping: DocumentDataMappingResult, photo?: { fileId: string; dataUri: string }): EuropeanResumeOutput {
   const { data } = mapping;
   if (!mapping.canGenerate || !hasText(data.identity.fullName) || !hasText(data.identity.primaryEmail) ||
       !hasText(data.identity.mobileNumber) || !data.packageContext.targetMarkets.length ||
@@ -85,6 +85,7 @@ export function buildEuropeanResumeModel(mapping: DocumentDataMappingResult): Eu
       ["Spoken interaction", item.spokenInteraction], ["Spoken production", item.spokenProduction],
       ["Writing", item.writing]] as [string, string][] }));
   const identity: PdfSection = { id: "identity", blocks: [{ kind: "european-identity",
+    ...(eu?.photoConsent === true && photo?.fileId === eu.photoFileId && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(photo?.dataUri ?? "") ? { photoDataUri: photo!.dataUri } : {}),
     name: data.identity.fullName,
     contact: [joined([data.identity.primaryEmail, data.identity.mobileNumber]),
       ...(data.identity.whatsappNumber ? [`WhatsApp: ${data.identity.whatsappNumber}`] : []),

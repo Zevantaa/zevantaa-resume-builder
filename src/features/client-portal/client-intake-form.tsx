@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState, type FormEvent } from "react";
 
 import { FileInput, InlineAlert } from "@/components/ui";
-import { isGccPhotoAvailable } from "@/features/document-generation/package-routing";
+import { isGccPhotoAvailable, packageAllowsOutput } from "@/features/document-generation/package-routing";
 
 import type { ClientIntakeFiles } from "./client-intake-service";
 import { initialIntakeActionState } from "./client-intake-types";
@@ -24,10 +24,12 @@ export function ClientIntakeForm({
   profile,
   details,
   files,
+  germanyPhotoEnabled = false,
 }: {
   profile: ClientContactProfile;
   details: ClientProfileDetails;
   files: ClientIntakeFiles;
+  germanyPhotoEnabled?: boolean;
 }) {
   const [state, formAction, isPending] = useActionState(saveClientIntakeAction, initialIntakeActionState);
   const [selectedResume, setSelectedResume] = useState({ name: "", actionState: state });
@@ -97,7 +99,7 @@ export function ClientIntakeForm({
       <form action={formAction} aria-busy={isPending} className="client-contact-form" onSubmit={validateBeforeSubmit}>
         <div className="client-profile-section-divider">
           <h2 className="type-heading-3 text-text">Source files</h2>
-          <p className="type-supporting text-text-muted">Your uploads remain private. A saved resume is processed automatically; only uncertain details require your input, and ready profiles generate every package-entitled document automatically.</p>
+            <p className="type-supporting text-text-muted">Your uploads remain private. After extraction, review your career facts and regional details, then explicitly confirm generation of your package documents.</p>
         </div>
         {state.message && <InlineAlert variant={state.status === "success" ? "success" : state.status === "warning" ? "warning" : "error"}>{state.message}</InlineAlert>}
         <div className="client-intake-file-grid">
@@ -111,11 +113,11 @@ export function ClientIntakeForm({
             <p className="type-supporting text-text-muted">{files.resume ? `Current: ${files.resume.originalFileName} (${files.resume.status})` : "No source resume yet. Upload one to begin secure extraction and review."}</p>
             {selectedResume.name && selectedResume.actionState === state && <p aria-live="polite" className="type-supporting client-intake-selection" role="status">Selected replacement: {selectedResume.name}</p>}
           </div>
-          {isGccPhotoAvailable(details.selectedPackageCode) && <div className="client-intake-file-block">
-            <FileInput key={`photo-${state.savedAt ?? "initial"}`} id="profile-photo" name="photo" label="GCC profile photograph (optional)"
+          {(isGccPhotoAvailable(details.selectedPackageCode) || packageAllowsOutput(details.selectedPackageCode, "europass-eu-resume") || germanyPhotoEnabled) && <div className="client-intake-file-block">
+            <FileInput key={`photo-${state.savedAt ?? "initial"}`} id="profile-photo" name="photo" label="Regional profile photograph (optional)"
               disabled={isPending}
               accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-              helperText="Mainly for GCC/Middle East applications. JPEG, PNG or WebP, maximum 5 MB. A replacement becomes current only after a successful private save."
+              helperText="For entitled regional applications. JPEG, PNG or WebP, maximum 2 MB. A replacement becomes current only after a successful private save; review photograph consent afterward."
               error={errors.photo} onChange={(event) => setSelectedPhoto({ name: event.target.files?.[0]?.name ?? "", actionState: state })} />
             <p className="type-supporting text-text-muted">{files.photo ? `Current: ${files.photo.originalFileName} (${files.photo.status})` : "No photograph uploaded."}</p>
             {selectedPhoto.name && selectedPhoto.actionState === state && <p aria-live="polite" className="type-supporting client-intake-selection" role="status">Selected replacement: {selectedPhoto.name}</p>}

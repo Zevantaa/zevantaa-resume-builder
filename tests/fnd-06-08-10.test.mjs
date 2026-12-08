@@ -191,12 +191,12 @@ test("photo with excessive decoded pixel count is rejected", async () => {
   await assert.rejects(validateDecodedIntakePhoto(oversizedPixels, "png"), /could not be decoded safely/);
 });
 
-test("photo rejects invalid type and over 5 MB", async () => {
+test("photo rejects invalid type and over 2 MB", async () => {
   assert.throws(() => validateIntakeFileMetadata(file("portrait.gif", "image/gif", JPEG), "gcc-profile-photo"), IntakeFileValidationError);
-  assert.throws(() => validateIntakeFileMetadata({ name: "portrait.png", type: "image/png", size: 5 * 1024 * 1024 + 1 }, "gcc-profile-photo"), IntakeFileValidationError);
+  assert.throws(() => validateIntakeFileMetadata({ name: "portrait.png", type: "image/png", size: 2 * 1024 * 1024 + 1 }, "gcc-profile-photo"), IntakeFileValidationError);
   await assert.rejects(validateIntakeFile(file("portrait.jpg", "image/jpeg", PNG), "gcc-profile-photo"), IntakeFileValidationError);
   assert.throws(() => validateIntakeFileMetadata(file("portrait.jpg", "image/png", PNG), "gcc-profile-photo"), IntakeFileValidationError);
-  assert.equal(validateIntakeFileMetadata({ name: "portrait.webp", type: "image/webp", size: 5 * 1024 * 1024 }, "gcc-profile-photo").sizeBytes, 5 * 1024 * 1024);
+  assert.equal(validateIntakeFileMetadata({ name: "portrait.webp", type: "image/webp", size: 2 * 1024 * 1024 }, "gcc-profile-photo").sizeBytes, 2 * 1024 * 1024);
 });
 
 test("truncated or header-only photo content is rejected", async () => {

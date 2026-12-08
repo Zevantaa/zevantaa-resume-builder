@@ -3,6 +3,7 @@ import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 import { assessExtractedResumeDocument } from "./document-ats-score";
+import { assessGermanResumeDocument } from "./document-ats-score-de";
 import { ExtractionInfrastructureError, extractResumeTextFromBytes } from "./extract-resume-text";
 
 type ClaimedAssessment = {
@@ -12,6 +13,7 @@ type ClaimedAssessment = {
   source_file_id: string;
   document_record_id: string | null;
   lease_token: string;
+  algorithm_version?: string;
 };
 
 export type DocumentAssessmentBatchResult = { completed: number; unavailable: number; failed: number };
@@ -27,6 +29,7 @@ export async function processDocumentAtsAssessmentJobs(limit = 1): Promise<Docum
     const job = (Array.isArray(claimed.data) ? claimed.data[0] : null) as ClaimedAssessment | null;
     if (!job) break;
     try {
+      if (job.algorithm_version && !["zevantaa-document-ats-v1", "zevantaa-document-ats-de-v1"].includes(job.algorithm_version)) throw new Error("unsupported-algorithm");
       if (job.source_kind === "generated") {
         const document = await db.from("document_records")
           .select("id")
@@ -53,7 +56,7 @@ export async function processDocumentAtsAssessmentJobs(limit = 1): Promise<Docum
         sourceExtension: file.file_extension, bytes,
       }).finally(() => bytes.fill(0));
       const assessment = extraction.status === "success" && extraction.normalizedText
-        ? assessExtractedResumeDocument({ text: extraction.normalizedText, pageCount: extraction.pageCount,
+        ? (job.algorithm_version === "zevantaa-document-ats-de-v1" ? assessGermanResumeDocument : assessExtractedResumeDocument)({ text: extraction.normalizedText, pageCount: extraction.pageCount,
             warnings: extraction.warnings.map(({ code }) => ({ code })) })
         : { status: "unavailable" as const, findings: [
             `Document assessment unavailable: ${extraction.failureReason ?? extraction.status}.`,

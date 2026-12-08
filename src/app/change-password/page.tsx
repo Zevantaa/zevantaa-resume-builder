@@ -7,7 +7,7 @@ import { ChangeTemporaryPasswordForm } from "@/features/authentication/change-te
 export const dynamic = "force-dynamic";
 
 export default async function ChangePasswordPage() {
-  const auth = await requireApplicationRole("client");
+  const auth = await requireApplicationRole("client", { allowPasswordChange: true });
   if (!auth.mustChangePassword) redirect("/client");
   return <AuthExperienceShell
     description="Replace the one-time credential before accessing private candidate information."

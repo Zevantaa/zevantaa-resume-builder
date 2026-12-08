@@ -13,7 +13,12 @@ const navigation: readonly DashboardNavigationItem[] = [
   { href: "/admin/clients/new", label: "Create client" },
   { href: "/admin/documents", label: "Documents" },
   { href: "/admin/workflow", label: "Workflow" },
+  { href: "/admin/onboarding", label: "Onboarding" },
+  { href: "/admin/templates", label: "Template library" },
   { href: "/admin/appearance", label: "Appearance" },
+  { href: "/admin/help", label: "Admin Help Desk" },
+  { href: "/admin/knowledge", label: "Knowledge Desk" },
+  { href: "/admin/support", label: "Support requests" },
 ];
 
 export default async function AdminLayout({

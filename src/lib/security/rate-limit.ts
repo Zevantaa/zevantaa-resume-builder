@@ -7,7 +7,8 @@ import { createSupabaseAdminClient } from "../supabase/admin";
 export type RateLimitScope =
   | "recovery-callback" | "password-update" | "client-provision"
   | "client-edit" | "career-save" | "resume-upload" | "photo-upload"
-  | "brand-upload" | "pdf-generation" | "resume-review";
+  | "brand-upload" | "pdf-generation" | "resume-review"
+  | "studio-admin" | "help-admin" | "help-feedback" | "help-request";
 
 export class RateLimitError extends Error {
   constructor() {

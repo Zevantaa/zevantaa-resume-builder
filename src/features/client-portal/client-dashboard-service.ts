@@ -1,7 +1,8 @@
 import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getPackageRouting, V1_DOCUMENT_OUTPUTS } from "@/features/document-generation/package-routing";
+import { getPackageRouting, ALL_DOCUMENT_OUTPUTS } from "@/features/document-generation/package-routing";
+import { loadApprovedPackageCodes } from "@/features/document-generation/approved-package-service";
 import type { PdfOutputKind } from "@/features/document-generation/pdf/pdf-filename";
 
 import { isDownloadableClientDocument, resolveStoredDocumentOutput,
@@ -9,6 +10,7 @@ import { isDownloadableClientDocument, resolveStoredDocumentOutput,
 import { resolveLinkedClientProfile } from "./contact-profile-service";
 
 export type ClientDashboardEvidence = {
+  approvedPackageCodes?: string[];
   packageCode: string;
   resume: { fileName: string; status: string; versionNumber: number } | null;
   photo: { fileName: string; status: string } | null;
@@ -28,6 +30,7 @@ export async function getClientDashboardEvidence(): Promise<ClientDashboardEvide
     .eq("id", linked.profileId).is("archived_at", null).maybeSingle();
   if (profileError) throw new Error("The client dashboard could not be loaded.");
   if (!profile) return null;
+  const approvedPackageCodes = await loadApprovedPackageCodes(profile.selected_package_code);
 
   const currentIds = [profile.existing_resume_file_id, profile.gcc_photo_file_id].filter((id): id is string => typeof id === "string");
   const [currentFilesResult, reviewResult, processingResult, documentsResult, jobsResult] = await Promise.all([
@@ -72,22 +75,23 @@ export async function getClientDashboardEvidence(): Promise<ClientDashboardEvide
   const documentDetails: ClientDashboardEvidence["documentDetails"] = {};
   const documentUpdates: ClientDashboardEvidence["documentUpdates"] = {};
   for (const job of jobsResult.data ?? []) {
-    if (V1_DOCUMENT_OUTPUTS.some((output) => output === job.output_kind)) {
+    if (ALL_DOCUMENT_OUTPUTS.some((output) => output === job.output_kind)) {
       documentUpdates[job.output_kind as PdfOutputKind] = job.status === "failed" ? "failed" : "updating";
     }
   }
-  if (getPackageRouting(profile.selected_package_code)) {
+  if (getPackageRouting(profile.selected_package_code, approvedPackageCodes)) {
     for (const document of documents) {
       const output = resolveStoredDocumentOutput(document);
       if (output && !downloadableDocuments[output] &&
           isDownloadableClientDocument(document, filesById.get(document.file_record_id ?? "") ?? null,
-            linked.profileId, profile.selected_package_code, profile.career_revision)) {
+            linked.profileId, profile.selected_package_code, profile.career_revision, approvedPackageCodes)) {
         downloadableDocuments[output] = document.id;
         documentDetails[output] = { version: document.version_number, generatedAt: document.generated_at ?? "" };
       }
     }
   }
   return {
+    approvedPackageCodes,
     packageCode: profile.selected_package_code,
     resume: resumeRow ? { fileName: resumeRow.original_file_name, status: resumeRow.status,
       versionNumber: resumeRow.version_number } : null,

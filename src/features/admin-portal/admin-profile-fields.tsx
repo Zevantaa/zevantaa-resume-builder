@@ -37,7 +37,14 @@ export function AdminProfileFields({
       <SelectField id="admin-package" name="packageCode" label="Assigned package" required
         defaultValue={values.packageCode} error={errors?.packageCode}>
         <option value="">Select a package</option>
-        {packages.map((item) => <option key={item.code} value={item.code}>{item.displayName}</option>)}
+        <optgroup label="Standard resume packages">
+          {packages.filter(item => !item.code.includes("germany")).map(item =>
+            <option key={item.code} value={item.code}>{item.displayName}</option>)}
+        </optgroup>
+        <optgroup label="Germany and Germany combinations">
+          {packages.filter(item => item.code.includes("germany")).map(item =>
+            <option key={item.code} value={item.code}>{item.displayName}</option>)}
+        </optgroup>
       </SelectField>
     </div>
   );

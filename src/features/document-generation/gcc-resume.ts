@@ -1,4 +1,5 @@
 import { packageAllowsOutput } from "./package-routing";
+import { gccMobilityDetails } from "./gcc-confirmed-details";
 import type { EducationEntry, WorkExperienceEntry } from "@/types/client-profile";
 
 import type { PdfBlock, PdfDocumentModel, PdfSection } from "./pdf/pdf-model";
@@ -74,6 +75,7 @@ export function buildGccResumeModel(mapping: DocumentDataMappingResult, photoDat
   }[data.identity.relocationPreference];
   const gcc = data.regionalIntake?.gcc;
   const verifiedMeta = [
+    ...gccMobilityDetails(gcc).map(item => item.text),
     gcc?.nationality && `Nationality: ${gcc.nationality}`,
     gcc?.visaWorkStatus && `Visa / work status: ${gcc.visaWorkStatus}`,
     gcc?.noticePeriod && `Notice period: ${gcc.noticePeriod}`,

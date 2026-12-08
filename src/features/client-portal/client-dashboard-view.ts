@@ -6,6 +6,8 @@ import type { ClientDashboardEvidence } from "./client-dashboard-service";
 import type { ClientDashboardSummary } from "./contact-profile-service";
 
 export const OUTPUT_TITLES: Record<PdfOutputKind, string> = {
+  "germany-lebenslauf": "Germany Lebenslauf",
+  "germany-anschreiben": "Germany Anschreiben",
   "global-ats-resume": "Global ATS Resume",
   "domestic-resume-1": "Domestic Resume 1 · Executive Classic",
   "domestic-resume-2": "Domestic Resume 2 · Modern Professional",
@@ -26,7 +28,7 @@ export function buildClientDashboardView(
   score: IndicativeAtsScore | null,
 ) {
   const routing = summary && evidence?.packageCode === summary.packageCode
-    ? getPackageRouting(summary.packageCode) : null;
+    ? getPackageRouting(summary.packageCode, evidence?.approvedPackageCodes) : null;
   const resumeAvailable = evidence?.resume?.status === "available";
   const reviewConfirmed = Boolean(resumeAvailable && evidence?.reviewConfirmed);
   const updates = Object.values(evidence?.documentUpdates ?? {});

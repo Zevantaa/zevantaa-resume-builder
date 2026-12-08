@@ -61,9 +61,64 @@ export async function getAdminStoredDocuments(profileId: string): Promise<AdminS
   return loadVerifiedDocuments(createSupabaseAdminClient(), [profileId]);
 }
 
+/** Server-side paging avoids scanning all clients through multiple browser-facing
+ * requests. Existing isolated unit fixtures without RPC retain the legacy reader.
+ * Real administrator requests fail closed if the reviewed migration is missing.
+ */
 export async function getAdminDirectoryData(filters: AdminDirectoryFilters) {
-  await requireApplicationRole("admin");
+  const actor = await requireApplicationRole("admin");
   const db = createSupabaseAdminClient();
+  if (actor?.userId && typeof db.rpc === "function") {
+    const { data, error } = await db.rpc("admin_directory_page_v1", {
+      p_actor_id: actor.userId, p_search: filters.search,
+      p_package: filters.packageCode, p_status: filters.status, p_page: filters.page,
+    });
+    if (error || !data || typeof data !== "object" || Array.isArray(data)) {
+      throw new Error("Admin directory query failed. Confirm migrations before release.");
+    }
+    const response = data as Record<string, unknown>;
+    const count = (key: string) => {
+      const value = response[key];
+      if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+        throw new Error("Admin directory returned invalid counts.");
+      }
+      return value;
+    };
+    const raw = response.rows;
+    if (!Array.isArray(raw) || raw.length > ADMIN_DIRECTORY_PAGE_SIZE) {
+      throw new Error("Admin directory returned invalid page data.");
+    }
+    const rows: AdminDirectoryRow[] = raw.map(item => {
+      if (!item || typeof item !== "object" || typeof item.userId !== "string" ||
+          typeof item.profileId !== "string" || typeof item.fullName !== "string" ||
+          !["needs-resume","under-review","reviewed"].includes(String(item.resumeStatus))) {
+        throw new Error("Admin directory returned an invalid client.");
+      }
+      return {
+        userId: item.userId, profileId: item.profileId, fullName: item.fullName,
+        email: String(item.email ?? ""), mobileNumber: String(item.mobileNumber ?? ""),
+        whatsappNumber: item.whatsappNumber ?? null,
+        linkedinUrl: item.linkedinUrl ?? null, packageCode: item.packageCode ?? null,
+        packageName: packageNameForDirectory(item.packageCode ?? null),
+        accountStatus: String(item.accountStatus ?? "disabled"),
+        resumeStatus: item.resumeStatus as AdminDirectoryRow["resumeStatus"],
+        hasSourceResume: item.hasSourceResume === true, generatedFileCount: 0,
+      } as AdminDirectoryRow;
+    });
+    const documents = await loadVerifiedDocuments(db, rows.map(row => row.profileId));
+    const perClient = new Map<string,number>();
+    for (const document of documents) perClient.set(document.profileId,
+      (perClient.get(document.profileId) ?? 0) + 1);
+    for (const row of rows) row.generatedFileCount = perClient.get(row.profileId) ?? 0;
+    return {
+      rows, totalMatching: count("totalMatching"),
+      pageCount: count("pageCount"), currentPage: count("currentPage"),
+      metrics: { clients: count("clients"), sourceResumes: count("sourceResumes"),
+        awaitingReview: count("awaitingReview"), reviewed: count("reviewed"),
+        generatedOnPage: documents.length },
+    };
+  }
+  // Isolated legacy test fixtures have no RPC implementation. Production requires it.
   const rows: AdminDirectoryRow[] = [];
   for (let offset = 0; offset <= ADMIN_DIRECTORY_SCAN_LIMIT; offset += SCAN_BATCH_SIZE) {
     const { data: roles, error } = await db.from("user_roles")

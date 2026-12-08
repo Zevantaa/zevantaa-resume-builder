@@ -33,7 +33,7 @@ registerHooks({ resolve(specifier, context, nextResolve) {
 } });
 
 const { createGccQaProfile, createGccQaPhoto } = await import("../src/features/document-generation/gcc-qa-fixture.ts");
-const { prepareGccPhotoBytes, loadAdminGccPhoto } = await import("../src/features/document-generation/gcc-photo-service.ts");
+const { prepareGccPhotoBytes, loadAdminGccPhoto, loadTrustedEuPhoto } = await import("../src/features/document-generation/gcc-photo-service.ts");
 const { mapCandidateProfileToDocumentData } = await import("../src/features/document-generation/profile-mapper.ts");
 const { buildGccResumeModel, isGccPackageEligible, GccResumeNotReadyError } = await import("../src/features/document-generation/gcc-resume.ts");
 const { renderPdfDocument } = await import("../src/features/document-generation/pdf/render-pdf.ts");
@@ -210,7 +210,7 @@ function mockDb(profileId, photoBytes, overrides = {}) {
     from(table) { const filters = {}; return {
       select() { return this; }, eq(column, value) { filters[column] = value; return this; }, is() { return this; },
       async maybeSingle() {
-        if (table === "candidate_profiles") return { data: filters.id === profileId ? { gcc_photo_file_id: photoId } : null, error: null };
+        if (table === "candidate_profiles") return { data: filters.id === profileId ? { gcc_photo_file_id: photoId, ...overrides.profile } : null, error: null };
         return { data: Object.entries(filters).every(([key, value]) => file[key] === value) ? file : null, error: null };
       },
     }; },
@@ -218,12 +218,29 @@ function mockDb(profileId, photoBytes, overrides = {}) {
       async getBucket() { return { data: { public: overrides.publicBucket === true }, error: null }; },
       from(bucket) { return { async download(key) {
         globalThis.__gccDownloadedKey = key;
+        overrides.onDownload?.();
         return bucket === "candidate-intake-private" && key === file.storage_object_key
           ? { data: new Blob([photoBytes]), error: null } : { data: null, error: Error("missing") };
       } }; },
     },
   };
 }
+
+test("EU private photo resolver requires independent consent and rejects replacement/revocation races", async () => {
+  const p=createGccQaProfile(); const bytes=await createGccQaPhoto();
+  const consent=()=>({career_revision:3,eu_photo_consent_at:'2026-12-07T00:00:00Z',regional_intake:{eu:{photoConsent:true,photoFileId:photoId}}});
+  for(const overrides of [{}, {profile:{...consent(),eu_photo_consent_at:null}},
+    {profile:{...consent(),regional_intake:{gcc:{photoConsent:true}}}},
+    {profile:consent(),publicBucket:true}, {profile:consent(),file:{candidate_profile_id:'other'}},
+    {profile:consent(),file:{storage_object_key:'other/path'}}, {profile:consent(),file:{status:'superseded'}}]) {
+    globalThis.__gccQaDb=mockDb(p.id,bytes,overrides);assert.equal(await loadTrustedEuPhoto(p.id),null);
+  }
+  globalThis.__gccQaDb=mockDb(p.id,bytes,{profile:consent()});assert.ok(await loadTrustedEuPhoto(p.id));
+  for(const change of [q=>q.career_revision++,q=>q.eu_photo_consent_at=null,q=>q.gcc_photo_file_id='other',q=>q.regional_intake.eu.photoConsent=false]){
+    const profile=consent();globalThis.__gccQaDb=mockDb(p.id,bytes,{profile,onDownload:()=>change(profile)});
+    assert.equal(await loadTrustedEuPhoto(p.id),null);
+  }
+});
 
 test("private photo resolver enforces admin role, owner, exact key and private bucket", async () => {
   const profile = createGccQaProfile();

@@ -4,6 +4,8 @@ import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { InlineAlert } from "@/components/ui";
+import { GermanyIntakeFields } from "./germany-intake-fields";
+import type { WorkExperienceEntry } from "@/types/client-profile";
 import type { EducationEntry } from "@/types/client-profile";
 import type { CefrAssessment, CefrLevel, GlobalAtsMarket, RegionalIntake } from "@/types/regional-intake";
 
@@ -33,12 +35,15 @@ function Text({ id, label, value, onChange, max = 200 }: {
 const lines = (values?: string[]) => values?.join("\n") ?? "";
 const splitLines = (value: string) => value.split(/\r?\n/u).map((item) => item.trim()).filter(Boolean);
 
-export function ClientRegionalIntakeEditor({ initial, revision, education, gccEnabled, euEnabled }: {
+export function ClientRegionalIntakeEditor({ initial, revision, education, gccEnabled, euEnabled, globalEnabled = true, germanyEnabled = false, employment = [], sourceId = null, photoId = null, asOfMonth = "", onboardingMode = false }: {
   initial?: RegionalIntake; revision: number; education: EducationEntry[];
   gccEnabled: boolean; euEnabled: boolean;
+  globalEnabled?: boolean;
+  germanyEnabled?: boolean; employment?: WorkExperienceEntry[]; sourceId?: string | null; photoId?: string | null; asOfMonth?: string; onboardingMode?: boolean;
 }) {
   const router = useRouter();
-  const [draft, setDraft] = useState<RegionalIntake>(initial ?? { version: 1 });
+  const [draft, setDraft] = useState<RegionalIntake>(() => initial?.germany?.photograph && initial.germany.photograph.fileId !== photoId
+    ? { ...initial, germany: { ...initial.germany, photograph: undefined } } : initial ?? { version: 1 });
   const targetMarket = draft.global?.market;
   const showNotice = targetMarket === "india" || targetMarket === "global-mnc" || Boolean(draft.global?.noticePeriod);
   const showWorkAuthorization = targetMarket === "global-mnc" || targetMarket === "usa" ||
@@ -57,13 +62,13 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
     setEu({ cefr: rows });
   };
   const addCefr = () => setEu({ cefr: [...(draft.eu?.cefr ?? []), {
-    language: "", listening: "A1", reading: "A1", spokenInteraction: "A1", spokenProduction: "A1", writing: "A1",
+    language: "", listening: "" as CefrLevel, reading: "" as CefrLevel, spokenInteraction: "" as CefrLevel, spokenProduction: "" as CefrLevel, writing: "" as CefrLevel,
   }] });
   return <form action={action} className="layout-stack regional-intake-form">
     <input name="revision" type="hidden" value={revision} />
     <input name="regionalData" type="hidden" value={JSON.stringify(draft)} />
     {state.message && <InlineAlert variant={state.status === "success" ? "success" : "error"}>{state.message}</InlineAlert>}
-    <section className="regional-intake-card" aria-labelledby="global-heading">
+    {globalEnabled && <section className="regional-intake-card" aria-labelledby="global-heading">
       <h2 id="global-heading">Global ATS target</h2>
       <p>Choose one target market. These confirmed facts feed the existing Global ATS resume and a separate keyword comparison.</p>
       <label className="regional-field" htmlFor="global-market"><span>Target market</span>
@@ -77,6 +82,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
         {showNotice && <Text id="global-notice" label="Verified notice period (optional)" value={draft.global?.noticePeriod} onChange={(value) => setGlobal({ noticePeriod: value })} />}
         {showWorkAuthorization && <Text id="global-rights" label="Verified work authorization (optional)" value={draft.global?.workAuthorization} onChange={(value) => setGlobal({ workAuthorization: value })} />}
       </div>
+      <details className="smart-onboarding-advanced" open={!onboardingMode}><summary>Optional: job descriptions and keywords</summary>
       <label className="regional-field" htmlFor="job-description"><span>Target job description</span>
         <textarea id="job-description" maxLength={8000} rows={6} value={draft.global?.jobDescription ?? ""}
           onChange={(event) => setGlobal({ jobDescription: event.target.value })} />
@@ -89,7 +95,8 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
         <span>{label} (one per line)</span><textarea id={key} rows={3} value={lines(draft.global?.[key])}
           onChange={(event) => setGlobal({ [key]: splitLines(event.target.value) })} />
       </label>)}
-    </section>
+      </details>
+    </section>}
     {gccEnabled && <section className="regional-intake-card" aria-labelledby="gcc-heading">
       <h2 id="gcc-heading">GCC verified details</h2>
       <p>Only details you confirm appear in the GCC resume. Leave unknown status or personal information blank.</p>
@@ -97,6 +104,17 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
         <Text id="gcc-nationality" label="Nationality" value={draft.gcc?.nationality} onChange={(value) => setGcc({ nationality: value })} />
         <Text id="gcc-visa" label="Verified visa or work status" value={draft.gcc?.visaWorkStatus} onChange={(value) => setGcc({ visaWorkStatus: value })} />
         <Text id="gcc-notice" label="Verified notice period" value={draft.gcc?.noticePeriod} onChange={(value) => setGcc({ noticePeriod: value })} />
+        <Text id="gcc-residence" label="Current country of residence (verified)" value={draft.gcc?.currentResidenceCountry} onChange={(value) => setGcc({ currentResidenceCountry: value })} />
+        <label className="regional-field" htmlFor="gcc-target-country"><span>Target GCC country (optional)</span>
+          <select id="gcc-target-country" value={draft.gcc?.targetGccCountry ?? ""}
+            onChange={(event) => setGcc({ targetGccCountry: (event.target.value || undefined) as NonNullable<RegionalIntake["gcc"]>["targetGccCountry"] })}>
+            <option value="">Not yet selected</option>
+            {([["uae", "United Arab Emirates"], ["saudi-arabia", "Saudi Arabia"], ["qatar", "Qatar"],
+              ["kuwait", "Kuwait"], ["bahrain", "Bahrain"], ["oman", "Oman"]] as const).map(([value, label]) =>
+              <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <Text id="gcc-relocation" label="Relocation or mobilization availability (candidate-confirmed)" value={draft.gcc?.relocationAvailability} onChange={(value) => setGcc({ relocationAvailability: value })} />
         <Text id="gcc-driving" label="Driving licence details" value={draft.gcc?.drivingLicence} onChange={(value) => setGcc({ drivingLicence: value })} />
         <Text id="gcc-personal" label="Optional personal information" value={draft.gcc?.maritalStatus} onChange={(value) => setGcc({ maritalStatus: value })} />
       </div>
@@ -106,6 +124,11 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
     </section>}
     {euEnabled && <section className="regional-intake-card" aria-labelledby="eu-heading">
       <h2 id="eu-heading">European language and qualification details</h2>
+      <label className="regional-checkbox"><input type="checkbox" disabled={!photoId}
+        checked={draft.eu?.photoConsent === true && draft.eu.photoFileId === photoId}
+        onChange={event => setEu({ photoConsent: event.target.checked, photoFileId: event.target.checked ? photoId! : undefined })} />
+        I consent to this current photograph appearing in my Europass CV only. GCC consent does not grant EU consent. Uncheck to revoke.</label>
+      {!photoId && <p>Optionally upload a regional photograph on your profile, then return to consent. A photograph is not required.</p>}
       <p>Enter only language levels and EQF classifications you can verify. A candidate-entered EQF level is shown with its source.</p>
       <div className="regional-field-grid">
         <Text id="mother-tongue" label="Mother tongue" value={draft.eu?.motherTongue} onChange={(value) => setEu({ motherTongue: value })} />
@@ -118,12 +141,13 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
         <div className="regional-field-grid">{axes.map(({ key, label }) =>
           <label className="regional-field" htmlFor={`cefr-${index}-${key}`} key={key}><span>{label}</span>
             <select id={`cefr-${index}-${key}`} value={row[key]} onChange={(event) => setCefr(index, { [key]: event.target.value })}>
+              <option value="">Choose your assessed level</option>
               {levels.map((level) => <option key={level} value={level}>{level}</option>)}
             </select></label>)}</div>
         <button type="button" onClick={() => setEu({ cefr: draft.eu?.cefr?.filter((_, position) => position !== index) })}>Remove language</button>
       </fieldset>)}
       <button disabled={(draft.eu?.cefr?.length ?? 0) >= 12} type="button" onClick={addCefr}>Add language assessment</button>
-      {education.length > 0 && <><h3>Verified EQF classifications</h3>
+      {education.length > 0 && <details className="smart-onboarding-advanced" open={!onboardingMode}><summary>Optional: verified qualification classifications</summary><h3>Verified EQF classifications</h3>
         {education.map((item) => {
           const existing = draft.eu?.eqf?.find((row) => row.educationId === item.id);
           const update = (level: number | undefined, verificationBasis: string) => setEu({ eqf: [
@@ -138,8 +162,11 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
               {existing && <Text id={`eqf-source-${item.id}`} label="Verification source" value={existing.verificationBasis}
                 onChange={(value) => update(existing.level, value)} max={300} />}</div>
           </div>;
-        })}</>}
+        })}</details>}
     </section>}
+    {germanyEnabled && <><input type="hidden" name="sourceId" value={sourceId ?? ""} /><input type="hidden" name="photoId" value={photoId ?? ""} />
+      <GermanyIntakeFields value={draft.germany} onChange={germany => setDraft(current => ({ ...current, germany }))}
+        employment={employment} photoId={photoId} asOfMonth={asOfMonth} /></>}
     <button className="type-button dashboard-primary-link" disabled={pending} type="submit">
       {pending ? "Saving…" : "Confirm verified regional details"}
     </button>

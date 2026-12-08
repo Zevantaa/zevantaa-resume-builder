@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getProvisionedClient } from "@/features/admin-portal/client-account-service";
 import { getAdminStoredDocuments } from "@/features/admin-portal/admin-directory-service";
 import { getPackageRouting } from "@/features/document-generation/package-routing";
+import { loadApprovedPackageCodes } from "@/features/document-generation/approved-package-service";
 import { loadAdminCandidateProfile } from "@/features/document-generation/admin-global-ats-service";
 
 const generatorLinks = [
@@ -24,7 +25,8 @@ export default async function AdminClientDocumentsPage({ params }: {
     getAdminStoredDocuments(client.candidateProfileId),
     loadAdminCandidateProfile(userId),
   ]);
-  const routing = getPackageRouting(client.packageCode);
+  const approvedCodes = await loadApprovedPackageCodes(client.packageCode);
+  const routing = getPackageRouting(client.packageCode, approvedCodes);
   return <div className="dashboard-page dashboard-workspace-page admin-client-documents-page">
     <header className="dashboard-workspace-intro">
       <p className="type-label dashboard-kicker">Admin · Client documents</p>

@@ -38,6 +38,11 @@ const generatedId = "44444444-4444-4444-8444-444444444444";
 const documentId = "55555555-5555-4555-8555-555555555555";
 const pdfBytes = Buffer.from("%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n");
 const stem = buildPdfFilename({ candidateName: "Rohan Kapoor", output: "global-ats-resume" }).replace(/\.pdf$/, "");
+test("unconfirmed onboarding blocks download before private storage access", async () => {
+  const state = setup(); state.onboardingConfirmed = false;
+  assert.equal(await downloadCurrentClientDocument(documentId), null);
+  assert.equal(state.downloaded.length, 0);
+});
 const score = { status: "ready", score: 42, benchmark: 90, band: "below-benchmark", breakdown: [], suggestions: [] };
 const summary = (packageCode) => ({ fullName: "Rohan Kapoor", primaryEmail: "rohan@example.invalid",
   mobileNumber: "+910000000000", whatsappNumber: null, packageName: "Ignored database label", packageCode, targetMarkets: [] });
@@ -69,6 +74,7 @@ function setup() {
     profile_resume_reviews: state.reviews, document_records: state.documents,
     document_regeneration_jobs: [], resume_processing_jobs: [] };
   state.db = {
+    rpc: async (name) => ({ data: name === "client_generation_confirmed" && state.onboardingConfirmed !== false, error: null }),
     from(table) {
       const filters = [];
       const query = {
@@ -202,9 +208,14 @@ test("dashboard remains read-only, preserves ATS display, and uses approved uplo
   const dashboard = read("src/features/client-portal/client-dashboard-page.tsx");
   const panel = read("src/features/document-generation/indicative-ats-panel.tsx");
   const profile = read("src/features/client-portal/client-intake-form.tsx");
-  assert.match(dashboard, /IndicativeAtsPanel result=\{score\}/);
-  assert.match(dashboard, /View profile & manage uploads/);
-  assert.match(dashboard, /view\.routing\?\.gccPhotoAvailable/);
+  const atsPanel = read("src/features/client-portal/client-dashboard-ats-panel.tsx");
+  assert.match(dashboard, /ClientDashboardAtsPanel/);
+  assert.match(dashboard, /Suspense/);
+  assert.match(atsPanel, /getCurrentClientDocumentAtsComparison/);
+  assert.match(atsPanel, /\/client\/ats/);
+  assert.match(dashboard, /\/client\/career-profile/);
+  assert.match(dashboard, /!view\.resumeAvailable/);
+  assert.match(dashboard, /view\.outputs/);
   assert.match(panel, /result\.score/);
   assert.match(panel, /Target: \{result\.benchmark\}/);
   assert.match(panel, /Internal optimization indicator; not a third-party ATS guarantee/);

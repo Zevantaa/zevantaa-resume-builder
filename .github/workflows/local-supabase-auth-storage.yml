@@ -1,0 +1,143 @@
+name: Isolated real Supabase Auth and Storage smoke
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/local-supabase-auth-storage.yml'
+      - 'tests/local-supabase-auth-storage-smoke.mjs'
+      - 'tests/local-supabase-e2e-setup.mjs'
+      - 'e2e/local/**'
+      - 'playwright.local.config.ts'
+  workflow_dispatch:
+
+concurrency:
+  group: zevantaa-isolated-local-supabase-smoke
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-platform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_ACCESS_TOKEN: ''
+      SUPABASE_DB_PASSWORD: ''
+      ZEVANTAA_LOCAL_E2E: '1'
+      DEPLOYMENT_ENV: local
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      SECURITY_RATE_LIMIT_KEY: synthetic-local-only-rate-limit-key-00000000000
+      AUTOMATION_WORKER_SECRET: synthetic-local-only-worker-secret-0000000000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install pinned Supabase CLI without GitHub release API
+        run: npm install --no-save --no-package-lock supabase@2.81.3
+      - name: Enforce localhost-only and initialize local project
+        run: |
+          set -eu
+          test -z "$SUPABASE_ACCESS_TOKEN"
+          test -z "$SUPABASE_DB_PASSWORD"
+          test ! -e supabase/.temp/project-ref
+          if [ ! -f supabase/config.toml ] && [ ! -f supabase/config.jsonc ]; then
+            ./node_modules/.bin/supabase init
+          fi
+          # Use a non-default local database port to avoid GitHub runner port
+          # collisions. This changes only the disposable local config, not
+          # any hosted database or application URL.
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("supabase/config.toml")
+          lines = path.read_text().splitlines(keepends=True)
+          within_db = False
+          replaced = False
+          for index, line in enumerate(lines):
+              item = line.strip()
+              if item.startswith("[") and item.endswith("]"):
+                  within_db = item == "[db]"
+              elif within_db and item.startswith("port") and "=" in item:
+                  lines[index] = "port = 55472\n"
+                  replaced = True
+                  break
+          if not replaced:
+              raise SystemExit("Missing local Supabase database port setting")
+          path.write_text("".join(lines))
+          PY
+          ./node_modules/.bin/supabase --version
+          ./node_modules/.bin/supabase stop --no-backup || true
+          # Inbucket is not used by this Auth/Storage test and binds port 54324.
+          ./node_modules/.bin/supabase start -x studio,logflare,vector,realtime,imgproxy,inbucket
+      - name: Collect ephemeral local-only credentials without printing
+        run: |
+          set -eu
+          mkdir -p output
+          ./node_modules/.bin/supabase status -o env | grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' > output/supabase-local-status.env
+          test "$(wc -l < output/supabase-local-status.env)" -eq 2
+          chmod 600 output/supabase-local-status.env
+      - name: Test real local Auth, private buckets and Storage isolation
+        run: node tests/local-supabase-auth-storage-smoke.mjs
+      - name: Supply isolated CLI keys to local Next.js process
+        run: |
+          set -eu
+          set -a
+          . output/supabase-local-status.env
+          set +a
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+      - name: Create synthetic app client fixture
+        run: node tests/local-supabase-e2e-setup.mjs
+      - name: Start optimized local Next.js build and verify local-only origin
+        run: |
+          set -eu
+          mkdir -p output
+          npm run build
+          nohup npm run start -- --hostname 127.0.0.1 --port 3000 > output/next-local-e2e.log 2>&1 &
+          echo $! > output/next-local-e2e.pid
+          for n in $(seq 1 80); do
+            if curl --silent --fail --output /dev/null http://127.0.0.1:3000/login; then
+              echo "Local Next.js login route responsive"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Local Next.js login route did not respond"
+          exit 1
+      - name: Install Chromium for isolated browser test
+        run: npx playwright install --with-deps chromium
+      - name: Verify real first-login, second-tab and reload behavior
+        run: npx playwright test --config playwright.local.config.ts
+      - name: Diagnose synthetic local server render after E2E failure
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path=Path("output/next-local-e2e.log")
+          if not path.exists():
+            print("No isolated local app log")
+          else:
+            lines=path.read_text(errors="replace").splitlines()
+            print("Local application log lines:",len(lines))
+            for line in lines[-350:]:
+              if re.search(r"Error:|TypeError:|ReferenceError:|PGRST[0-9]+|Failed to|unhandled|digest|\/client\/onboarding",line,re.I):
+                sanitized=re.sub(r"[a-f0-9]{8}-[a-f0-9-]{27,}","[uuid]",line)
+                sanitized=re.sub(r"[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+","[fixture-email]",sanitized)
+                print(sanitized[:240])
+          PY
+      - name: Scope evidence
+        if: always()
+        run: |
+          echo "Local Supabase containers only; no production project credentials, hosted connection or candidate data." >> "$GITHUB_STEP_SUMMARY"
+          echo "This smoke test does not certify full authenticated application E2E or production migration history." >> "$GITHUB_STEP_SUMMARY"
+      - name: Stop disposable services
+        if: always()
+        run: |
+          ./node_modules/.bin/supabase stop --no-backup || true
+          rm -f output/supabase-local-status.env output/local-e2e-credentials.env
+          if [ -f output/next-local-e2e.pid ]; then kill $(cat output/next-local-e2e.pid) || true; fi

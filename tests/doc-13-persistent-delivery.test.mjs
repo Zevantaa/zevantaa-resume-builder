@@ -18,10 +18,10 @@ registerHooks({ resolve(specifier, context, nextResolve) {
   };
   if (specifier === "@/features/document-generation/gcc-photo-service" ||
       (specifier === "./gcc-photo-service" && context.parentURL?.endsWith("persistent-document-service.ts"))) return {
-    url: moduleUrl("export async function loadTrustedGccPhoto(){return null}"), shortCircuit: true,
+    url: moduleUrl("export async function loadTrustedGccPhoto(){return null} export async function loadTrustedEuPhoto(){globalThis.__doc13.euLoads=(globalThis.__doc13.euLoads??0)+1;return globalThis.__doc13.euPhoto??null}"), shortCircuit: true,
   };
   if (specifier === "./pdf/render-pdf" && context.parentURL?.endsWith("persistent-document-service.ts")) return {
-    url: moduleUrl("export async function renderPdfDocument(){if(globalThis.__doc13.renderFail)throw Error('render failed');return globalThis.__doc13.pdf}"), shortCircuit: true,
+    url: moduleUrl("export async function renderPdfDocument(model){globalThis.__doc13.rendered=model;if(globalThis.__doc13.renderFail)throw Error('render failed');return globalThis.__doc13.pdf}"), shortCircuit: true,
   };
   if (specifier.startsWith("@/features/")) return nextResolve(new URL(`../src/features/${specifier.slice("@/features/".length)}.ts`, import.meta.url).href, context);
   if (specifier.startsWith("@/types/")) return nextResolve(new URL(`../src/types/${specifier.slice(8)}.ts`, import.meta.url).href, context);
@@ -31,6 +31,7 @@ registerHooks({ resolve(specifier, context, nextResolve) {
 } });
 
 const { createLongGlobalAtsQaProfile } = await import("../src/features/document-generation/global-ats-qa-fixture.ts");
+const { createStudioDraftSnapshot } = await import("../src/features/document-generation/template-studio-draft.ts");
 const { generateAndPersistDocument, generateAndPersistAdminDocument, assertGeneratedPdf } =
   await import("../src/features/document-generation/persistent-document-service.ts");
 const { processDocumentRegenerationJobs, processGlobalDocumentRegenerationJobs } = await import("../src/features/document-generation/document-regeneration-service.ts");
@@ -45,14 +46,22 @@ function setup() {
     downloadFail: false, publishFail: false, removeFail: false, pdf: new Uint8Array(Buffer.from(
       "%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\nstartxref\n9\n%%EOF\n")),
     objects: new Map(), docs: [], files: [], removed: [], jobs: [],
+    studioEvents: [], studioDrafts: [],
   };
   const table = (name) => {
     const filters = [];
     const rows = () => name === "candidate_profiles"
       ? [{ id: profile.id, career_revision: state.revision, selected_package_code: profile.selectedPackage }]
-      : name === "document_records" ? state.docs : [];
+      : name === "document_records" ? state.docs
+      : name === "document_regeneration_jobs" ? state.jobs.map(job => ({...job,id:job.job_id}))
+      : name === "template_studio_activation_events" ? state.studioEvents
+      : name === "template_studio_drafts" ? state.studioDrafts
+      : name === "package_definitions" && state.approvedGermany
+        ? [{ code: profile.selectedPackage, is_active: true, archived_at: null }] : [];
     return {
-      select() { return this; }, eq(key, value) { filters.push((row) => row[key] === value); return this; },
+      select() { return this; }, order() { return this; }, limit() { return this; },
+      single: async () => ({ data: rows().find((row) => filters.every((filter) => filter(row))) ?? null, error: null }),
+      eq(key, value) { filters.push((row) => row[key] === value); return this; },
       is(key, value) { filters.push((row) => (row[key] ?? null) === value); return this; },
       maybeSingle: async () => ({ data: rows().find((row) => filters.every((filter) => filter(row))) ?? null, error: null }),
     };
@@ -89,7 +98,7 @@ function setup() {
         if (job) job.status = "failed";
         return { data: !!job, error: null };
       }
-      if (name !== "publish_generated_document" || state.publishFail) return { data: null, error: new Error("publication failed") };
+      if (name !== "publish_studio_generated_document" || state.publishFail) return { data: null, error: new Error("publication failed") };
       if (args.p_job_id) {
         const job = state.jobs.find((entry) => entry.job_id === args.p_job_id &&
           entry.lease_token === args.p_lease_token && entry.status === "processing" &&
@@ -179,6 +188,28 @@ test("global bounded claims use the active linked client provenance actor", asyn
   assert.equal(state.docs.length, 1);
 });
 
+for (const language of ["en", "de"]) test(`approved Germany ${language} jobs render actual PDFs, publish privately and do not duplicate`, async () => {
+  const state = setup();
+  state.profile.selectedPackage = "germany";
+  state.profile.workExperience = [];
+  state.profile.regionalIntake = { version: 1, germany: { language, targetJobTitle: "Analyst", workAuthorization: "Unknown",
+    gapReviews: [], letter: { recipientLines: ["Fictional employer"], city: "Berlin", date: "2026-12-07",
+      subject: "Application", salutation: "Dear hiring team,", paragraphs: ["I submit my application with my verified career profile."] } } };
+  await assert.rejects(generateAndPersistDocument(state.profile.id, "germany-lebenslauf", { actorUserId: "admin-test" }), /Package/);
+  assert.equal(state.objects.size, 0);
+  state.approvedGermany = true;
+  for (const output of ["germany-lebenslauf", "germany-anschreiben"]) state.jobs.push({ job_id: `de-${output}`, candidate_profile_id: state.profile.id,
+    output_kind: output, source_career_revision: 0, status: "pending", actor_user_id: "client-test" });
+  assert.deepEqual(await processGlobalDocumentRegenerationJobs(2), { completed: 2, failed: 0 });
+  assert.equal(state.docs.length, 2);
+  for (const bytes of state.objects.values()) { assertGeneratedPdf(bytes); assert.ok(bytes.length > 1000); }
+  assert.deepEqual(await processGlobalDocumentRegenerationJobs(2), { completed: 0, failed: 0 });
+  assert.equal(state.objects.size, 2);
+  state.approvedGermany = false;
+  await assert.rejects(generateAndPersistDocument(state.profile.id, "germany-anschreiben", { actorUserId: "admin-test" }), /Package/);
+  assert.equal(state.objects.size, 2);
+});
+
 test("stale career revision and an unentitled job cannot publish a current document", async () => {
   const state = setup();
   state.revision = 2;
@@ -192,6 +223,24 @@ test("stale career revision and an unentitled job cannot publish a current docum
   assert.deepEqual(await processDocumentRegenerationJobs(state.profile.id, "admin-test", 1),
     { completed: 0, failed: 1 });
   assert.equal(state.docs.length, 0);
+});
+
+test("EU persistent generation loads only separately consented private photo and preserves prior versions", async () => {
+  const state=setup();state.profile.selectedPackage='europass-european-union';
+  const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  state.profile.regionalIntake={version:1,gcc:{photoConsent:true}};
+  await generateAndPersistDocument(state.profile.id,'europass-eu-resume',{actorUserId:'admin-test'});
+  assert.equal(state.euLoads,undefined);assert.equal(state.rendered.sections[0].blocks[0].photoDataUri,undefined);
+  state.revision++;
+  state.profile.regionalIntake.eu={photoConsent:true,photoFileId:id};
+  state.euPhoto={reference:{id},png:new Uint8Array([1,2,3])};
+  await generateAndPersistDocument(state.profile.id,'europass-eu-resume',{actorUserId:'admin-test'});
+  assert.equal(state.euLoads,1);assert.match(state.rendered.sections[0].blocks[0].photoDataUri,/^data:image\/png;base64,/);
+  assert.equal(state.docs.length,2);assert.equal(state.objects.size,2);
+  state.revision++;state.euPhoto=null;
+  await generateAndPersistDocument(state.profile.id,'europass-eu-resume',{actorUserId:'admin-test'});
+  assert.equal(state.rendered.sections[0].blocks[0].photoDataUri,undefined);
+  assert.equal(state.docs.length,3);assert.equal(state.objects.size,3);
 });
 
 test("cleanup failure leaves a private orphan but never changes the existing current version", async () => {
@@ -236,4 +285,74 @@ test("entitlement orchestration enqueues exact outputs and preserves inaccessibl
   assert.match(sql, /lease_until = now\(\) \+ interval '6 minutes'/i);
   assert.match(sql, /revoke all on function public\.enqueue_entitled_document_outputs\(uuid\)[\s\S]*from public, anon, authenticated/i);
   assert.doesNotMatch(sql, /delete from public\.document_records/i);
+});
+
+
+test("Studio runtime switch uses only the selected immutable Global ATS version for new documents, preserving history", async () => {
+  const original=process.env.STUDIO_RUNTIME_ENABLED;
+  const state=setup();
+  const manifest={schemaVersion:1,outputKind:"global-ats-resume",title:"Canonical Studio QA",
+    pageSize:"LETTER",accentColor:"#0F2042",blocks:[
+      {kind:"field",field:"identity.fullName"},
+      {kind:"section",title:"Career History",fields:["profile.experience"]},
+    ]};
+  const snapshot=createStudioDraftSnapshot(manifest);
+  const id=snapshot.id;
+  state.studioDrafts.push({id,content_hash:snapshot.contentHash,output_kind:"global-ats-resume",manifest:snapshot.manifest});
+  state.studioEvents.push({id:1,output_kind:"global-ats-resume",draft_id:id});
+  try {
+    process.env.STUDIO_RUNTIME_ENABLED="false";
+    await generateAndPersistDocument(state.profile.id,"global-ats-resume",{actorUserId:"admin-test"});
+    assert.doesNotMatch(state.rendered.templateVersion??"",/studio-v1:/u);
+    const builtinCount=state.rendered.sections.flatMap(x=>x.blocks).length;
+    process.env.STUDIO_RUNTIME_ENABLED="true";
+    await generateAndPersistDocument(state.profile.id,"global-ats-resume",{actorUserId:"admin-test"});
+    assert.equal(state.rendered.templateVersion,"studio-v1:"+id);
+    assert.equal(state.rendered.pageSize,"LETTER");
+    assert.ok(state.rendered.sections.flatMap(x=>x.blocks).length>=builtinCount);
+    state.studioEvents.unshift({id:2,output_kind:"global-ats-resume",draft_id:null});
+    await generateAndPersistDocument(state.profile.id,"global-ats-resume",{actorUserId:"admin-test"});
+    assert.doesNotMatch(state.rendered.templateVersion??"",/studio-v1:/u);
+    assert.equal(state.docs.length,3);
+    assert.deepEqual(state.docs.map(row=>row.status),["superseded","superseded","available"]);
+    assert.equal(state.objects.size,3,"Historical private PDFs must remain stored");
+  } finally {
+    if(original===undefined)delete process.env.STUDIO_RUNTIME_ENABLED;
+    else process.env.STUDIO_RUNTIME_ENABLED=original;
+  }
+});
+
+test("Queued Studio jobs retain their original pinned version across administrator activation changes",async()=>{
+  const original=process.env.STUDIO_RUNTIME_ENABLED;
+  const state=setup();
+  const manifest={schemaVersion:1,outputKind:"global-ats-resume",title:"Pinned Version",
+    pageSize:"LETTER",accentColor:"#0F2042",
+    blocks:[{kind:"field",field:"identity.fullName"},{kind:"section",title:"Career",fields:["profile.experience"]}]};
+  const snapshot=createStudioDraftSnapshot(manifest);
+  state.studioDrafts.push({id:snapshot.id,content_hash:snapshot.contentHash,
+    output_kind:"global-ats-resume",manifest:snapshot.manifest});
+  state.studioEvents.push({id:1,output_kind:"global-ats-resume",draft_id:snapshot.id});
+  state.jobs.push({job_id:"pinned-job",candidate_profile_id:state.profile.id,
+    output_kind:"global-ats-resume",source_career_revision:0,status:"pending",
+    studio_template_draft_id:snapshot.id});
+  try{
+    process.env.STUDIO_RUNTIME_ENABLED="true";
+    // Administrator has already rolled back; the in-flight queue still owns
+    // its pinned immutable version, not the latest activation.
+    state.studioEvents.unshift({id:2,output_kind:"global-ats-resume",draft_id:null});
+    assert.deepEqual(await processDocumentRegenerationJobs(state.profile.id,"admin-test",1),
+      {completed:1,failed:0});
+    assert.equal(state.rendered.templateVersion,"studio-v1:"+snapshot.id);
+    state.jobs.push({job_id:"builtin-job",candidate_profile_id:state.profile.id,
+      output_kind:"global-ats-resume",source_career_revision:0,status:"pending",
+      studio_template_draft_id:null});
+    assert.deepEqual(await processDocumentRegenerationJobs(state.profile.id,"admin-test",1),
+      {completed:1,failed:0});
+    assert.doesNotMatch(state.rendered.templateVersion??"",/studio-v1:/u);
+    assert.equal(state.docs.length,2);
+    assert.deepEqual(state.docs.map(x=>x.status),["superseded","available"]);
+  }finally{
+    if(original===undefined)delete process.env.STUDIO_RUNTIME_ENABLED;
+    else process.env.STUDIO_RUNTIME_ENABLED=original;
+  }
 });

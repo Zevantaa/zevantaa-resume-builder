@@ -1,5 +1,9 @@
-import { ClientDocumentWorkspace } from "@/features/client-portal/client-document-workspace";
+import { ClientDocumentWorkspace, type DocumentTab } from "@/features/client-portal/client-document-workspace";
 
-export default function ClientDocumentsPage() {
-  return <ClientDocumentWorkspace />;
+export default async function ClientDocumentsPage({ searchParams }: {
+  searchParams: Promise<{tab?:string}>;
+}) {
+  const requested=(await searchParams).tab;
+  const selectedTab:DocumentTab=requested==="letters"||requested==="history"?requested:"resumes";
+  return <ClientDocumentWorkspace selectedTab={selectedTab}/>;
 }

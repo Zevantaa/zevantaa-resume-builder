@@ -5,7 +5,10 @@ function getClientCallbackUrl(intent: "invite" | "recovery"): string | null {
   if (!configured) return null;
   try {
     const url = new URL(configured);
-    if (url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "localhost")) {
+    const localLoopback = url.protocol === "http:" && url.hostname === "127.0.0.1" &&
+      process.env.DEPLOYMENT_ENV === "local" && process.env.ZEVANTAA_LOCAL_E2E === "1";
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "localhost") &&
+        !localLoopback) {
       return null;
     }
     return new URL(intent === "invite"
@@ -29,7 +32,10 @@ export function getClientPortalUrl(): string | null {
   if (!configured) return null;
   try {
     const url = new URL(configured);
-    if (url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "localhost")) {
+    const localLoopback = url.protocol === "http:" && url.hostname === "127.0.0.1" &&
+      process.env.DEPLOYMENT_ENV === "local" && process.env.ZEVANTAA_LOCAL_E2E === "1";
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "localhost") &&
+        !localLoopback) {
       return null;
     }
     return new URL("/login?portal=client", url.origin).toString();

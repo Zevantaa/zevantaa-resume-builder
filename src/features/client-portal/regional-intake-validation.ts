@@ -1,10 +1,12 @@
 import type { CefrAssessment, CefrLevel, EqfQualification, GlobalAtsMarket, RegionalIntake } from "@/types/regional-intake";
+import { validateGermanyIntake } from "./germany-intake-validation.ts";
 
 export class RegionalIntakeValidationError extends Error {
   constructor(message: string) { super(message); this.name = "RegionalIntakeValidationError"; }
 }
 
 const MARKET = new Set<GlobalAtsMarket>(["india", "global-mnc", "usa", "canada", "uk", "australia"]);
+const GCC_COUNTRIES = new Set(["uae", "saudi-arabia", "qatar", "kuwait", "bahrain", "oman"]);
 const CEFR = new Set<CefrLevel>(["A1", "A2", "B1", "B2", "C1", "C2"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
@@ -43,9 +45,13 @@ function optionalSection(value: unknown, allowed: readonly string[], label: stri
 
 /** Fail closed on unknown keys, overlong facts and unsupported CEFR/EQF values. */
 export function validateRegionalIntake(value: unknown): RegionalIntake {
-  const source = object(value, ["version", "global", "gcc", "eu"], "Regional intake");
+  const source = object(value, ["version", "global", "gcc", "eu", "germany"], "Regional intake");
   if (source.version !== 1) throw new RegionalIntakeValidationError("Refresh the regional form before saving.");
   const result: RegionalIntake = { version: 1 };
+  if (source.germany !== undefined) {
+    try { result.germany = validateGermanyIntake(source.germany); }
+    catch { throw new RegionalIntakeValidationError("Review the Germany fields and confirmations."); }
+  }
 
   const global = optionalSection(source.global, ["market", "targetJobTitle", "jobDescription", "targetKeywords",
     "functionalCompetencies", "technicalSkills", "noticePeriod", "workAuthorization"], "Global ATS");
@@ -66,23 +72,33 @@ export function validateRegionalIntake(value: unknown): RegionalIntake {
   }
 
   const gcc = optionalSection(source.gcc, ["nationality", "visaWorkStatus", "noticePeriod", "drivingLicence",
+    "currentResidenceCountry", "targetGccCountry", "relocationAvailability",
     "maritalStatus", "photoConsent"], "GCC");
   if (gcc) {
     if (gcc.photoConsent !== undefined && typeof gcc.photoConsent !== "boolean") {
       throw new RegionalIntakeValidationError("Photo consent must be explicit.");
+    }
+    if (gcc.targetGccCountry !== undefined && !GCC_COUNTRIES.has(String(gcc.targetGccCountry))) {
+      throw new RegionalIntakeValidationError("Choose a supported GCC destination country.");
     }
     result.gcc = {
       ...(optionalText(gcc.nationality, "Nationality", 100) ? { nationality: optionalText(gcc.nationality, "Nationality", 100) } : {}),
       ...(optionalText(gcc.visaWorkStatus, "Visa or work status", 200) ? { visaWorkStatus: optionalText(gcc.visaWorkStatus, "Visa or work status", 200) } : {}),
       ...(optionalText(gcc.noticePeriod, "GCC notice period", 120) ? { noticePeriod: optionalText(gcc.noticePeriod, "GCC notice period", 120) } : {}),
       ...(optionalText(gcc.drivingLicence, "Driving licence", 160) ? { drivingLicence: optionalText(gcc.drivingLicence, "Driving licence", 160) } : {}),
+      ...(optionalText(gcc.currentResidenceCountry, "Current country of residence", 100) ? { currentResidenceCountry: optionalText(gcc.currentResidenceCountry, "Current country of residence", 100) } : {}),
+      ...(gcc.targetGccCountry ? { targetGccCountry: gcc.targetGccCountry as NonNullable<RegionalIntake["gcc"]>["targetGccCountry"] } : {}),
+      ...(optionalText(gcc.relocationAvailability, "Relocation availability", 160) ? { relocationAvailability: optionalText(gcc.relocationAvailability, "Relocation availability", 160) } : {}),
       ...(optionalText(gcc.maritalStatus, "Optional personal information", 80) ? { maritalStatus: optionalText(gcc.maritalStatus, "Optional personal information", 80) } : {}),
       ...(gcc.photoConsent === true ? { photoConsent: true } : {}),
     };
   }
 
-  const eu = optionalSection(source.eu, ["motherTongue", "workAuthorization", "cefr", "eqf"], "European");
+  const eu = optionalSection(source.eu, ["motherTongue", "workAuthorization", "cefr", "eqf", "photoConsent", "photoFileId"], "European");
   if (eu) {
+    if (eu.photoConsent !== undefined && typeof eu.photoConsent !== "boolean") throw new RegionalIntakeValidationError("EU photo consent must be explicit.");
+    if (eu.photoFileId !== undefined && (typeof eu.photoFileId !== "string" || !UUID.test(eu.photoFileId))) throw new RegionalIntakeValidationError("Choose a current private EU photograph.");
+    if (eu.photoConsent === true && !eu.photoFileId) throw new RegionalIntakeValidationError("EU consent requires the current photograph.");
     let cefr: CefrAssessment[] | undefined;
     if (eu.cefr !== undefined) {
       if (!Array.isArray(eu.cefr) || eu.cefr.length > 12) throw new RegionalIntakeValidationError("Too many CEFR assessments.");
@@ -119,6 +135,7 @@ export function validateRegionalIntake(value: unknown): RegionalIntake {
       }
     }
     result.eu = {
+      ...(eu.photoConsent === true ? { photoConsent: true, photoFileId: eu.photoFileId as string } : {}),
       ...(optionalText(eu.motherTongue, "Mother tongue", 100) ? { motherTongue: optionalText(eu.motherTongue, "Mother tongue", 100) } : {}),
       ...(optionalText(eu.workAuthorization, "EU or EEA work authorization", 200) ? { workAuthorization: optionalText(eu.workAuthorization, "EU or EEA work authorization", 200) } : {}),
       ...(cefr?.length ? { cefr } : {}), ...(eqf?.length ? { eqf } : {}),

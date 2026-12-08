@@ -1,10 +1,12 @@
+import { loadApprovedPackageCodes } from "@/features/document-generation/approved-package-service";
+import { packageAllowsOutput } from "@/features/document-generation/package-routing";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { InlineAlert } from "@/components/ui";
 import { AdminPdfRequest } from "@/features/document-generation/admin-pdf-request";
 import { loadAdminCandidateProfile } from "@/features/document-generation/admin-global-ats-service";
-import { isEuropeanPackageEligible } from "@/features/document-generation/european-resume";
+
 import { mapCandidateProfileToDocumentData } from "@/features/document-generation/profile-mapper";
 
 export const runtime = "nodejs";
@@ -15,7 +17,8 @@ export default async function AdminEuropeanResumePage({ params }: PageProps<"/ad
   const profile = await loadAdminCandidateProfile(userId);
   if (!profile) notFound();
   const mapping = mapCandidateProfileToDocumentData(profile, "resume");
-  const eligible = isEuropeanPackageEligible(mapping.data);
+  const approved = await loadApprovedPackageCodes(profile.selectedPackage);
+  const eligible = packageAllowsOutput(profile.selectedPackage, "europass-eu-resume", approved);
   const ready = eligible && mapping.canGenerate;
   return <div className="dashboard-page layout-container-readable layout-stack admin-v8-generator">
     <header className="layout-stack">

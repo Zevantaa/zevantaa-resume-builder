@@ -51,7 +51,7 @@ export async function confirmClientResumeProposalsAction(
     });
   }
   revalidatePath("/client", "layout");
-  return { ok: true, message: "Your confirmed details were saved. Entitled documents are now queued automatically." };
+  return { ok: true, message: "Your confirmed details were saved. Continue to regional questions and final generation confirmation." };
 }
 
 export async function confirmCanonicalResumeProfileAction(
@@ -76,5 +76,5 @@ export async function confirmCanonicalResumeProfileAction(
     });
   }
   revalidatePath("/client", "layout");
-  return { ok: true, message: "Your saved career profile was confirmed. Entitled documents are now queued automatically." };
+  return { ok: true, message: "Your saved career profile was confirmed. Continue to regional questions and final generation confirmation." };
 }

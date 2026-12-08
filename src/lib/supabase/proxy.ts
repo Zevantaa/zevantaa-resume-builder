@@ -7,6 +7,8 @@ import {
 } from "./config";
 
 export async function updateSupabaseSession(request: NextRequest) {
+  // Overwrite, never trust a caller-supplied routing header.
+  request.headers.set("x-zevantaa-path", request.nextUrl.pathname);
   if (!isSupabaseConfigured()) {
     return NextResponse.next({ request });
   }

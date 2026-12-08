@@ -1,5 +1,6 @@
 /** Frozen V1 output IDs. Entitlements live in package-routing.ts, not filename formatting. */
 export type PdfOutputKind =
+  | "germany-lebenslauf" | "germany-anschreiben"
   | "global-ats-resume"
   | "domestic-resume-1" | "domestic-resume-2" | "domestic-resume-3"
   | "domestic-resume-4" | "domestic-resume-5"
@@ -9,6 +10,8 @@ export type PdfOutputKind =
   | "technology-startup-cover-letter";
 
 const OUTPUT_LABELS: Record<PdfOutputKind, string> = {
+  "germany-lebenslauf": "Germany_Lebenslauf",
+  "germany-anschreiben": "Germany_Anschreiben",
   "global-ats-resume": "Global_ATS_Resume",
   "domestic-resume-1": "Domestic_Resume_1",
   "domestic-resume-2": "Domestic_Resume_2",

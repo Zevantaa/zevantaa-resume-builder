@@ -18,7 +18,7 @@ test("PDF request blocks duplicate submission and exposes real transient states"
   for (const state of ["idle", "generating", "succeeded", "failed"]) assert.match(pdfControl, new RegExp(state));
   assert.match(pdfControl, /response\.blob\(\)/);
   assert.match(pdfControl, /Generate fresh PDF/);
-  assert.match(pdfControl, /It was not stored as a client document/);
+  assert.match(pdfControl, /securely stored as a new document version/);
 });
 
 test("PDF request rejects redirects and non-PDF success bodies", () => {
@@ -74,10 +74,11 @@ test("admin directory distinguishes zero clients from no matching search results
 
 test("client views distinguish missing source, review, entitlement, and stored PDFs", () => {
   const page = source("src/features/client-portal/client-dashboard-page.tsx");
-  assert.match(page, /No source resume is available/);
-  assert.match(page, /Review and confirm the extracted details/);
-  assert.match(page, /No stored PDFs are available yet/);
-  assert.match(source("src/features/client-portal/client-document-workspace.tsx"), /This package does not include/);
+  assert.match(page, /Upload your resume/);
+  assert.match(page, /Complete your profile/);
+  assert.match(page, /Track my documents/);
+  assert.match(source("src/features/client-portal/client-document-workspace.tsx"), /Your package does not include/);
+  assert.match(source("src/features/client-portal/client-document-workspace.tsx"), /download button appears once the file is verified/i);
   assert.match(dashboard, /source_file_id", profile\.existing_resume_file_id/);
 });
 

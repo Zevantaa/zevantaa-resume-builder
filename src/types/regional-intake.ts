@@ -20,6 +20,7 @@ export interface EqfQualification {
 
 export interface RegionalIntake {
   version: 1;
+  germany?: import("./germany-intake").GermanyIntake;
   global?: {
     market?: GlobalAtsMarket;
     targetJobTitle?: string;
@@ -35,10 +36,18 @@ export interface RegionalIntake {
     visaWorkStatus?: string;
     noticePeriod?: string;
     drivingLicence?: string;
+    /** Candidate-reported residence; not proof of work authorization. */
+    currentResidenceCountry?: string;
+    targetGccCountry?: "uae" | "saudi-arabia" | "qatar" | "kuwait" | "bahrain" | "oman";
+    /** Candidate-reported relocation readiness, not a visa entitlement. */
+    relocationAvailability?: string;
     maritalStatus?: string;
     photoConsent?: boolean;
   };
   eu?: {
+    /** Explicit EU-only consent bound to the exact private file. */
+    photoConsent?: boolean;
+    photoFileId?: string;
     motherTongue?: string;
     workAuthorization?: string;
     cefr?: CefrAssessment[];

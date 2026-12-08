@@ -41,12 +41,12 @@ test("regional action rejects injected fields and malformed revision", async () 
   assert.equal((await saveRegionalIntakeAction(previous, other)).status, "error");
   assert.deepEqual(globalThis.__regionalAction.saved, []);
 });
-test("regional action queues only a successful revision-checked save", async () => {
+test("regional save requires subsequent explicit generation confirmation", async () => {
   const form = setup();
   assert.equal((await saveRegionalIntakeAction(previous, form)).status, "success");
   assert.deepEqual(globalThis.__regionalAction.saved, [{ value: { version: 1, global: { market: "canada" } }, revision: 4 }]);
   assert.deepEqual(globalThis.__regionalAction.paths, ["/client", "/admin"]);
-  assert.equal(globalThis.__regionalAction.after.length, 1);
+  assert.equal(globalThis.__regionalAction.after.length, 0);
   const stale = setup(); globalThis.__regionalAction.result = "stale";
   assert.equal((await saveRegionalIntakeAction(previous, stale)).status, "stale");
   assert.equal(globalThis.__regionalAction.after.length, 0);

@@ -3,6 +3,9 @@ import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 import { packageAllowsOutput } from "./package-routing";
+import { loadApprovedPackageCodes } from "./approved-package-service";
+import { GermanyLetterOverflowError } from "./render-germany-document";
+import { GermanyDocumentNotReadyError } from "./germany-documents";
 import { generateAndPersistDocument, type PersistedOutputKind } from "./persistent-document-service";
 
 type ClaimedDocumentJob = {
@@ -37,14 +40,15 @@ async function processJobs(profileId: string | null, expectedActorUserId: string
         .select("career_revision, selected_package_code").eq("id", claimedProfileId)
         .is("archived_at", null).maybeSingle();
       if (profileError || !profile || profile.career_revision !== job.source_career_revision ||
-          !packageAllowsOutput(profile.selected_package_code, job.output_kind)) {
+          !packageAllowsOutput(profile.selected_package_code, job.output_kind, await loadApprovedPackageCodes(profile.selected_package_code))) {
         throw new Error("stale-or-unentitled");
       }
       await generateAndPersistDocument(claimedProfileId, job.output_kind,
         { actorUserId, job: { jobId: job.job_id, token: job.lease_token, revision: job.source_career_revision } });
       completed++;
     } catch (error) {
-      const errorCode = error instanceof Error &&
+      const errorCode = error instanceof GermanyLetterOverflowError ? "germany-letter-too-long" :
+        error instanceof GermanyDocumentNotReadyError ? "germany-review-required" : error instanceof Error &&
         (error.message === "invalid-claim" || error.message === "stale-or-unentitled")
         ? error.message : "generation-failed";
       const result = await db.rpc("fail_document_regeneration_job", {

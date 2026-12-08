@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useState, useSyncExternalStore } from "react";
 
 import { InlineAlert, TextInput } from "@/components/ui";
 
@@ -36,6 +36,10 @@ function validateCredentials(email: string, password: string) {
   return errors;
 }
 
+const noHydrationEvents = () => () => {};
+const clientHydrated = () => true;
+const serverNotHydrated = () => false;
+
 export function LoginForm({ portal }: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -43,6 +47,7 @@ export function LoginForm({ portal }: LoginFormProps) {
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [authenticationError, setAuthenticationError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const hydrated = useSyncExternalStore(noHydrationEvents, clientHydrated, serverNotHydrated);
   const portalConfiguration = AUTH_PORTALS[portal];
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -133,7 +138,7 @@ export function LoginForm({ portal }: LoginFormProps) {
         </Link>
       </div>
 
-      <button className="type-button auth-submit" disabled={isSubmitting} type="submit">
+      <button className="type-button auth-submit" disabled={isSubmitting || !hydrated} type="submit">
         {isSubmitting
           ? "Signing in..."
           : `Sign in to ${portalConfiguration.label.toLowerCase()} portal`}

@@ -38,6 +38,23 @@ $ForwardMigrations = @(
   "20261113052443",
   "20261113124500"
 )
+# This legacy release orchestrator was approved for the November three-migration
+# tranche only. It MUST NOT be used to deploy a later repository inventory
+# without an explicit, re-reviewed release sequence and backup rehearsal.
+# The check runs before any Prepare or Release operation can access production.
+$ApprovedLegacyMigrationFinalVersion = "20261113124500"
+$LocalMigrationInventory = @(Get-ChildItem -LiteralPath (Join-Path $RepositoryRoot "supabase\migrations") -Filter "*.sql" -File |
+  Sort-Object Name)
+$UnexpectedMigrationNames = @($LocalMigrationInventory | Where-Object {
+  $_.BaseName.Substring(0,14) -gt $ApprovedLegacyMigrationFinalVersion
+} | Select-Object -ExpandProperty Name)
+if ($Mode -ne "DryRun" -and $UnexpectedMigrationNames.Count -gt 0) {
+  throw ("This older release orchestrator is NOT authorized for the current " +
+    "migration inventory. {0} newer migrations require an updated, reviewed " +
+    "forward-only release manifest, encrypted DB/Storage restore rehearsal and " +
+    "separate authorization. No provider changes were attempted." -f $UnexpectedMigrationNames.Count)
+}
+
 $RequiredVercelEnvironmentNames = @(
   "NEXT_PUBLIC_APP_URL", "NEXT_PUBLIC_SUPABASE_URL",
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY",
