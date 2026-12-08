@@ -19,10 +19,10 @@ for(const header of [
  assert.equal(records[0].fields.highlights,"Managed patient records");
  });
 }
-test("Year-only dates must not manufacture canonical months",()=>{
- const draft=parseResumeReview("Work Experience\nNurse | City Hospital | 2020 – 2024");
- assert.equal(draft.proposals.filter(p=>p.section==="employment").length,0);
- assert.ok(draft.coverage.unresolved.includes(2));
+test("Year-only dates must retain their exact precision in canonical proposals",()=>{
+ const [job]=employment("Nurse | City Hospital | 2020 – 2024");
+ assert.equal(job.fields.startDate,"2020");
+ assert.equal(job.fields.endDate,"2024");
 });
 
 test("A structurally explicit header does not require occupational keywords",()=>{
@@ -38,14 +38,13 @@ test("A wrapped responsibility never becomes the next employment title",()=>{
  assert.equal(jobs[1].fields.jobTitle,"Manager");
  assert.equal(jobs[1].fields.employerName,"Second Company");
 });
-test("Source year-level evidence is structured but excluded from canonical proposals",()=>{
+test("Year-level evidence and responsibility stay together as a proposal",()=>{
  const d=parseResumeReview("Employment History\nSignage fabricator | Example Services\n2020 – 2024\n• Installed signage.");
- assert.equal(d.proposals.filter(p=>p.section==="employment").length,0);
- assert.equal(d.reviewOnlyEmployment.length,1);
- assert.equal(d.reviewOnlyEmployment[0].fields.startDate,"2020");
- assert.equal(d.reviewOnlyEmployment[0].fields.endDate,"2024");
- assert.equal(d.reviewOnlyEmployment[0].fields.highlights,"Installed signage.");
- assert.deepEqual(d.reviewOnlyEmployment[0].reviewReasons,["year-precision"]);
+ const [job]=d.proposals.filter(p=>p.section==="employment");
+ assert.equal(job.fields.startDate,"2020");
+ assert.equal(job.fields.endDate,"2024");
+ assert.equal(job.fields.highlights,"Installed signage.");
+ assert.equal(d.reviewOnlyEmployment,undefined);
 });
 test("Contradictory source dates are preserved but cannot be confirmed as canonical",()=>{
  const d=parseResumeReview("Employment History\nEngineer | Example Services\nJan 2022 – Dec 2021\n• Maintained records.");

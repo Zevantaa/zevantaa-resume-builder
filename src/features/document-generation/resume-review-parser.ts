@@ -1,3 +1,4 @@
+import { isEmploymentDate } from "./employment-date.ts";
 /** Deterministic proposals only. Nothing here writes to the canonical profile. */
 import { segmentSkillPhrases, skillIdentity } from "./resume-skill-phrases.ts";
 import { assembleEmployment, type EmploymentEvidence } from "./resume-employment-assembly.mjs";
@@ -170,7 +171,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
     } else if (section === "employment") {
       const assembled=assembleEmployment(meaningful);
       for(const record of assembled.records){
-        if(record.reviewReasons.length){
+        if(record.reviewReasons.includes("chronology-conflict") || !isEmploymentDate(record.fields.startDate) || (record.fields.endDate && !isEmploymentDate(record.fields.endDate))){
           if(reviewOnlyEmployment.length<200)reviewOnlyEmployment.push(record);
           warnings.push("Employment lines "+record.sourceLines.join(", ")+": "+record.reviewReasons.join(", ")+"; source dates preserved for manual review, not canonical confirmation.");
         }else add(section,record.sourceLines,record.fields);

@@ -1,3 +1,4 @@
+import { isEmploymentDate, employmentPeriodOrdered } from "../document-generation/employment-date.ts";
 import { ADDITIONAL_ITEM_FIELDS, CAREER_FIELDS, CAREER_SECTION_NAMES,
   type CareerField, type CareerSection } from "./career-profile-model";
 import { normalizeSkillName } from "./skill-name";
@@ -64,6 +65,7 @@ function validateRow(raw: unknown, fields: CareerField[], label: string): Valida
     }
     const content = text(value[field.name] ?? (OPTIONAL_V8_FIELDS.has(field.name) ? "" : undefined), `${label} — ${field.label}`, field.max ?? 200);
     if (content) hasContent = true;
+    if (field.kind === "employment-date" && content && !isEmploymentDate(content)) throw new CareerValidationError(`${label}: use YYYY or YYYY-MM.`);
     if (field.kind === "month" && content && !MONTH.test(content)) throw new CareerValidationError(`${label}: use a valid YYYY-MM month.`);
     if (field.kind === "year" && content && !YEAR.test(content)) throw new CareerValidationError(`${label}: use a valid four-digit year.`);
     if (field.kind === "day" && content && (!DAY.test(content) || Number.isNaN(new Date(`${content}T12:00:00Z`).valueOf()) ||
@@ -105,9 +107,11 @@ function validateSection(raw: unknown, section: CareerSection): ValidatedRow[] {
   for (const item of rows) {
     const start = String(item.startDate ?? "");
     const end = String(item.endDate ?? "");
-    validPeriod(start, end, label);
+    if (section === "workExperience") {
+      if (!employmentPeriodOrdered(start, end)) throw new CareerValidationError(`${label}: end date cannot precede start date.`);
+    } else validPeriod(start, end, label);
     if (section === "workExperience" && item.currentRole === true && end) {
-      throw new CareerValidationError("A current role cannot have an end month.");
+      throw new CareerValidationError("A current role cannot have an end date.");
     }
     if (section === "education" && item.completionYear && end) {
       throw new CareerValidationError("Education cannot have both a completion year and end month.");
