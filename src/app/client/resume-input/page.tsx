@@ -19,7 +19,7 @@ export default async function ClientResumeInputPage() {
         {review.findings.map((finding) => <InlineAlert key={finding.code} variant="warning">{finding.message}</InlineAlert>)}
       </SectionCard>
       {review.proposals.length > 0 && <SectionCard title="Supported extracted details" description="Choose and correct only entries you recognize.">
-        <ClientResumeProposalForm jobId={review.jobId} proposals={review.proposals} proposalStates={review.proposalStates} profile={review.profile} />
+        <ClientResumeProposalForm jobId={review.jobId} proposals={review.proposals} reviewOnlyEmployment={review.reviewOnlyEmployment} proposalStates={review.proposalStates} profile={review.profile} />
       </SectionCard>}
       <SectionCard title="Use your saved structured profile" description="Use this when you entered or corrected the facts in the full career editor.">
         <p className="type-body">First update your career profile, then return here and confirm it. At least one verified employment, education, or project entry is required.</p>

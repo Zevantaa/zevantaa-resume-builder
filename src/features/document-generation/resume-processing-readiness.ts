@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { ResumeExtractionResult } from "@/types/resume-extraction";
 
 import { parseResumeReview, type ResumeReviewProposal } from "./resume-review-parser";
+import type { EmploymentEvidence } from "./resume-employment-assembly.mjs";
 
 export type ResumeProcessingFindingCode =
   | "source-temporarily-unavailable"
@@ -35,6 +36,7 @@ export type ResumeProcessingAssessment =
         pageCount: number | null;
         autoAcceptable: boolean;
         proposals: ResumeReviewProposal[];
+        reviewOnlyEmployment?: EmploymentEvidence[];
         parserWarnings: string[];
         extractionWarnings: ResumeExtractionResult["warnings"];
       };
@@ -125,6 +127,7 @@ export function assessResumeExtraction(extraction: ResumeExtractionResult): Resu
       // still the publication boundary for every newly uploaded source.
       autoAcceptable,
       proposals: draft.proposals,
+      ...(draft.reviewOnlyEmployment?.length ? {reviewOnlyEmployment:draft.reviewOnlyEmployment} : {}),
       parserWarnings: draft.warnings,
       extractionWarnings: extraction.warnings,
     },
