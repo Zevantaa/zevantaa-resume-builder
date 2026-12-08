@@ -37,7 +37,13 @@ export async function stageStudioFamilyActivationAction(
     return {status:"success",eventId,
       message:id ? "Validated template version staged. Historical documents remain unchanged."
         : "Built-in template restored for future generation. Historical documents remain unchanged."};
-  } catch {
+  } catch (error) {
+    if (process.env.ZEVANTAA_LOCAL_E2E === "1" &&
+        process.env.DEPLOYMENT_ENV === "local" &&
+        process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:54321") {
+      return { status:"error", message:"Isolated Studio staging QA: " +
+        (error instanceof Error ? error.message.slice(0,160) : "unknown") };
+    }
     return {status:"error",message:"Template staging failed. Refresh and check the draft, authorization and current revision."};
   }
 }
