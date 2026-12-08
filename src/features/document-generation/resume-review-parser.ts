@@ -149,12 +149,20 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
     if (section === "summary") {
       if (meaningful.length) add(section, meaningful.map(({ line }) => line), { text: meaningful.map(({ value }) => clean(value)).join("\n") });
     } else if (section === "skills") {
-      for (const { value, line } of meaningful) for (const item of segmentSkillPhrases(value)) {
+      for (let i=0;i<meaningful.length;i++) {
+        const {value,line}=meaningful[i];
+        let phrase=value;
+        const sources=[line];
+        while(i+1<meaningful.length && /(?:\b(?:and|of|for|with|&)|[,|])\s*$/iu.test(phrase) && !bullet.test(meaningful[i+1].value) && meaningful[i+1].line<=meaningful[i].line+2){
+          const next=meaningful[++i];phrase+=" "+clean(next.value);sources.push(next.line);
+        }
+        for (const item of segmentSkillPhrases(phrase)) {
         const key = skillIdentity(item);
         const existing = seenSkills.get(key);
-        if (existing) { if (!existing.sourceLines.includes(line)) existing.sourceLines.push(line); continue; }
-        const proposal = add(section, [line], { name: item });
+        if (existing) { for(const source of sources)if(!existing.sourceLines.includes(source))existing.sourceLines.push(source); continue; }
+        const proposal = add(section, sources.slice(), { name: item });
         if (proposal) seenSkills.set(key, proposal);
+        }
       }
     } else if (section === "languages") {
       for (const { value, line } of meaningful) {
