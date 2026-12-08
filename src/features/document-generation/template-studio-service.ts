@@ -79,10 +79,11 @@ export async function getStudioActivationState(
   return data ? { eventId: Number(data.id), draftId: data.draft_id } : EMPTY_ACTIVATION;
 }
 
-/** Only the Global ATS family has a verified canonical-data-preserving adapter.
- * Other output kinds cannot be activated until equivalent adapters are tested.
+/** Stage a validated, inert template for a single approved document type.
+ * This writes append-only metadata and does not alter existing PDFs.
  */
-export async function stageStudioGlobalAtsActivation(
+export async function stageStudioOutputActivation(
+  outputKind: string,
   draftId: string | null,
   expectedEventId: number,
 ): Promise<number> {
@@ -90,55 +91,87 @@ export async function stageStudioGlobalAtsActivation(
   if (!actor.userId || !Number.isSafeInteger(expectedEventId) || expectedEventId < 0) {
     throw new Error("Invalid administrator or activation revision.");
   }
+  const { TEMPLATE_REFERENCE_STATUS } = await import("./template-version");
+  if (!Object.hasOwn(TEMPLATE_REFERENCE_STATUS, outputKind)) {
+    throw new Error("Unknown document family.");
+  }
   const db = createSupabaseAdminClient();
   if (draftId !== null) {
     const { data, error } = await db.from("template_studio_drafts")
-      .select("id, output_kind, manifest").eq("id", draftId).maybeSingle();
-    if (error || !data || data.output_kind !== "global-ats-resume") {
-      throw new Error("Only validated Global ATS templates may be staged.");
+      .select("id, content_hash, output_kind, manifest").eq("id", draftId).maybeSingle();
+    if (error || !data || data.output_kind !== outputKind) {
+      throw new Error("Only matching immutable templates may be staged.");
     }
-    const { validateStudioDraft } = await import("./template-studio-draft");
-    const manifest = validateStudioDraft(data.manifest);
-    if (manifest.outputKind !== "global-ats-resume") {
-      throw new Error("Template output classification changed.");
+    const { createStudioDraftSnapshot } = await import("./template-studio-draft");
+    const snapshot = createStudioDraftSnapshot(data.manifest);
+    if (snapshot.id !== draftId || data.content_hash !== snapshot.contentHash) {
+      throw new Error("Template snapshot integrity failed.");
     }
-    // Publishing is never based on schema validation alone: render real
-    // fictional PDF bytes, verify paper bounds, text and sample watermark.
     const { renderAndValidateStudioPreview } = await import(
       "./template-studio-preview-validation");
-    await renderAndValidateStudioPreview(manifest);
+    await renderAndValidateStudioPreview(snapshot.manifest);
   }
   const { data, error } = await db.rpc("record_template_studio_activation", {
-    p_output_kind: "global-ats-resume",
+    p_output_kind: outputKind,
     p_draft_id: draftId,
     p_expected_event_id: expectedEventId,
     p_actor_user_id: actor.userId,
   });
   if (error || typeof data !== "number") {
-    throw new Error("Activation revision changed or the template could not be staged.");
+    throw new Error("Template activation revision changed or staging failed.");
   }
   return data;
 }
 
-/** Internal worker reads require a server secret and never accept user-selected
- * candidate IDs, paths, output kinds, or executable manifest content.
+/** Retain the original API for existing integrations and tests. */
+export async function stageStudioGlobalAtsActivation(
+  draftId: string | null,
+  expectedEventId: number,
+): Promise<number> {
+  return stageStudioOutputActivation("global-ats-resume", draftId, expectedEventId);
+}
+
+/** Runtime resolution is server-only, never driven by client identifiers.
+ * Jobs use their immutable, enqueue-time pin. A null pin means built-in.
+ * Manual admin generation uses the latest approved activation.
  */
-export async function getActiveStudioGlobalAtsManifest() {
+export async function getStudioManifestForOutput(
+  outputKind: string,
+  pinnedDraftId?: string | null,
+) {
   if (process.env.STUDIO_RUNTIME_ENABLED !== "true") return null;
-  const db = createSupabaseAdminClient();
-  const { data: latest, error: historyError } = await db
-    .from("template_studio_activation_events")
-    .select("draft_id").eq("output_kind", "global-ats-resume")
-    .order("id", { ascending: false }).limit(1).maybeSingle();
-  if (historyError) throw new Error("Global ATS template selection is unavailable.");
-  if (!latest?.draft_id) return null;
-  const { data, error } = await db.from("template_studio_drafts")
-    .select("manifest").eq("id", latest.draft_id).single();
-  if (error || !data) throw new Error("Active immutable template is missing.");
-  const { validateStudioDraft } = await import("./template-studio-draft");
-  const manifest = validateStudioDraft(data.manifest);
-  if (manifest.outputKind !== "global-ats-resume") {
-    throw new Error("Active Studio template has an incompatible output kind.");
+  const { TEMPLATE_REFERENCE_STATUS } = await import("./template-version");
+  if (!Object.hasOwn(TEMPLATE_REFERENCE_STATUS, outputKind)) {
+    throw new Error("Unknown Studio output family.");
   }
-  return { id: latest.draft_id as string, manifest };
+  const db = createSupabaseAdminClient();
+  let draftId = pinnedDraftId;
+  if (draftId === undefined) {
+    const { data: activation, error } = await db
+      .from("template_studio_activation_events")
+      .select("draft_id").eq("output_kind", outputKind)
+      .order("id", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw new Error("Active template selection is unavailable.");
+    draftId = activation?.draft_id ?? null;
+  }
+  if (!draftId) return null;
+  if (!/^studio-draft-sha256-[a-f0-9]{64}$/u.test(draftId)) {
+    throw new Error("Invalid pinned Studio version.");
+  }
+  const { data, error } = await db.from("template_studio_drafts")
+    .select("id, content_hash, output_kind, manifest")
+    .eq("id", draftId).maybeSingle();
+  if (error || !data || data.output_kind !== outputKind) {
+    throw new Error("Pinned Studio template was not found.");
+  }
+  const { createStudioDraftSnapshot } = await import("./template-studio-draft");
+  const snapshot = createStudioDraftSnapshot(data.manifest);
+  if (snapshot.id !== draftId || snapshot.contentHash !== data.content_hash) {
+    throw new Error("Pinned Studio version has failed integrity checks.");
+  }
+  return { id: draftId, manifest: snapshot.manifest };
+}
+
+export async function getActiveStudioGlobalAtsManifest() {
+  return getStudioManifestForOutput("global-ats-resume");
 }
