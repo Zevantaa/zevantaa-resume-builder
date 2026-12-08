@@ -98,7 +98,7 @@ function setup() {
         if (job) job.status = "failed";
         return { data: !!job, error: null };
       }
-      if (name !== "publish_generated_document" || state.publishFail) return { data: null, error: new Error("publication failed") };
+      if (name !== "publish_studio_generated_document" || state.publishFail) return { data: null, error: new Error("publication failed") };
       if (args.p_job_id) {
         const job = state.jobs.find((entry) => entry.job_id === args.p_job_id &&
           entry.lease_token === args.p_lease_token && entry.status === "processing" &&
