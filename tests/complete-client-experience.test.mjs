@@ -89,9 +89,12 @@ test("ATS is summarized on overview and fully compared on dedicated ATS page", (
   const ats = read("src/app/client/ats/page.tsx");
   const docs = read("src/features/client-portal/client-document-workspace.tsx");
   const admin = read("src/features/admin-portal/edit-client-account-page.tsx");
-  assert.match(home, /getCurrentClientDocumentAtsComparison/u);
-  assert.match(home, /item\.compatible && item\.delta!==null/u);
-  assert.match(home, /ATS Performance/u);
+  const streamed = read("src/features/client-portal/client-dashboard-ats-panel.tsx");
+  assert.match(home, /<Suspense/u);
+  assert.match(home, /ClientDashboardAtsPanel/u);
+  assert.match(streamed, /getCurrentClientDocumentAtsComparison/u);
+  assert.match(streamed, /item\.compatible&&item\.delta!==null/u);
+  assert.match(streamed, /ATS Performance/u);
   assert.match(ats, /DocumentAtsComparisonCard/u);
   assert.match(admin, /DocumentAtsComparisonCard/u);
   assert.match(docs, /href="\/client\/ats"/u);

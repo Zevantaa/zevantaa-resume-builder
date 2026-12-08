@@ -208,8 +208,11 @@ test("dashboard remains read-only, preserves ATS display, and uses approved uplo
   const dashboard = read("src/features/client-portal/client-dashboard-page.tsx");
   const panel = read("src/features/document-generation/indicative-ats-panel.tsx");
   const profile = read("src/features/client-portal/client-intake-form.tsx");
-  assert.match(dashboard, /getCurrentClientDocumentAtsComparison/);
-  assert.match(dashboard, /\/client\/ats/);
+  const atsPanel = read("src/features/client-portal/client-dashboard-ats-panel.tsx");
+  assert.match(dashboard, /ClientDashboardAtsPanel/);
+  assert.match(dashboard, /Suspense/);
+  assert.match(atsPanel, /getCurrentClientDocumentAtsComparison/);
+  assert.match(atsPanel, /\/client\/ats/);
   assert.match(dashboard, /\/client\/career-profile/);
   assert.match(dashboard, /!view\.resumeAvailable/);
   assert.match(dashboard, /view\.outputs/);
