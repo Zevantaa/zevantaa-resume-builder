@@ -57,9 +57,19 @@ test("isolated admin can preview, save, stage and roll back a Global ATS Studio 
       .filter({has:page.getByRole("heading",{name:"GCC / Middle East Resume"})});
     await expect(regional).toBeVisible();
     await regional.getByRole("button",{name:"Select validated version"}).click();
-    await expect(regional.getByRole("button",{name:"Selected"})).toBeVisible({timeout:30000});
-    await regional.getByRole("button",{name:"Restore built-in template"}).click();
-    await expect(regional.getByRole("button",{name:"Select validated version"})).toBeVisible({timeout:30000});
+    const familyFeedback=page.locator('section[aria-labelledby="studio-family-heading"] [role="status"],section[aria-labelledby="studio-family-heading"] [role="alert"]');
+    await expect(familyFeedback).toContainText(/staged|failed/i,{timeout:30000});
+    const feedback=await familyFeedback.innerText();
+    if(!/staged/i.test(feedback))throw new Error("GCC activation rejected: "+feedback.slice(0,180));
+    await page.reload();
+    const selectedRegion=page.locator('section[aria-labelledby="studio-family-heading"] article')
+      .filter({has:page.getByRole("heading",{name:"GCC / Middle East Resume"})});
+    await expect(selectedRegion.getByRole("button",{name:"Selected"})).toBeVisible({timeout:30000});
+    await selectedRegion.getByRole("button",{name:"Restore built-in template"}).click();
+    await page.reload();
+    await expect(page.locator('section[aria-labelledby="studio-family-heading"] article')
+      .filter({has:page.getByRole("heading",{name:"GCC / Middle East Resume"})})
+      .getByRole("button",{name:"Select validated version"})).toBeVisible({timeout:30000});
 
   } finally { await context.close().catch(()=>{}); }
 });
