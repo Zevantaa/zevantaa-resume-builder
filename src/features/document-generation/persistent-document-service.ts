@@ -180,12 +180,13 @@ export async function generateAndPersistDocument(
     if (stored.length !== bytes.length || digest(stored) !== digest(bytes)) {
       throw new Error("The stored PDF failed verification.");
     }
-    const { data, error } = await db.rpc("publish_generated_document", {
+    const { data, error } = await db.rpc("publish_studio_generated_document", {
       p_profile_id: profileId, p_output_kind: output, p_document_id: documentId,
       p_file_id: fileId, p_object_key: objectKey, p_file_name: filename,
       p_byte_size: bytes.length, p_career_revision: revision,
       p_package_code: profile.selectedPackage, p_mask_source_id: sourceId,
       p_job_id: options.job?.jobId ?? null, p_lease_token: options.job?.token ?? null,
+      p_studio_draft_id: studio?.id ?? null,
     });
     if (error || !Array.isArray(data) || data[0]?.published_document_id !== documentId) {
       throw new Error("The generated PDF could not be published.");
