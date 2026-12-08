@@ -68,7 +68,7 @@ export async function getAdminStoredDocuments(profileId: string): Promise<AdminS
 export async function getAdminDirectoryData(filters: AdminDirectoryFilters) {
   const actor = await requireApplicationRole("admin");
   const db = createSupabaseAdminClient();
-  if (actor.userId && typeof db.rpc === "function") {
+  if (actor?.userId && typeof db.rpc === "function") {
     const { data, error } = await db.rpc("admin_directory_page_v1", {
       p_actor_id: actor.userId, p_search: filters.search,
       p_package: filters.packageCode, p_status: filters.status, p_page: filters.page,
