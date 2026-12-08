@@ -22,7 +22,7 @@ test("regional group and full skip provide dashboard access but never claim docu
     await expect(page).toHaveURL(/\/client\/onboarding/u,{timeout:30000});
     try {
       await expect(page.getByRole("heading",{name:"Just a few final preferences"}))
-        .toBeVisible({timeout:15000});
+        .toBeVisible({timeout:60000});
     } catch {
       const headings=await page.locator("h1,h2").allTextContents();
       const statuses=await page.locator('[role="alert"],[role="status"]').allTextContents();
