@@ -60,7 +60,7 @@ export async function createHelpRequestAction(form:FormData):Promise<void> {
   redirect("/client/help?result=submitted");
 }
 export async function updateHelpRequestAction(form:FormData):Promise<void> {
-  await limit("admin",25);
+  await limit("admin","help-admin",40);
   if(!expected(form,["id","status","reply"]))redirect("/admin/support?result=invalid");
   const id=form.get("id"),status=form.get("status"),reply=form.get("reply");
   if(typeof id!=="string"||typeof reply!=="string"||!["open","in-progress","resolved"].includes(String(status)))
