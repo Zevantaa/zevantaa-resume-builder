@@ -12,6 +12,7 @@ registerHooks({resolve(specifier,context,nextResolve){
 const {extractResumeTextFromBytes:extract}=await import("../src/features/document-generation/extract-resume-text.ts");
 const {parseResumeReview}=await import("../src/features/document-generation/resume-review-parser.ts");
 const {scoreEmployment,scoreResponsibilities}=await import("./resume-record-scoring.mjs");
+const {scoreResumeFields,aggregateFieldScores}=await import("./resume-field-scoring.mjs");
 const [rootArg,manifest,output]=process.argv.slice(2);
 if(!rootArg||!manifest||!output)throw Error("Usage: node scripts/benchmark-resume-files.mjs corpus-root manifest.json report.json");
 const manifestBytes=readFileSync(manifest);
@@ -32,10 +33,11 @@ for(const [index,c] of cases.entries()){
  const extraction=await extract({sourceFileId:String(index),sourceMimeType:mime[extension],sourceExtension:extension,bytes:readFileSync(file)});
  const draft=parseResumeReview(extraction.status==="success"?extraction.normalizedText??"":"");
  const evidence=[...draft.proposals,...(draft.reviewOnlyEmployment??[]).map(record=>({...record,section:"employment"}))];
- results.push({index,extension,status:extraction.status,reason:extraction.failureReason,employment:scoreEmployment(c.employment,draft.proposals),responsibilities:scoreResponsibilities(c.employment,draft.proposals),evidenceEmployment:scoreEmployment(c.employment,evidence),evidenceResponsibilities:scoreResponsibilities(c.employment,evidence),reviewOnlyEmployment:draft.reviewOnlyEmployment?.length??0,unresolvedLines:draft.coverage?.unresolved.length??null,elapsedMs:Math.round(performance.now()-start)});
- }catch{results.push({index,extension,status:"runtime-error",employment:scoreEmployment(c.employment,[]),responsibilities:scoreResponsibilities(c.employment,[]),evidenceEmployment:scoreEmployment(c.employment,[]),evidenceResponsibilities:scoreResponsibilities(c.employment,[]),reviewOnlyEmployment:0,unresolvedLines:null,elapsedMs:Math.round(performance.now()-start)});}
+ results.push({index,extension,status:extraction.status,reason:extraction.failureReason,fields:scoreResumeFields(c.expectedFields,draft),employment:scoreEmployment(c.employment,draft.proposals),responsibilities:scoreResponsibilities(c.employment,draft.proposals),evidenceEmployment:scoreEmployment(c.employment,evidence),evidenceResponsibilities:scoreResponsibilities(c.employment,evidence),reviewOnlyEmployment:draft.reviewOnlyEmployment?.length??0,unresolvedLines:draft.coverage?.unresolved.length??null,elapsedMs:Math.round(performance.now()-start)});
+ }catch{results.push({index,extension,status:"runtime-error",fields:scoreResumeFields(c.expectedFields,{proposals:[]}),employment:scoreEmployment(c.employment,[]),responsibilities:scoreResponsibilities(c.employment,[]),evidenceEmployment:scoreEmployment(c.employment,[]),evidenceResponsibilities:scoreResponsibilities(c.employment,[]),reviewOnlyEmployment:0,unresolvedLines:null,elapsedMs:Math.round(performance.now()-start)});}
 }
 const statuses={};for(const r of results)statuses[r.status]=(statuses[r.status]??0)+1;
 const totals=Object.fromEntries(["employment","responsibilities","evidenceEmployment","evidenceResponsibilities"].map(metric=>{const [tp,fp,fn]=["tp","fp","fn"].map(k=>results.reduce((sum,row)=>sum+row[metric][k],0));return [metric,{tp,fp,fn,precision:tp+fp?tp/(tp+fp):null,recall:tp+fn?tp/(tp+fn):null,f1:2*tp+fp+fn?2*tp/(2*tp+fp+fn):null}]}));
-writeFileSync(output,JSON.stringify({revision,manifestSha256,documents:results.length,statuses,totals,results},null,2),{flag:"wx",mode:0o600});
-console.log(JSON.stringify({revision,manifestSha256,documents:results.length,statuses,totals},null,2));
+const fieldTotals=aggregateFieldScores(results);
+writeFileSync(output,JSON.stringify({revision,manifestSha256,documents:results.length,statuses,totals,fieldTotals,results},null,2),{flag:"wx",mode:0o600});
+console.log(JSON.stringify({revision,manifestSha256,documents:results.length,statuses,totals,fieldTotals},null,2));

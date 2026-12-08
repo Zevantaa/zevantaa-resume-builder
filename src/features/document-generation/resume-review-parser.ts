@@ -1,3 +1,4 @@
+import { contactEvidence, type ResumeSourceFact } from "./resume-source-facts.ts";
 import { isEmploymentDate } from "./employment-date.ts";
 /** Deterministic proposals only. Nothing here writes to the canonical profile. */
 import { segmentSkillPhrases, skillIdentity } from "./resume-skill-phrases.ts";
@@ -12,7 +13,9 @@ export interface ResumeReviewProposal {
 export interface ResumeReviewDraft {
   proposals: ResumeReviewProposal[];
   warnings: string[];
-  /** Source-faithful employment evidence that cannot yet enter the canonical month-only profile. */
+  /** Review-only source facts; not canonical profile values. */
+  sourceFacts?: ResumeSourceFact[];
+  /** Source employment evidence requiring correction before confirmation. */
   reviewOnlyEmployment?: EmploymentEvidence[];
   coverage?: { mapped: number[]; headings: number[]; unresolved: number[] };
 }
@@ -61,8 +64,9 @@ function dateValue(value: string): { month?: string; year?: string } | null {
 
 const degreePattern = /^(?:b\.?\s*(?:a|sc|com|tech|e|ca|ba)\b|m\.?\s*(?:a|sc|com|tech|e|ca|ba)\b|bachelor\b|master\b|doctor\b|ph\.?d\b|diploma\b|postgraduate\b|post graduate\b|pgdm\b|secondary\b|higher secondary\b|matriculation\b|10\+2\b)/iu;
 function parseEducation(value: string): Record<string, string> | null {
-  const fields = parts(value);
-  if (fields.length < 2 || fields.length > 4 || !fields[0] || !fields[1]) return null;
+  let fields = parts(value);
+  if(fields.length>=3 && dateValue(fields[1]) && !dateValue(fields[2])) fields=[fields[0],fields[2],fields[1],...fields.slice(3)];
+  if (fields.length < 2 || fields.length > 4 || !fields[0] || !fields[1] || dateValue(fields[1])) return null;
   let startDate = ""; let endDate = ""; let completionYear = ""; let gradeResult = "";
   for (const field of fields.slice(2)) {
     const range = field.match(/^(.+?)\s+(?:-|–|—|to)\s+(.+)$/i);
@@ -73,7 +77,7 @@ function parseEducation(value: string): Record<string, string> | null {
     } else if (!range && dateValue(field) && !startDate && !endDate && !completionYear) {
       const date = dateValue(field)!;
       endDate = date.month ?? ""; completionYear = date.year ?? "";
-    } else if (/^(CGPA|GPA|grade|result|percentage|score|class|classification)\s*:/i.test(field) && !gradeResult) {
+    } else if ((/^(CGPA|GPA|grade|result|percentage|score|class|classification)\s*:/i.test(field) || /^(?:first class(?: with distinction)?|second class|distinction|merit|pass|\d{1,3}(?:\.\d+)?%)$/iu.test(field)) && !gradeResult) {
       gradeResult = field;
     } else return null;
   }
@@ -120,6 +124,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
   const warnings: string[] = [];
   const reviewOnlyEmployment: EmploymentEvidence[] = [];
   const lines = text.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu,"").split(/\n/);
+  const sourceFacts = contactEvidence(lines);
   let section: ReviewSection | null = null;
   let sectionLines: { value: string; line: number }[] = [];
   const headingLines = new Set<number>();
@@ -190,8 +195,21 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
             if(fields){add(section,[line,next.line],fields);i++;continue;}
           }
         }
-        if(fields)add(section,[line],fields);
-        else warnings.push(`${section} line ${line}: ambiguous entry left unresolved.`);
+        if(fields){
+          const locationOnly=section==="education"&&sourceFacts.some(f=>f.field==="location"&&f.value.split(",")[0].trim().toLowerCase()===fields!.institutionName.toLowerCase());
+          if(!locationOnly){add(section,[line],fields);continue;}
+          fields=null;
+        }
+        // Keep known facts visible even when the required institution or issuer is absent.
+        const tokens=parts(entry);
+        if(section==="education"&&degreePattern.test(tokens[0])){
+          sourceFacts.push({field:"qualification",value:tokens[0],sourceLines:[line]});
+          const years=tokens.slice(1).map(dateValue).filter(d=>d?.year);
+          if(years.length===1)sourceFacts.push({field:"educationYear",value:years[0]!.year!,sourceLines:[line]});
+        }else if(section==="certifications"&&tokens[0]&&tokens[0].length<=200&&!dateValue(tokens[0])){
+          sourceFacts.push({field:"certificateName",value:tokens[0],sourceLines:[line]});
+        }
+        warnings.push(`${section} line ${line}: ambiguous entry left unresolved.`);
       }
     } else if (section === "projects") {
       let current: ResumeReviewProposal | null = null;
@@ -241,5 +259,5 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
   const mappedSet=new Set(mapped);
   const unresolved=lines.flatMap((value,i)=>clean(value)&&!mappedSet.has(i+1)&&!headingLines.has(i+1)?[i+1]:[]);
   // Coverage is separate from section-parser warnings; callers can inspect all unresolved lines.
-  return { proposals, warnings, ...(reviewOnlyEmployment.length?{reviewOnlyEmployment}:{}), coverage:{mapped,headings:[...headingLines],unresolved} };
+  return { proposals, warnings, ...(sourceFacts.length?{sourceFacts}:{}), ...(reviewOnlyEmployment.length?{reviewOnlyEmployment}:{}), coverage:{mapped,headings:[...headingLines],unresolved} };
 }

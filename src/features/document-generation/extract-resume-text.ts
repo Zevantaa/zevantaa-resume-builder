@@ -147,7 +147,7 @@ export async function extractResumeTextFromBytes(source: ResumeSourceBytes): Pro
       const result = await extractPdf(source.bytes);
       rawText = result.rawText;
       pageCount = result.pageCount;
-      if (result.lowTextPages.length) warnings.push({ code: "low-text-page", message: "One or more PDF pages have little extractable text." });
+      if (result.lowTextPages.length) warnings.push({ code: "low-text-page", message: `PDF page(s) ${result.lowTextPages.join(", ")} have little extractable text; compare these pages with the original or supply a text-based version.` });
     }
     if (rawText.length > MAX_EXTRACTED_CHARACTERS) {
       return extractionFailure(source.sourceFileId, source.sourceMimeType, extension, "extraction-limit", "unsupported", extractor);

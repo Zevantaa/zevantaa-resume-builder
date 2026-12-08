@@ -63,7 +63,7 @@ test("required work entry fields and current-role end-date rule fail closed", ()
   assert.throws(() => validateCareerDraft(draft), CareerValidationError);
   draft.workExperience[0].employerName = "Fictional Employer";
   draft.workExperience[0].currentRole = true;
-  assert.throws(() => validateCareerDraft(draft), /current role cannot have an end month/i);
+  assert.throws(() => validateCareerDraft(draft), /current role cannot have an end date/i);
 });
 
 test("invalid chronology and malformed months are rejected", () => {
