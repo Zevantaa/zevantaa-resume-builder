@@ -72,6 +72,7 @@ function parseEmployment(value: string): Record<string, string> | null {
   return { jobTitle: fields[0], employerName: fields[1], location: fields.length === 4 ? fields[2] : "", ...range, highlights: "", description: "" };
 }
 
+const degreePattern = /^(?:b\.?\s*(?:a|sc|com|tech|e|ca|ba)\b|m\.?\s*(?:a|sc|com|tech|e|ca|ba)\b|bachelor\b|master\b|doctor\b|ph\.?d\b|diploma\b|postgraduate\b|post graduate\b|pgdm\b|secondary\b|higher secondary\b|matriculation\b|10\+2\b)/iu;
 function parseEducation(value: string): Record<string, string> | null {
   const fields = parts(value);
   if (fields.length < 2 || fields.length > 4 || !fields[0] || !fields[1]) return null;
@@ -182,10 +183,19 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
         }
       }
     } else if (section === "education" || section === "certifications") {
-      for (const { value, line } of meaningful) {
-        if (section === "education" && bullet.test(value)) continue;
-        const fields = section === "education" ? parseEducation(value) : parseCertification(withoutBullet(value));
-        if (fields) add(section, [line], fields);
+      for(let i=0;i<meaningful.length;i++){
+        const {value,line}=meaningful[i];
+        const entry=withoutBullet(value);
+        let fields=section==="education"?parseEducation(entry):parseCertification(entry);
+        const next=meaningful[i+1];
+        if(!fields&&section==="education"&&degreePattern.test(entry)&&next&&!degreePattern.test(withoutBullet(next.value))&&!bullet.test(next.value)){
+          const institution=clean(next.value);
+          if(/\b(university|college|school|institute|academy|board|polytechnic)\b/iu.test(institution)){
+            fields=parseEducation(entry+" | "+institution);
+            if(fields){add(section,[line,next.line],fields);i++;continue;}
+          }
+        }
+        if(fields)add(section,[line],fields);
         else warnings.push(`${section} line ${line}: ambiguous entry left unresolved.`);
       }
     } else if (section === "projects") {
