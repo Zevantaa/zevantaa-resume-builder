@@ -1,6 +1,8 @@
 import {registerHooks} from "node:module";
 import {readFileSync,writeFileSync,realpathSync} from "node:fs";
 import {resolve,relative,isAbsolute,extname} from "node:path";
+import {createHash} from "node:crypto";
+import {execFileSync} from "node:child_process";
 registerHooks({resolve(specifier,context,nextResolve){
  if(specifier==="server-only")return {url:"data:text/javascript,export {}",shortCircuit:true};
  if(specifier==="@/features/client-portal/intake-file-validation")return nextResolve(new URL("../src/features/client-portal/intake-file-validation.ts",import.meta.url).href,context);
@@ -12,7 +14,10 @@ const {parseResumeReview}=await import("../src/features/document-generation/resu
 const {scoreEmployment,scoreResponsibilities}=await import("./resume-record-scoring.mjs");
 const [rootArg,manifest,output]=process.argv.slice(2);
 if(!rootArg||!manifest||!output)throw Error("Usage: node scripts/benchmark-resume-files.mjs corpus-root manifest.json report.json");
-const root=realpathSync(rootArg),cases=JSON.parse(readFileSync(manifest,"utf8"));
+const manifestBytes=readFileSync(manifest);
+const manifestSha256=createHash("sha256").update(manifestBytes).digest("hex");
+let revision=null;try{revision=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();}catch{/* unversioned checkout */}
+const root=realpathSync(rootArg),cases=JSON.parse(manifestBytes.toString("utf8"));
 if(!Array.isArray(cases)||!cases.length)throw Error("Expected array of {id,file,employment}");
 const mime={pdf:"application/pdf",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",doc:"application/msword"};
 const results=[];
@@ -26,9 +31,11 @@ for(const [index,c] of cases.entries()){
  try{
  const extraction=await extract({sourceFileId:String(index),sourceMimeType:mime[extension],sourceExtension:extension,bytes:readFileSync(file)});
  const draft=parseResumeReview(extraction.status==="success"?extraction.normalizedText??"":"");
- results.push({index,extension,status:extraction.status,reason:extraction.failureReason,employment:scoreEmployment(c.employment,draft.proposals),responsibilities:scoreResponsibilities(c.employment,draft.proposals),unresolvedLines:draft.coverage?.unresolved.length??null,elapsedMs:Math.round(performance.now()-start)});
- }catch{results.push({index,extension,status:"runtime-error",elapsedMs:Math.round(performance.now()-start)});}
+ const evidence=[...draft.proposals,...(draft.reviewOnlyEmployment??[]).map(record=>({...record,section:"employment"}))];
+ results.push({index,extension,status:extraction.status,reason:extraction.failureReason,employment:scoreEmployment(c.employment,draft.proposals),responsibilities:scoreResponsibilities(c.employment,draft.proposals),evidenceEmployment:scoreEmployment(c.employment,evidence),evidenceResponsibilities:scoreResponsibilities(c.employment,evidence),reviewOnlyEmployment:draft.reviewOnlyEmployment?.length??0,unresolvedLines:draft.coverage?.unresolved.length??null,elapsedMs:Math.round(performance.now()-start)});
+ }catch{results.push({index,extension,status:"runtime-error",employment:scoreEmployment(c.employment,[]),responsibilities:scoreResponsibilities(c.employment,[]),evidenceEmployment:scoreEmployment(c.employment,[]),evidenceResponsibilities:scoreResponsibilities(c.employment,[]),reviewOnlyEmployment:0,unresolvedLines:null,elapsedMs:Math.round(performance.now()-start)});}
 }
 const statuses={};for(const r of results)statuses[r.status]=(statuses[r.status]??0)+1;
-writeFileSync(output,JSON.stringify({documents:results.length,statuses,results},null,2),{flag:"wx",mode:0o600});
-console.log(JSON.stringify({documents:results.length,statuses}));
+const totals=Object.fromEntries(["employment","responsibilities","evidenceEmployment","evidenceResponsibilities"].map(metric=>{const [tp,fp,fn]=["tp","fp","fn"].map(k=>results.reduce((sum,row)=>sum+row[metric][k],0));return [metric,{tp,fp,fn,precision:tp+fp?tp/(tp+fp):null,recall:tp+fn?tp/(tp+fn):null,f1:2*tp+fp+fn?2*tp/(2*tp+fp+fn):null}]}));
+writeFileSync(output,JSON.stringify({revision,manifestSha256,documents:results.length,statuses,totals,results},null,2),{flag:"wx",mode:0o600});
+console.log(JSON.stringify({revision,manifestSha256,documents:results.length,statuses,totals},null,2));

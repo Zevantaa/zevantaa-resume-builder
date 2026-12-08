@@ -1,0 +1,96 @@
+/** Deterministic employment assembly; source precision is retained. */
+const clean = value => value.trim().replace(/\s+/gu, ' ');
+const bullet = /^[•●▪◦*➢\-–]\s*/u;
+const fieldsOf = value => value.split('|').map(clean);
+const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const role = /\b(manager|engineer|executive|analyst|officer|consultant|specialist|director|developer|lead|assistant|intern|architect|designer|teacher|nurse|technician|coordinator|supervisor|accountant|scientist|researcher|chef|driver|operator|administrator|associate|advisor|adviser|writer|recruiter|auditor|pharmacist|physician|surgeon|lecturer|professor|mechanic|electrician|plumber|pilot|captain|counsellor|therapist|editor|head|president|technologist|underwriter|surveyor|registrar|programmer|transcriptionist|tester|artist)\b/iu;
+const org = /\b(?:ltd|limited|llp|inc|corp|corporation|company|university|hospital|bank|group|solutions|technologies|services|industries|foundation|school|agency|gmbh|pvt|plc|systems|resorts|healthcare|institute)\.?$/iu;
+const action = /^(?:(?:managed|led|developed|implemented|delivered|created|supported|coordinated|achieved|improved|increased|reduced|designed|maintained|conducted|prepared|handled|oversaw|built|executed|used|provided|reviewed|assisted|worked|responsible for|performed|wrote|ran|taught|sold|made|met|won|set up|liaised|served)\b|\p{Lu}\p{Ll}+ed\b)/u;
+const dateToken = '(?:[A-Za-z]+\\.?\\s+\\d{4}|\\d{4}-(?:0[1-9]|1[0-2])|(?:0?[1-9]|1[0-2])/\\d{4}|\\d{4})';
+const rangePattern = new RegExp('^('+dateToken+')\\s*(?:[-–—−]|\\bto\\b)\\s*('+dateToken+'|present|current|ongoing|now|working)(?:\\s*\\((?:part-time|full-time|contract|freelance)\\))?$','iu');
+function normalizedDate(value) {
+  const text = clean(value).toLowerCase();
+  if (/^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/u.test(text)) return text;
+  const numeric=text.match(/^(0?[1-9]|1[0-2])\/(\d{4})$/u);
+  if(numeric)return numeric[2]+'-'+numeric[1].padStart(2,'0');
+  const named=text.match(/^([a-z]+)\.?\s+(\d{4})$/u);
+  if(!named)return null;
+  const index=months.indexOf(named[1].slice(0,3));
+  if(index<0 || !/^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/u.test(named[1]))return null;
+  return named[2]+'-'+String(index+1).padStart(2,'0');
+}
+export function employmentPeriod(value) {
+  const match=clean(value).replace(/,\s*/gu,' ').match(rangePattern);
+  if(!match)return null;
+  const start=normalizedDate(match[1]);
+  const current=/^(?:present|current|ongoing|now|working)$/iu.test(match[2]);
+  const end=current?'':normalizedDate(match[2]);
+  if(!start||(!current&&!end))return null;
+  return {startDate:start,endDate:end??'',isCurrentRole:String(current)};
+}
+const isName = value => value.length>0&&value.length<=200&&!bullet.test(value)&&!normalizedDate(value)&&!employmentPeriod(value)&&!/[\n|@]/u.test(value)&&!/^https?:/iu.test(value)&&!/^career (?:break|gap)\b/iu.test(value)&&!/[.!?]$/u.test(value.replace(/\b(?:ltd|inc|corp|co)\.$/iu,''));
+function parseFields(fields) {
+  if(fields.length!==3&&fields.length!==4)return null;
+  const dateIndices=fields.flatMap((field,index)=>employmentPeriod(field)?[index]:[]);
+  if(dateIndices.length!==1)return null;
+  const dateIndex=dateIndices[0],period=employmentPeriod(fields[dateIndex]);
+  const names=fields.filter((_,index)=>index!==dateIndex);
+  if(!names.every(isName))return null;
+  const [first,second]=names;
+  const reverse=org.test(first)&&!org.test(second)&&!role.test(first)&&role.test(second);
+  if(dateIndex===0&&!reverse&&!role.test(first)&&!org.test(second))return null;
+  return {jobTitle:reverse?second:first,employerName:reverse?first:second,location:names[2]??'',...period,description:'',highlights:''};
+}
+function explicitHeader(value) {
+  const fields=fieldsOf(value);
+  if(fields.length>=3)return parseFields(fields);
+  if(fields.length!==1)return null;
+  const at=value.match(/^(.+?)\s+at\s+(.+?)\s*\(([^()]+)\)$/iu);
+  if(at&&employmentPeriod(at[3])&&role.test(at[1]))return parseFields(at.slice(1));
+  const chunks=value.split(/\s+[–—]\s+|\s+-\s+/u).map(clean);
+  if(chunks.length>=3&&employmentPeriod(chunks.slice(2).join(' – ')))return parseFields([chunks[0],chunks[1],chunks.slice(2).join(' – ')]);
+  return null;
+}
+function headerAt(lines,i) {
+  const value=clean(lines[i].value);
+  if(bullet.test(value))return null;
+  const direct=explicitHeader(value);
+  if(direct)return {fields:direct,length:1};
+  const next=lines[i+1]&&clean(lines[i+1].value),third=lines[i+2]&&clean(lines[i+2].value);
+  if(!next||bullet.test(next)||explicitHeader(next))return null;
+  const a=fieldsOf(value),b=fieldsOf(next);
+  let fields=null;
+  if(a.length===2&&employmentPeriod(next))fields=parseFields([...a,next]);
+  else if(a.length===1&&b.length===2&&employmentPeriod(b[1])&&isName(a[0])&&isName(b[0])&&!action.test(a[0])&&(role.test(a[0])||org.test(b[0])))fields=parseFields([a[0],...b]);
+  if(fields)return {fields,length:2};
+  if(!third||bullet.test(third)||explicitHeader(third))return null;
+  if(a.length===2&&b.length===1&&employmentPeriod(third)&&isName(a[0])&&isName(a[1])&&isName(next)&&org.test(next)){
+    fields=parseFields([a[0],a[1]+' '+next,third]);
+  }else if(a.length===1&&b.length===1&&employmentPeriod(third)&&isName(value)&&isName(next)&&!action.test(value)&&!action.test(next)&&(org.test(next)||role.test(value)&&!role.test(next))){
+    fields=parseFields([value,next,third]);
+  }else if(employmentPeriod(value)&&isName(next)&&isName(third)&&(org.test(next)&&role.test(third)||role.test(next)&&org.test(third))){
+    fields=parseFields([value,next,third]);
+  }
+  return fields?{fields,length:3}:null;
+}
+export function assembleEmployment(lines) {
+  const records=[];const unresolved=[];let current=null;
+  for(let i=0;i<lines.length;i++){
+    const {value,line}=lines[i];const text=clean(value);if(!text)continue;
+    const header=headerAt(lines,i);
+    if(header){const f=header.fields;
+      const reasons=[];
+      if(f.startDate.length===4||f.endDate.length===4)reasons.push('year-precision');
+      if(f.endDate&&(f.endDate.length===4?f.endDate+'-12':f.endDate)<(f.startDate.length===4?f.startDate+'-01':f.startDate))reasons.push('chronology-conflict');
+      current={fields:f,reviewReasons:reasons,sourceLines:lines.slice(i,i+header.length).map(x=>x.line)};records.push(current);i+=header.length-1;continue;}
+    const marked=bullet.test(text);
+    if(current&&(marked||action.test(text)&&!text.includes("|")&&text.split(/\s+/u).length>=4)){
+      current.fields.highlights+=(current.fields.highlights?'\n':'')+clean(text.replace(bullet,''));current.sourceLines.push(line);continue;
+    }
+    if(current&&current.fields.highlights&&(/^[a-z]/u.test(text)||current.fields.highlights.endsWith('-'))&&!text.includes('|')&&!/\b\d{4}\b/u.test(text)&&!employmentPeriod(text)){
+      current.fields.highlights+=(current.fields.highlights.endsWith('-')?'':' ')+text;current.sourceLines.push(line);continue;
+    }
+    current=null;unresolved.push(line);
+  }
+  return {records,unresolved};
+}
