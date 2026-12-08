@@ -18,12 +18,75 @@ const SAMPLE = JSON.stringify({
   ],
 }, null, 2);
 
+
+type VisualField = "identity.fullName" | "identity.email" | "identity.phone" |
+  "identity.location" | "target.jobTitle" | "profile.summary" |
+  "profile.experience" | "profile.education" | "profile.skills" | "profile.languages";
+type VisualBlock =
+  | { kind: "field"; field: VisualField; label?: string }
+  | { kind: "section"; title: string; fields: VisualField[] }
+  | { kind: "divider" };
+type VisualDraft = {
+  schemaVersion: 1; outputKind: "global-ats-resume"; title: string;
+  pageSize: "A4" | "LETTER"; accentColor: string; blocks: VisualBlock[];
+};
+const FIELD_CHOICES: { value: VisualField; label: string }[] = [
+  { value: "identity.fullName", label: "Full name" },
+  { value: "identity.email", label: "Email" },
+  { value: "identity.phone", label: "Phone" },
+  { value: "identity.location", label: "Location" },
+  { value: "target.jobTitle", label: "Target job title" },
+  { value: "profile.summary", label: "Professional summary" },
+  { value: "profile.experience", label: "Experience" },
+  { value: "profile.education", label: "Education" },
+  { value: "profile.skills", label: "Skills" },
+  { value: "profile.languages", label: "Languages" },
+];
+const SECTION_CHOICES: VisualField[] = [
+  "profile.summary", "profile.experience", "profile.education",
+  "profile.skills", "profile.languages",
+];
+function parseVisualDraft(source: string): VisualDraft | null {
+  try {
+    const value: unknown = JSON.parse(source);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const item = value as Record<string, unknown>;
+    if (item.outputKind !== "global-ats-resume" || item.schemaVersion !== 1 ||
+        !Array.isArray(item.blocks)) return null;
+    // The server remains the authority for final strict validation.
+    if (!item.blocks.every(block => block && typeof block === "object" &&
+      ["field", "section", "divider"].includes((block as {kind?: string}).kind ?? ""))) return null;
+    return value as VisualDraft;
+  } catch { return null; }
+}
+function formatVisualDraft(value: VisualDraft): string {
+  return JSON.stringify(value, null, 2);
+}
+
 /** UI only handles a constrained JSON document; neither HTML nor executable scripts. */
 export function TemplateStudioDraftForm() {
   const [state, action, pending] = useActionState(saveTemplateStudioDraftAction, initial);
   const [preview, previewAction, previewPending] = useActionState(previewTemplateStudioAction,
     { status: "idle", message: "" } as StudioPreviewState);
   const [source, setSource] = useState(SAMPLE);
+  const [advanced, setAdvanced] = useState(false);
+  const visual = parseVisualDraft(source);
+  function changeVisual(change: (draft: VisualDraft) => VisualDraft) {
+    if (!visual) return;
+    setSource(formatVisualDraft(change(visual)));
+  }
+  function updateBlock(index: number, block: VisualBlock) {
+    changeVisual(draft => ({ ...draft, blocks: draft.blocks.map((item, i) => i === index ? block : item) }));
+  }
+  function moveBlock(index: number, offset: number) {
+    changeVisual(draft => {
+      const blocks = [...draft.blocks];
+      const nextIndex = index + offset;
+      if (nextIndex < 0 || nextIndex >= blocks.length) return draft;
+      [blocks[index], blocks[nextIndex]] = [blocks[nextIndex], blocks[index]];
+      return { ...draft, blocks };
+    });
+  }
   const [fileError, setFileError] = useState("");
   const [previewRequestedSource, setPreviewRequestedSource] = useState<string | null>(null);
   const [saveRequestedSource, setSaveRequestedSource] = useState<string | null>(null);
@@ -58,8 +121,83 @@ export function TemplateStudioDraftForm() {
         onChange={importJson} type="file" />
     </label>
     {fileError && <p role="alert" className="type-supporting">{fileError}</p>}
+
+    <div className="layout-stack" aria-label="Visual Global ATS template editor">
+      <h3 className="type-heading-3">Design your Global ATS resume</h3>
+      <p className="type-supporting">Use these controls to organize headings, resume sections, page format and accent color. Candidate information is always taken from the confirmed career profile; these controls cannot edit or delete candidate facts.</p>
+      {visual ? <>
+        <div className="regional-field">
+          <label htmlFor="studio-visual-title">Template name</label>
+          <input id="studio-visual-title" maxLength={120} value={visual.title}
+            onChange={event => changeVisual(draft => ({ ...draft, title: event.target.value }))} />
+        </div>
+        <div className="regional-field">
+          <label htmlFor="studio-visual-page">Paper size</label>
+          <select id="studio-visual-page" value={visual.pageSize}
+            onChange={event => changeVisual(draft => ({ ...draft, pageSize: event.target.value as "A4" | "LETTER" }))}>
+            <option value="A4">A4 — international</option>
+            <option value="LETTER">Letter — North America</option>
+          </select>
+        </div>
+        <div className="regional-field">
+          <label htmlFor="studio-visual-accent">Accent color</label>
+          <input id="studio-visual-accent" type="color" value={visual.accentColor}
+            onChange={event => changeVisual(draft => ({ ...draft, accentColor: event.target.value.toUpperCase() }))} />
+        </div>
+        <h4 className="type-heading-3">Layout order</h4>
+        {visual.blocks.map((block, index) => <div key={index}
+          className="dashboard-workspace-panel layout-stack">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong>Block {index + 1}: {block.kind === "section" ? "Section" : block.kind === "field" ? "Field" : "Divider"}</strong>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="type-button" aria-label={"Move block " + (index + 1) + " up"}
+                disabled={index === 0} onClick={() => moveBlock(index, -1)}>Up</button>
+              <button type="button" className="type-button" aria-label={"Move block " + (index + 1) + " down"}
+                disabled={index === visual.blocks.length - 1} onClick={() => moveBlock(index, 1)}>Down</button>
+              <button type="button" className="type-button"
+                disabled={visual.blocks.length <= 1}
+                onClick={() => changeVisual(draft => ({ ...draft, blocks: draft.blocks.filter((_, i) => i !== index) }))}>Remove</button>
+            </div>
+          </div>
+          {block.kind === "section" && <>
+            <label className="regional-field">Section heading
+              <input maxLength={80} value={block.title}
+                onChange={event => updateBlock(index, { ...block, title: event.target.value })} />
+            </label>
+            <label className="regional-field">Career information shown in this section
+              <select value={block.fields[0] ?? "profile.summary"}
+                onChange={event => updateBlock(index, { ...block, fields: [event.target.value as VisualField] })}>
+                {SECTION_CHOICES.map(field => <option key={field} value={field}>
+                  {FIELD_CHOICES.find(choice => choice.value === field)?.label}
+                </option>)}
+              </select>
+            </label>
+          </>}
+          {block.kind === "field" && <label className="regional-field">Information
+            <select value={block.field} onChange={event => updateBlock(index,
+              { kind: "field", field: event.target.value as VisualField, ...(block.label ? { label: block.label } : {}) })}>
+              {FIELD_CHOICES.map(field => <option key={field.value} value={field.value}>{field.label}</option>)}
+            </select>
+          </label>}
+          {block.kind === "divider" && <p className="type-supporting">Decorative horizontal divider, without candidate data.</p>}
+        </div>)}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="type-button" disabled={visual.blocks.length >= 24}
+            onClick={() => changeVisual(draft => ({ ...draft, blocks: [...draft.blocks,
+              { kind: "section", title: "Additional Details", fields: ["profile.languages"] }] }))}>Add section</button>
+          <button type="button" className="type-button" disabled={visual.blocks.length >= 24}
+            onClick={() => changeVisual(draft => ({ ...draft, blocks: [...draft.blocks,
+              { kind: "divider" }] }))}>Add divider</button>
+        </div>
+        <p className="type-supporting">Even when a section is not listed above, the real Global ATS renderer retains every verified candidate section. Use Preview and Save below to validate and version your design.</p>
+      </> : <p role="status" className="type-supporting">Visual editing supports Global ATS designs. Imported other-market manifests remain available in Advanced JSON view for fictional preview only; they are not eligible for live activation.</p>}
+      <button type="button" className="type-button" onClick={() => setAdvanced(value => !value)}
+        aria-expanded={advanced} aria-controls="studio-json-editor">
+        {advanced ? "Hide advanced JSON" : "Show advanced JSON"}
+      </button>
+    </div>
     <form action={action} onSubmit={() => setSaveRequestedSource(source)} className="layout-stack">
-      <label className="regional-field" htmlFor="studio-manifest"><span>Validated JSON design definition</span>
+      <label className="regional-field" htmlFor="studio-manifest" id="studio-json-editor" hidden={!advanced}><span>Validated JSON design definition</span>
         <textarea id="studio-manifest" name="manifest" rows={14} spellCheck={false}
           value={source} onChange={event => setSource(event.target.value)} disabled={pending}
           maxLength={24576} required />
