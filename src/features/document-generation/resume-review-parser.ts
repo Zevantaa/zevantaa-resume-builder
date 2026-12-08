@@ -124,7 +124,8 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
   const warnings: string[] = [];
   const reviewOnlyEmployment: EmploymentEvidence[] = [];
   const lines = text.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu,"").split(/\n/);
-  const sourceFacts = contactEvidence(lines);
+  const firstHeading=lines.findIndex(value=>Boolean(headingOf(value)));
+  const sourceFacts = contactEvidence(firstHeading<0?lines:lines.slice(0,firstHeading));
   let section: ReviewSection | null = null;
   let sectionLines: { value: string; line: number }[] = [];
   const headingLines = new Set<number>();
@@ -202,7 +203,9 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
         }
         // Keep known facts visible even when the required institution or issuer is absent.
         const tokens=parts(entry);
-        if(section==="education"&&degreePattern.test(tokens[0])){
+        if(sourceFacts.length>=199){
+          if(!warnings.includes("Source evidence limit reached; remaining facts require manual review."))warnings.push("Source evidence limit reached; remaining facts require manual review.");
+        }else if(section==="education"&&degreePattern.test(tokens[0])){
           sourceFacts.push({field:"qualification",value:tokens[0],sourceLines:[line]});
           const years=tokens.slice(1).map(dateValue).filter(d=>d?.year);
           if(years.length===1)sourceFacts.push({field:"educationYear",value:years[0]!.year!,sourceLines:[line]});
@@ -255,6 +258,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
   for (const kind of ["employment", "education", "skills", "certifications"] as const) {
     if (!proposals.some((item) => item.section === kind)) warnings.push(`No unambiguous ${kind} entries were proposed.`);
   }
+  // Coverage distinguishes source evidence from genuinely unmapped lines.
   const mapped = [...new Set(proposals.flatMap(p=>p.sourceLines))].sort((a,b)=>a-b);
   const mappedSet=new Set(mapped);
   const unresolved=lines.flatMap((value,i)=>clean(value)&&!mappedSet.has(i+1)&&!headingLines.has(i+1)?[i+1]:[]);

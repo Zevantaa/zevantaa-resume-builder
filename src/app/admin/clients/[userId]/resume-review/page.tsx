@@ -34,7 +34,11 @@ export default async function AdminResumeReviewRoute({ params }: PageProps<"/adm
         <p className="type-supporting text-text-muted">Preview limited to the first 100,000 characters. Proposals use the complete extracted text.</p>}
     </SectionCard>
     <SectionCard title="Structured proposals" description="Conservative rules leave ambiguous content unresolved for manual review.">
-      {"reviewOnlyEmployment" in draft && draft.reviewOnlyEmployment?.length ? <div className="layout-stack">
+      {"sourceFacts" in draft && draft.sourceFacts?.length ? <details className="smart-onboarding-proposal">
+          <summary><strong>Additional extracted source evidence</strong></summary>
+          <dl>{draft.sourceFacts.map((fact,index)=><div key={index}><dt>{fact.field}</dt><dd>{fact.value} (source line {fact.sourceLines.join(", ")})</dd></div>)}</dl>
+        </details> : null}
+       {"reviewOnlyEmployment" in draft && draft.reviewOnlyEmployment?.length ? <div className="layout-stack">
           <InlineAlert variant="warning">The following source employment records require date verification and have not been added to the canonical profile.</InlineAlert>
           {draft.reviewOnlyEmployment.map((entry,index)=><details key={index} className="smart-onboarding-proposal">
             <summary><strong>{entry.fields.jobTitle} — {entry.fields.employerName}</strong><span>{entry.fields.startDate} – {entry.fields.isCurrentRole==="true"?"Present":entry.fields.endDate}</span></summary>

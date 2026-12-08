@@ -3,6 +3,7 @@ import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { ResumeReviewProposal } from "@/features/document-generation/resume-review-parser";
 import type { EmploymentEvidence } from "@/features/document-generation/resume-employment-assembly.mjs";
+import type { ResumeSourceFact } from "@/features/document-generation/resume-source-facts.ts";
 
 import { resolveLinkedClientProfile } from "./contact-profile-service";
 
@@ -11,6 +12,7 @@ export type ClientResumeInputReview = {
   findings: { code: string; message: string }[];
   proposals: ResumeReviewProposal[];
   reviewOnlyEmployment?: EmploymentEvidence[];
+  sourceFacts?: ResumeSourceFact[];
   proposalStates: Record<string, "new" | "already-saved" | "conflict">;
   profile: {
     fullName: string;
@@ -44,6 +46,11 @@ function employmentEvidence(value:unknown): EmploymentEvidence[] {
   return result;
 }
 
+const sourceFactFields=new Set(["fullName","email","phone","location","profileUrl","qualification","educationYear","certificateName"]);
+function sourceFacts(value:unknown): ResumeSourceFact[]{
+ if(!Array.isArray(value)||value.length>200)return [];
+ return value.filter((item): item is ResumeSourceFact=>Boolean(item&&typeof item==="object"&&sourceFactFields.has(item.field)&&typeof item.value==="string"&&item.value.length>0&&item.value.length<=500&&Array.isArray(item.sourceLines)&&item.sourceLines.length>0&&item.sourceLines.every((line:unknown)=>Number.isInteger(line)&&Number(line)>0))).map(item=>({field:item.field,value:item.value,sourceLines:item.sourceLines}));
+}
 export async function getClientResumeInputReview(): Promise<ClientResumeInputReview | null> {
   const linked = await resolveLinkedClientProfile();
   if (!linked) return null;
@@ -59,7 +66,7 @@ export async function getClientResumeInputReview(): Promise<ClientResumeInputRev
     .eq("status", "needs-input").maybeSingle();
   if (error || !job) return null;
   const structured = job.structured_result && typeof job.structured_result === "object"
-    ? job.structured_result as { proposals?: unknown; reviewOnlyEmployment?: unknown } : {};
+    ? job.structured_result as { proposals?: unknown; reviewOnlyEmployment?: unknown; sourceFacts?: unknown } : {};
   const findings = Array.isArray(job.readiness_findings) ? job.readiness_findings.filter((item): item is { code: string; message: string } =>
     Boolean(item && typeof item === "object" && typeof item.code === "string" && typeof item.message === "string")) : [];
   const extracted = proposals(structured.proposals);
@@ -111,7 +118,7 @@ export async function getClientResumeInputReview(): Promise<ClientResumeInputRev
     proposalStates[proposal.id] = exact ? "already-saved" : keyMatches.length ? "conflict" : "new";
   }
   return {
-    jobId: job.id, findings, proposals: extracted, proposalStates, reviewOnlyEmployment:employmentEvidence(structured.reviewOnlyEmployment),
+    jobId: job.id, findings, proposals: extracted, proposalStates, reviewOnlyEmployment:employmentEvidence(structured.reviewOnlyEmployment), sourceFacts:sourceFacts(structured.sourceFacts),
     profile: {
       fullName: profileData.data.full_name,
       primaryEmail: profileData.data.primary_email,

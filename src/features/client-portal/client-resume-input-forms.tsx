@@ -6,15 +6,17 @@ import { useRouter } from "next/navigation";
 import { InlineAlert } from "@/components/ui";
 import type { ResumeReviewProposal } from "@/features/document-generation/resume-review-parser";
 import type { EmploymentEvidence } from "@/features/document-generation/resume-employment-assembly.mjs";
+import type { ResumeSourceFact } from "@/features/document-generation/resume-source-facts.ts";
 
 import { confirmCanonicalResumeProfileAction, confirmClientResumeProposalsAction,
   type ClientResumeInputState } from "./confirm-client-resume-input-action";
 
 const initial: ClientResumeInputState = { ok: false, message: "" };
 
-export function ClientResumeProposalForm({ jobId, proposals, proposalStates, profile, reviewOnlyEmployment=[] }: {
+export function ClientResumeProposalForm({ jobId, proposals, proposalStates, profile, reviewOnlyEmployment=[], sourceFacts=[] }: {
   jobId: string; proposals: ResumeReviewProposal[];
   reviewOnlyEmployment?: EmploymentEvidence[];
+  sourceFacts?: ResumeSourceFact[];
   proposalStates: Record<string, "new" | "already-saved" | "conflict">;
   profile: {
     fullName: string; primaryEmail: string; mobileNumber: string; whatsappNumber: string;
@@ -44,6 +46,11 @@ export function ClientResumeProposalForm({ jobId, proposals, proposalStates, pro
         </select></label>
       </div>
     </fieldset>
+    {sourceFacts.length>0 && <details className="smart-onboarding-proposal">
+      <summary><strong>Additional information found in your resume</strong><span>Review source facts</span></summary>
+      <p className="type-supporting text-text-muted">These are source suggestions only. Account email and existing profile details remain unchanged. Add verified education or certification details in the career profile if an institution or issuer is missing.</p>
+      <dl className="resume-review-fields">{sourceFacts.map((fact,index)=><div key={index}><dt className="type-label">{fact.field.replace(/([A-Z])/g," $1")}</dt><dd>{fact.value}</dd><dd className="type-supporting text-text-muted">Source line {fact.sourceLines.join(", ")}</dd></div>)}</dl>
+    </details>}
     {reviewOnlyEmployment.length>0 && <fieldset className="resume-review-entry">
       <legend className="type-heading-4">Employment information requiring review</legend>
       <InlineAlert variant="warning">These entries retain the dates exactly as supplied. These records contain conflicting or invalid dates. They will not be saved automatically. Correct only using verified dates in your career profile; a year alone is valid when the month is unknown.</InlineAlert>

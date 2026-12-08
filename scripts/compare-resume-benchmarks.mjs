@@ -16,6 +16,9 @@ const evidence=Object.fromEntries(["evidenceEmployment","evidenceResponsibilitie
 const extraction={baseline:baseline.results.filter(r=>r.status==="success").length/baseline.results.length,candidate:candidate.results.filter(r=>r.status==="success").length/candidate.results.length};
 const regressions=Object.entries(metrics).filter(([,v])=>v.deltaPrecision<0||v.deltaRecall<0).map(([k])=>k);
 if(extraction.candidate<extraction.baseline)regressions.push("extraction");
-const acceptance=extraction.candidate>=.999&&Object.values(metrics).every(x=>x.candidate.precision!==null&&x.candidate.recall!==null&&x.candidate.precision>=.999&&x.candidate.recall>=.999);
-console.log(JSON.stringify({baselineRevision:baseline.revision??null,candidateRevision:candidate.revision??null,corpusIdentityVerified:!!baseline.manifestSha256&&baseline.manifestSha256===candidate.manifestSha256,metrics,evidence,extraction,regressions,acceptance},null,2));
+const requiredFields=["fullName","email","phone","location","profileUrl","qualification","educationYear","certificateName","skills","languages","summary"];
+const fields=candidate.fieldTotals??{};
+const fieldGate=requiredFields.every(k=>fields[k]?.documents>0&&fields[k].precision!==null&&fields[k].recall!==null&&fields[k].precision>=.999&&fields[k].recall>=.999);
+const acceptance=!!baseline.manifestSha256&&baseline.manifestSha256===candidate.manifestSha256&&extraction.candidate>=.999&&fieldGate&&Object.values(metrics).every(x=>x.candidate.precision!==null&&x.candidate.recall!==null&&x.candidate.precision>=.999&&x.candidate.recall>=.999);
+console.log(JSON.stringify({baselineRevision:baseline.revision??null,candidateRevision:candidate.revision??null,corpusIdentityVerified:!!baseline.manifestSha256&&baseline.manifestSha256===candidate.manifestSha256,metrics,evidence,fields,fieldGate,extraction,regressions,acceptance},null,2));
 if(regressions.length||(option==="--acceptance"&&!acceptance))process.exitCode=1;

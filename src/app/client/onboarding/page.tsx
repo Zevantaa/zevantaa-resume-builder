@@ -124,7 +124,7 @@ export default async function OnboardingPage({ searchParams }: {
         {review?.proposals.length ? <div className="smart-onboarding-task">
           <h3 className="type-heading-3">Confirm information from your resume</h3>
           <p>Select only the extracted entries you recognize. You’ll be able to correct them before saving.</p>
-          <ClientResumeProposalForm jobId={review.jobId} proposals={review.proposals} reviewOnlyEmployment={review.reviewOnlyEmployment}
+          <ClientResumeProposalForm jobId={review.jobId} proposals={review.proposals} reviewOnlyEmployment={review.reviewOnlyEmployment} sourceFacts={review.sourceFacts}
             proposalStates={review.proposalStates} profile={review.profile}/>
         </div> : null}
         {career && <details className="smart-onboarding-edit-details">
