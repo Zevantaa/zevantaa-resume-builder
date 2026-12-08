@@ -27,6 +27,7 @@ export default async function ClientAccountPage() {
       <h2 className="type-heading-3">Need help?</h2>
       <p>For changes to your account, package or document preparation, contact your Zevantaa Careers representative using the contact details provided when you registered.</p>
       <div className="client-outcome-actions">
+        <Link className="type-button dashboard-primary-link" href="/client/help">Open Help Desk</Link>
         <Link className="type-button dashboard-primary-link" href="/client/career-profile">Review my career details</Link>
         <Link className="type-button dashboard-text-link" href="/forgot-password">Password assistance</Link>
         <Link className="type-button dashboard-text-link" href="/client/profile">Manage private uploads</Link>

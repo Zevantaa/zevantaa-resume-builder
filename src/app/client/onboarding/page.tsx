@@ -226,6 +226,7 @@ export default async function OnboardingPage({ searchParams }: {
     {!completed && <footer className="smart-onboarding-help">
       <span>Need assistance? Zevantaa can help you complete your profile.</span>
       <Link href="/client">Go to your dashboard</Link>
+      <Link href="/client/help?topic=onboarding">Get step-by-step help</Link>
     </footer>}
   </main>;
 }

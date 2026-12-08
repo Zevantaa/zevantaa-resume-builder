@@ -15,7 +15,8 @@ const navigation: readonly DashboardNavigationItem[] = [
   { href: "/client/documents", label: "My Documents", note: "Resumes, cover letters and versions" },
   { href: "/client/ats", label: "ATS Performance", note: "Actual scores and comparisons" },
   { href: "/client/career-profile", label: "Career Profile", note: "Your verified career information" },
-  { href: "/client/account", label: "Account & Support", note: "Your account and help" },
+  { href: "/client/account", label: "Account & Support", note: "Your account details" },
+  { href: "/client/help", label: "Help Desk", note: "Guides and support requests" },
 ];
 
 export default async function ClientLayout({
@@ -30,11 +31,12 @@ export default async function ClientLayout({
   if (auth.mustChangePassword) redirect("/change-password");
   const onboarding = await getClientOnboarding();
   const path = (await headers()).get("x-zevantaa-path");
-  if (onboarding.stage !== "complete" && onboarding.stage !== "deferred" && !ONBOARDING_PATHS.some(allowed => allowed === path) && path !== "/client/account") redirect("/client/onboarding");
+  if (onboarding.stage !== "complete" && onboarding.stage !== "deferred" && !ONBOARDING_PATHS.some(allowed => allowed === path) && path !== "/client/account" && path !== "/client/help") redirect("/client/onboarding");
   const visibleNavigation = onboarding.stage === "complete" || onboarding.stage === "deferred" ? navigation : [
     { href: "/client/onboarding", label: "Complete your profile", note: "Three easy steps" },
     { href: "/client/career-profile", label: "Review Career Details" },
     { href: "/client/account", label: "Account & Support" },
+    { href: "/client/help", label: "Help Desk", note: "Onboarding guidance and support" },
   ];
   return <DashboardShell navigation={visibleNavigation} portal="client" logoSrc={brandLogoPath(branding)}>{children}</DashboardShell>;
 }

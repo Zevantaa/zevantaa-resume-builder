@@ -35,4 +35,4 @@ export function onboardingStage(input: { source: boolean; sourceConfirmed: boole
   return input.confirmed ? "complete" : "confirm";
 }
 
-export const ONBOARDING_PATHS = ["/client/onboarding", "/client/profile", "/client/resume-input", "/client/career-profile", "/client/regional-intake"] as const;
+export const ONBOARDING_PATHS = ["/client/onboarding", "/client/profile", "/client/resume-input", "/client/career-profile", "/client/regional-intake", "/client/help"] as const;

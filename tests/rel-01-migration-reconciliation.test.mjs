@@ -4,20 +4,21 @@ import { compareMigrationHistory, readLocalMigrations } from "../scripts/check-m
 
 test("repository migration inventory is ordered and has no duplicate names or versions", () => {
   const local = readLocalMigrations();
-  assert.equal(local.length, 37);
+  assert.equal(local.length, 38);
   assert.equal(new Set(local.map((row) => row.name)).size, local.length);
   assert.equal(new Set(local.map((row) => row.version)).size, local.length);
-  assert.equal(local.at(-1).name, "client_regional_deferrals");
-  assert.equal(local.at(-2).name, "template_studio_document_audit");
-  assert.equal(local.at(-3).name, "template_studio_job_pinning");
-  assert.equal(local.at(-4).name, "enable_germany_packages");
-  assert.equal(local.at(-5).name, "ensure_germany_catalog");
-  assert.equal(local.at(-6).name, "auth_password_state_guard");
-  assert.equal(local.at(-7).name, "template_studio_activation_ledger");
-  assert.equal(local.at(-8).name, "template_studio_drafts");
-  assert.equal(local.at(-9).name, "europass_photo_consent");
-  assert.equal(local.at(-10).name, "germany_intake_and_publication");
-  assert.equal(local.at(-11).name, "germany_output_types");
+  assert.equal(local.at(-1).name, "help_desk_knowledge");
+  assert.equal(local.at(-2).name, "client_regional_deferrals");
+  assert.equal(local.at(-3).name, "template_studio_document_audit");
+  assert.equal(local.at(-4).name, "template_studio_job_pinning");
+  assert.equal(local.at(-5).name, "enable_germany_packages");
+  assert.equal(local.at(-6).name, "ensure_germany_catalog");
+  assert.equal(local.at(-7).name, "auth_password_state_guard");
+  assert.equal(local.at(-8).name, "template_studio_activation_ledger");
+  assert.equal(local.at(-9).name, "template_studio_drafts");
+  assert.equal(local.at(-10).name, "europass_photo_consent");
+  assert.equal(local.at(-11).name, "germany_intake_and_publication");
+  assert.equal(local.at(-12).name, "germany_output_types");
 });
 
 test("DOC-13 recorded SQL is recognized as applied under its alternate version, not replayed", () => {

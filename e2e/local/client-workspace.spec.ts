@@ -26,14 +26,14 @@ test("confirmed fictional client sees five clear navigation sections, document t
     await page.locator('button[type="submit"]').click();
     await expect(page).toHaveURL(APP+"/client",{timeout:30000});
     const nav=page.locator('nav[aria-label="Client navigation"]');
-    try { await expect(nav.locator("a[href]")).toHaveCount(5,{timeout:8000}); }
+    try { await expect(nav.locator("a[href]")).toHaveCount(6,{timeout:8000}); }
     catch {
       const headings=await page.locator("h1,h2").allTextContents();
       const body=(await page.locator("body").innerText()).slice(0,300);
       throw new Error("Client navigation not available; path="+new URL(page.url()).pathname+
         "; headings="+JSON.stringify(headings.slice(0,6))+"; page summary="+body);
     }
-    for(const name of ["Overview","My Documents","ATS Performance","Career Profile","Account & Support"])
+    for(const name of ["Overview","My Documents","ATS Performance","Career Profile","Account & Support","Help Desk"])
       await expect(nav.getByRole("link",{name:new RegExp(name)})).toBeVisible();
     await expect(page.getByRole("heading",{name:"My Resumes & Cover Letters"})).toBeVisible();
     await expect(page.getByRole("heading",{name:"ATS Performance"})).toBeVisible();
