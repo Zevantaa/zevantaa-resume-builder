@@ -7,6 +7,8 @@ import { renderBalancedGermanyResume } from "./germany-pagination";
 import { extractResumeTextFromBytes, ExtractionInfrastructureError } from "./extract-resume-text";
 import { assessGermanResumeDocument, GERMAN_DOCUMENT_ATS_ALGORITHM_VERSION } from "./document-ats-score-de";
 import { assessExtractedResumeDocument, DOCUMENT_ATS_ALGORITHM_VERSION } from "./document-ats-score";
+import { applyStudioFamilyLayout } from "./template-studio-family-adapter";
+import type { StudioDraft } from "./template-studio-draft";
 
 export class GermanyLetterOverflowError extends Error {
   constructor() { super("germany-letter-review-required: exceeds one page"); }
@@ -21,12 +23,16 @@ export async function renderGermanyDocument(input: {
   intake: GermanyIntake;
   asOfMonth: string;
   photograph?: { fileId: string; dataUri: string };
+  studio?: { id: string; manifest: StudioDraft };
 }) {
   const output = input.kind === "lebenslauf"
     ? buildGermanyLebenslauf(input.mapping, input.intake, { asOfMonth: input.asOfMonth, photograph: input.photograph })
     : buildGermanyAnschreiben(input.mapping, input.intake);
-  const bytes = input.kind === "lebenslauf" ? await renderBalancedGermanyResume(output.model, output.theme)
-    : await renderPdfDocument(output.model, output.theme);
+  const selected = input.studio ? applyStudioFamilyLayout(output.model, output.theme,
+    input.studio.manifest, input.studio.id,
+    input.kind === "lebenslauf" ? "germany-lebenslauf" : "germany-anschreiben") : output;
+  const bytes = input.kind === "lebenslauf" ? await renderBalancedGermanyResume(selected.model, selected.theme)
+    : await renderPdfDocument(selected.model, selected.theme);
   const extraction = await extractResumeTextFromBytes({ sourceFileId: "in-memory-germany-output",
     sourceMimeType: "application/pdf", sourceExtension: "pdf", bytes });
   if (extraction.status !== "success" || !extraction.normalizedText || !extraction.pageCount) {
@@ -34,7 +40,7 @@ export async function renderGermanyDocument(input: {
   }
   if (input.kind === "anschreiben" && extraction.pageCount !== 1) throw new GermanyLetterOverflowError();
   const assessmentInput = { text: extraction.normalizedText, pageCount: extraction.pageCount, warnings: extraction.warnings };
-  return { bytes, pageCount: extraction.pageCount, templateVersion: output.model.templateVersion,
+  return { bytes, pageCount: extraction.pageCount, templateVersion: selected.model.templateVersion,
     // Cover letters must never receive a resume ATS score.
     assessment: input.kind === "anschreiben" ? null : {
       algorithmVersion: input.intake.language === "de" ? GERMAN_DOCUMENT_ATS_ALGORITHM_VERSION : DOCUMENT_ATS_ALGORITHM_VERSION,

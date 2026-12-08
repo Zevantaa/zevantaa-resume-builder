@@ -26,8 +26,9 @@ import { buildPrivacyMaskedEmployerResume } from "./privacy-masked-resume";
 import { mapCandidateProfileToDocumentData } from "./profile-mapper";
 import { calculateIndicativeAtsScore } from "./indicative-ats-score";
 import { V1_TEMPLATE_IMPLEMENTATION_VERSION } from "./template-version";
-import { getActiveStudioGlobalAtsManifest } from "./template-studio-service";
-import { applyStudioGlobalAtsLayout } from "./template-studio-global-ats-adapter";
+import { getStudioManifestForOutput } from "./template-studio-service";
+import { applyStudioFamilyLayout } from "./template-studio-family-adapter";
+import type { StudioDraft } from "./template-studio-draft";
 
 export const GENERATED_DOCUMENT_BUCKET = "candidate-documents-private";
 export const MAX_GENERATED_PDF_BYTES = 10 * 1024 * 1024;
@@ -35,6 +36,7 @@ export type PersistedOutputKind = PdfOutputKind | "global-ats-employer-masked";
 export type RegenerationLease = { jobId: string; token: string; revision: number };
 
 type Rendered = { model: PdfDocumentModel; theme?: PdfThemeOverrides; filename: string; bytes?: Uint8Array };
+type StudioSelection = { id: string; manifest: StudioDraft } | null;
 export type PersistedPdf = { id: string; version: number; bytes: Uint8Array; filename: string };
 
 const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -62,7 +64,8 @@ async function loadStableProfile(profileId: string): Promise<{ profile: Candidat
   return { profile, revision: after };
 }
 
-async function buildOutput(profile: CandidateProfile, output: PersistedOutputKind): Promise<Rendered> {
+async function buildOutput(profile: CandidateProfile, output: PersistedOutputKind,
+  studio: StudioSelection): Promise<Rendered> {
   const masked = output === "global-ats-employer-masked";
   const standard = masked ? "global-ats-resume" : output;
   const approvals = await loadApprovedPackageCodes(profile.selectedPackage);
@@ -73,7 +76,8 @@ async function buildOutput(profile: CandidateProfile, output: PersistedOutputKin
     const photo = intake.photograph ? await loadTrustedGccPhoto(profile.id) : null;
     const rendered = await renderGermanyDocument({ kind: standard === "germany-lebenslauf" ? "lebenslauf" : "anschreiben",
       mapping: mapCandidateProfileToDocumentData(profile, "resume"), intake, asOfMonth: new Date().toISOString().slice(0, 7),
-      photograph: photo ? { fileId: photo.reference.id, dataUri: `data:image/png;base64,${Buffer.from(photo.png).toString("base64")}` } : undefined });
+      photograph: photo ? { fileId: photo.reference.id, dataUri: `data:image/png;base64,${Buffer.from(photo.png).toString("base64")}` } : undefined,
+      studio: studio ?? undefined });
     return { model: { sourceProfileId: profile.id, sections: [], templateVersion: rendered.templateVersion }, bytes: rendered.bytes,
       filename: buildPdfFilename({ candidateName: profile.fullName, output: standard }) };
   }
@@ -86,16 +90,16 @@ async function buildOutput(profile: CandidateProfile, output: PersistedOutputKin
       output: "global-ats-resume", privacyMasked: true }) };
   }
   const filename = buildPdfFilename({ candidateName: profile.fullName, output: standard });
+  const selectLayout = (rendered: { model: PdfDocumentModel; theme?: PdfThemeOverrides }) =>
+    studio ? { ...applyStudioFamilyLayout(rendered.model, rendered.theme, studio.manifest, studio.id, standard), filename }
+      : { ...rendered, filename };
   if (standard === "global-ats-resume") {
-    const canonical = buildGlobalAtsResumeModel(mapping);
-    const active = await getActiveStudioGlobalAtsManifest();
-    if (!active) return { model: canonical, filename };
-    return { ...applyStudioGlobalAtsLayout(canonical, active.manifest, active.id), filename };
+    return selectLayout({ model: buildGlobalAtsResumeModel(mapping) });
   }
   if (standard.startsWith("domestic-resume-")) {
     const design = standard.slice("domestic-resume-".length) as DomesticDesignId;
     const result = buildDomesticResumeModel(mapping, design);
-    return { ...result, filename };
+    return selectLayout(result);
   }
   if (standard === "gcc-resume") {
     // The caller has already resolved an authorized profile. Never accept a
@@ -104,16 +108,16 @@ async function buildOutput(profile: CandidateProfile, output: PersistedOutputKin
       ? await loadTrustedGccPhoto(profile.id) : null;
     const trusted = photo ? mapCandidateProfileToDocumentData({ ...profile, gccPhoto: photo.reference }, "resume") : mapping;
     const uri = photo ? `data:image/png;base64,${Buffer.from(photo.png).toString("base64")}` : undefined;
-    return { ...buildGccResumeModel(trusted, uri), filename };
+    return selectLayout(buildGccResumeModel(trusted, uri));
   }
   if (standard === "europass-eu-resume") {
     const photo = profile.regionalIntake?.eu?.photoConsent === true ? await loadTrustedEuPhoto(profile.id) : null;
-    return { ...buildEuropeanResumeModel(mapping, photo ? { fileId: photo.reference.id,
-      dataUri: `data:image/png;base64,${Buffer.from(photo.png).toString("base64")}` } : undefined), filename };
+    return selectLayout(buildEuropeanResumeModel(mapping, photo ? { fileId: photo.reference.id,
+      dataUri: `data:image/png;base64,${Buffer.from(photo.png).toString("base64")}` } : undefined));
   }
   const type = standard.slice(0, -"-cover-letter".length) as
     "general-corporate" | "international-relocation" | "technology-startup";
-  return { ...buildCoverLetterModel(mapping, type), filename };
+  return selectLayout(buildCoverLetterModel(mapping, type));
 }
 
 /** Store, read back, and atomically publish only verified private PDF bytes. */
@@ -140,7 +144,23 @@ export async function generateAndPersistDocument(
     sourceId = source?.id ?? (await generateAndPersistDocument(profileId, "global-ats-resume",
       { actorUserId: options.actorUserId })).id;
   }
-  const { model, theme, filename, bytes: germanyBytes } = await buildOutput(profile, output);
+  // Queued work must consume its enqueue-time immutable template, never a
+  // mutable currently active selection. Null pin selects the built-in engine.
+  let pinned: string | null | undefined;
+  if (options.job) {
+    const { data: selected, error: selectError } = await db
+      .from("document_regeneration_jobs")
+      .select("studio_template_draft_id")
+      .eq("id", options.job.jobId)
+      .eq("lease_token", options.job.token)
+      .eq("status", "processing")
+      .maybeSingle();
+    if (selectError || !selected) throw new Error("Pinned Studio job snapshot is unavailable.");
+    pinned = selected.studio_template_draft_id ?? null;
+  }
+  const studio = output === "global-ats-employer-masked" ? null :
+    await getStudioManifestForOutput(output, pinned);
+  const { model, theme, filename, bytes: germanyBytes } = await buildOutput(profile, output, studio);
   model.templateVersion ??= V1_TEMPLATE_IMPLEMENTATION_VERSION;
   const bytes = germanyBytes ?? new Uint8Array(await renderPdfDocument(model, theme));
   assertGeneratedPdf(bytes);
