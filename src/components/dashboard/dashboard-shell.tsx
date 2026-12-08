@@ -17,6 +17,28 @@ export type DashboardNavigationItem = {
   group?: string;
 };
 
+function NavigationIcon({href}: {href:string}) {
+  const key = href.split("/").slice(2).join("/");
+  const paths: Record<string, ReactNode> = {
+    "": <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
+    "clients": <><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/></>,
+    "clients/new": <><circle cx="9" cy="7" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4m4-14v6m-3-3h6"/></>,
+    "clients/archived": <><rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8m-10 5h6"/></>,
+    "onboarding": <><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m8 13 2 2 5-5m-7 8h8"/></>,
+    "workflow": <><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M9 6h9v9M6 9v9h9"/></>,
+    "documents": <><path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8m-8 4h8"/></>,
+    "templates": <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M10 9v12"/></>,
+    "appearance": <><path d="M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 1-4c-1-1 0-2 2-2h2c5 0 2-12-7-12z"/><circle cx="7" cy="10" r=".7"/><circle cx="11" cy="6" r=".7"/><circle cx="16" cy="8" r=".7"/></>,
+    "support": <><path d="M3 12l3-8h12l3 8v8H3zM3 12h5l2 4h4l2-4h5"/></>,
+    "knowledge": <><path d="M12 5C8 2 5 3 3 4v15c4-2 6-1 9 1 3-2 5-3 9-1V4c-2-1-5-2-9 1v15"/></>,
+    "help": <><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3m0 3h.01"/></>,
+    "ats": <><path d="M3 3v18h18M7 17v-5m5 5V8m5 9V5"/></>,
+    "career-profile": <><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M5 16a3 3 0 0 1 6 0m3-6h4m-4 4h4"/></>,
+    "account": <><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></>,
+  };
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[key] ?? paths.help}</svg>;
+}
+
 type DashboardShellProps = {
   children: ReactNode;
   navigation: readonly DashboardNavigationItem[];
@@ -27,6 +49,7 @@ type DashboardShellProps = {
 export function DashboardShell({ children, navigation, portal, logoSrc = "/branding/zevantaa-logo-reversed.svg" }: DashboardShellProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [rail, setRail] = useState(false);
   const [compactNavigation, setCompactNavigation] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState<{ from: string; href: string } | null>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -62,7 +85,7 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
   }, []);
 
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 39.99rem)");
+    const media = window.matchMedia("(max-width: 63.99rem)");
     const update = () => {
       setCompactNavigation(media.matches);
       if (!media.matches) setMenuOpen(false);
@@ -112,7 +135,7 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
       window.cancelAnimationFrame(focusFrame);
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onMenuKeyDown);
-      if (window.matchMedia("(max-width: 39.99rem)").matches) safeOpener.focus();
+      if (window.matchMedia("(max-width: 63.99rem)").matches) safeOpener.focus();
     };
   }, [compactNavigation, menuOpen]);
 
@@ -131,7 +154,7 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
   }
 
   return (
-    <div aria-busy={pendingHref ? "true" : undefined} className="dashboard-shell">
+    <div aria-busy={pendingHref ? "true" : undefined} className={`dashboard-shell final-shell${rail ? " final-shell--rail" : ""}`}>
       <a className="skip-link type-button" href="#main-content">
         Skip to main content
       </a>
@@ -188,13 +211,15 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
                   className="dashboard-navigation-link"
                   data-pending={pendingHref === item.href ? "true" : undefined}
                   href={item.href}
+                  title={item.label}
+                  aria-label={item.label}
                   prefetch={portal === "client" && item.href === "/client/documents"}
                   onClick={(event) => {
                     beginNavigation(event, item.href);
                     setMenuOpen(false);
                   }}
                 >
-                  <span>{item.label}</span>
+                  <span className="final-nav-icon" aria-hidden="true"><NavigationIcon href={item.href} /></span><span className="final-nav-label">{item.label}</span>
                   {pendingHref === item.href ? <span aria-hidden="true" className="dashboard-navigation-spinner" /> : null}
                   {item.note ? <small>{item.note}</small> : null}
                 </Link>
@@ -202,6 +227,7 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
               );
             })}
           </nav>
+          <button type="button" className="final-rail-toggle" aria-expanded={!rail} onClick={() => setRail(v => !v)}>{rail ? "Expand" : "Collapse sidebar"}</button>
         </div>
 
       </aside>

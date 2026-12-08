@@ -56,7 +56,7 @@ test("Admin page mounts the form and no activation or publish action",()=>{
   const page=readFileSync("src/app/admin/templates/page.tsx","utf8");
   const form=readFileSync("src/features/document-generation/template-studio-draft-form.tsx","utf8");
   assert.match(page,/requireApplicationRole\("admin"\)/u);
-  assert.match(page,/<TemplateStudioDraftForm\s*\/>/u);
+  assert.match(page,/<TemplateStudioDraftForm key=\{selected\} initialKind=\{selected\}\s*\/>/u);
   assert.match(form,/accept="\.json,application\/json"/u);
   assert.match(form,/Save template draft/u);
   assert.doesNotMatch(form,/publishTemplate|activateTemplate|dangerouslySetInnerHTML/u);

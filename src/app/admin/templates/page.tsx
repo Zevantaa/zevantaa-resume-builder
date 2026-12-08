@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireApplicationRole } from "@/features/authentication/authorization";
 import { V1_TEMPLATE_IMPLEMENTATION_VERSION, TEMPLATE_REFERENCE_STATUS } from "@/features/document-generation/template-version";
 import { OUTPUT_TITLES } from "@/features/client-portal/client-dashboard-view";
@@ -6,7 +7,9 @@ import { StudioActivationPanel } from "@/features/document-generation/template-s
 import { getStudioActivationStates, listTemplateStudioDrafts } from "@/features/document-generation/template-studio-service";
 import { StudioFamilyActivationPanel } from "@/features/document-generation/template-studio-family-activation-panel";
 
-export default async function TemplateLibraryPage() {
+export default async function TemplateLibraryPage({searchParams}: {searchParams: Promise<{format?: string}>}) {
+  const {format} = await searchParams;
+  const selected = Object.keys(TEMPLATE_REFERENCE_STATUS).find(kind => kind === format);
   await requireApplicationRole("admin");
   let activationAvailable = true;
   let drafts: Awaited<ReturnType<typeof listTemplateStudioDrafts>> = [];
@@ -26,23 +29,22 @@ export default async function TemplateLibraryPage() {
     // Do not imply that its activation controls or snapshots are available.
     activationAvailable = false;
   }
-  return <main className="dashboard-page layout-stack">
-    <header><p className="dashboard-kicker type-label">Template Studio · Library</p><h1 className="type-heading-1">Document template versions</h1>
-      <p>Review the curated application templates and reference status. Existing generated versions remain immutable.</p></header>
-    <section className="dashboard-workspace-panel"><h2 className="type-heading-3">Current implementation</h2><code>{V1_TEMPLATE_IMPLEMENTATION_VERSION}</code>
-      <p>Reference availability does not certify visual fidelity. Publishing and importing template code require a validated version adapter.</p></section>
-    <TemplateStudioDraftForm />
+  return <div className="dashboard-page layout-stack">
+    <header className="final-studio-heading"><div><p className="dashboard-kicker type-label">Content & design</p><h1 className="type-heading-1">Template Studio</h1><p>Choose a document design, customize it and review a sample before publishing.</p></div>{selected && <Link href="/admin/templates" className="dashboard-text-link">Back to template gallery</Link>}</header>
+    {!selected ? <div className="template-library-grid">{Object.entries(TEMPLATE_REFERENCE_STATUS).map(([kind]) =>
+      <article className="dashboard-workspace-panel final-template-card" key={kind}>
+        <div className="final-template-thumbnail" aria-hidden="true"><div className="final-template-paper"><b>Alex Morgan</b><small>Professional profile</small>{[0,1,2,3].map(i=><div key={i}><strong>{["Summary","Experience","Education","Skills"][i]}</strong><span/><span/><span/></div>)}</div></div>
+        <h2 className="type-heading-4">{OUTPUT_TITLES[kind as keyof typeof OUTPUT_TITLES] ?? kind}</h2>
+        <p className="type-supporting">{kind.includes("letter") || kind.includes("anschreiben") ? "Cover letter" : "Resume"} · Layout illustration</p>
+        <Link className="dashboard-primary-link type-button" href={{pathname:"/admin/templates",query:{format:kind}}}>Customize design</Link>
+      </article>)}</div> : <TemplateStudioDraftForm key={selected} initialKind={selected} />}
+    <details className="dashboard-workspace-panel"><summary className="type-button">Publish or restore a saved design</summary>
     {activationAvailable ? <><StudioActivationPanel drafts={drafts} current={current}
       runtimeEnabled={process.env.STUDIO_RUNTIME_ENABLED === "true"} />
       <StudioFamilyActivationPanel drafts={drafts} states={familyStates}
         runtimeEnabled={process.env.STUDIO_RUNTIME_ENABLED === "true"} /></> :
-      <section className="dashboard-workspace-panel" role="status">
-        Studio activation is unavailable until the isolated database migration and release gates are complete.
-      </section>}
-    <div className="template-library-grid">{Object.entries(TEMPLATE_REFERENCE_STATUS).map(([kind, status]) =>
-      <article className="dashboard-workspace-panel" key={kind}><h2 className="type-heading-3">{OUTPUT_TITLES[kind as keyof typeof OUTPUT_TITLES] ?? kind}</h2>
-        <p>Reference: {status}</p><p className="type-supporting">Application-managed rendering · searchable PDF · private storage</p></article>)}</div>
-    <section className="dashboard-workspace-panel"><h2 className="type-heading-3">Germany: draft sources</h2>
-      <p>Lebenslauf and Anschreiben sources are retained for review. Germany rendering and Studio activation require approved entitlements, explicit candidate confirmation, matched references and locale-aware scoring.</p></section>
-  </main>;
+      <p role="status">Publishing is currently unavailable. You can still prepare a draft.</p>}
+    </details>
+    <details className="dashboard-workspace-panel"><summary className="type-button">Advanced information</summary><p>Application version: <code>{V1_TEMPLATE_IMPLEMENTATION_VERSION}</code></p><p>Germany documents require approved entitlements and confirmed candidate details.</p></details>
+  </div>;
 }

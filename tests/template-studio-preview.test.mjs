@@ -43,6 +43,6 @@ test("Admin preview path is guarded, in-memory, and does not publish",()=>{
   assert.match(validator,/pdf\.numPages/u);
   assert.match(validator,/getTextContent/u);
   assert.doesNotMatch(action,/createSupabaseAdminClient|\.insert\(|\.update\(|publishTemplate/u);
-  assert.match(form,/Preview fictional PDF/u);
+  assert.match(form,/Preview sample PDF/u);
   assert.match(form,/zevantaa-fictional-template-preview\.pdf/u);
 });

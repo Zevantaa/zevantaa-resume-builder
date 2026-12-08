@@ -1,3 +1,4 @@
+import { FloatingHelp } from "@/features/help-desk/floating-help";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -38,5 +39,5 @@ export default async function ClientLayout({
     { href: "/client/account", label: "Account & Support" },
     { href: "/client/help", label: "Help Desk", note: "Onboarding guidance and support" },
   ];
-  return <DashboardShell navigation={visibleNavigation} portal="client" logoSrc={brandLogoPath(branding)}>{children}</DashboardShell>;
+  return <DashboardShell navigation={visibleNavigation} portal="client" logoSrc={brandLogoPath(branding)}>{children}<FloatingHelp /></DashboardShell>;
 }
