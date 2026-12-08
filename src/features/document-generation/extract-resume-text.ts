@@ -6,6 +6,7 @@ import WordExtractor from "word-extractor";
 import { hasSupportedFileSignature, RESUME_LIMIT_BYTES } from "@/features/client-portal/intake-file-validation";
 import type { ResumeExtractionFailureReason, ResumeExtractionResult, ResumeExtractor } from "@/types/resume-extraction";
 
+import { reconstructPdfPage } from "./resume-layout";
 import { normalizeExtractedText } from "./normalize-extracted-text";
 
 const FORMATS = {
@@ -94,22 +95,7 @@ async function extractPdf(bytes: Uint8Array): Promise<{ rawText: string; pageCou
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
-      const lines: string[] = [];
-      let line = "";
-      let previousY: number | undefined;
-      for (const item of content.items) {
-        if (!("str" in item) || !item.str) continue;
-        const y = item.transform[5];
-        if (line && previousY !== undefined && Math.abs(y - previousY) > 2) {
-          lines.push(line);
-          line = "";
-        }
-        line += line && !/\s$/.test(line) && !/^\s/.test(item.str) ? ` ${item.str}` : item.str;
-        previousY = y;
-        if (item.hasEOL) { lines.push(line); line = ""; previousY = undefined; }
-      }
-      if (line) lines.push(line);
-      const pageText = lines.join("\n");
+      const pageText = reconstructPdfPage(content.items.filter(item => "str" in item));
       if (meaningfulLength(pageText) < MIN_MEANINGFUL_CHARACTERS) lowTextPages.push(pageNumber);
       pages.push(pageText);
       totalLength += pageText.length + 1;
