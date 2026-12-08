@@ -45,5 +45,21 @@ test("isolated admin can preview, save, stage and roll back a Global ATS Studio 
     await page.getByRole("button",{name:"Restore built-in Global ATS template"}).click();
     await expect(page.getByRole("button",{name:"Select validated version"})).toBeVisible({timeout:30000});
     await expect(page.getByText(/Built-in renderer enforced/)).toBeVisible();
+    // Complete second-family workflow without switching to advanced JSON.
+    await page.locator("#studio-visual-family").selectOption("gcc-resume");
+    await page.locator("#studio-visual-title").fill("GCC Regional QA Template");
+    await page.getByRole("button",{name:"Preview fictional PDF"}).click();
+    await expect(page.getByText(/Fictional PDF preview validated/)).toBeVisible({timeout:30000});
+    await page.getByRole("button",{name:"Save template draft"}).click();
+    await expect(page.getByText(/Immutable design draft saved/)).toBeVisible({timeout:30000});
+    await page.reload();
+    const regional=page.locator('section[aria-labelledby="studio-family-heading"] article')
+      .filter({has:page.getByRole("heading",{name:"GCC / Middle East Resume"})});
+    await expect(regional).toBeVisible();
+    await regional.getByRole("button",{name:"Select validated version"}).click();
+    await expect(regional.getByRole("button",{name:"Selected"})).toBeVisible({timeout:30000});
+    await regional.getByRole("button",{name:"Restore built-in template"}).click();
+    await expect(regional.getByRole("button",{name:"Select validated version"})).toBeVisible({timeout:30000});
+
   } finally { await context.close().catch(()=>{}); }
 });
