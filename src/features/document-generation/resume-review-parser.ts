@@ -153,7 +153,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
         const {value,line}=meaningful[i];
         let phrase=value;
         const sources=[line];
-        while(i+1<meaningful.length && /(?:\b(?:and|of|for|with|&)|[,|])\s*$/iu.test(phrase) && !bullet.test(meaningful[i+1].value) && meaningful[i+1].line<=meaningful[i].line+2){
+        while(i+1<meaningful.length && /(?:\b(?:and|of|for|with)\b|[&,|])\s*$/iu.test(phrase) && !bullet.test(meaningful[i+1].value) && meaningful[i+1].line<=meaningful[i].line+2){
           const next=meaningful[++i];phrase+=" "+clean(next.value);sources.push(next.line);
         }
         for (const item of segmentSkillPhrases(phrase)) {
