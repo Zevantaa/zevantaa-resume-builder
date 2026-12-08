@@ -1,0 +1,66 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+const APP = "http://127.0.0.1:3000";
+function localCredentials() {
+  if (process.env.ZEVANTAA_LOCAL_E2E !== "1" ||
+      process.env.DEPLOYMENT_ENV !== "local" ||
+      process.env.NEXT_PUBLIC_SUPABASE_URL !== "http://127.0.0.1:54321" ||
+      process.env.SUPABASE_ACCESS_TOKEN) {
+    throw Error("Performance baseline requires isolated localhost-only Supabase.");
+  }
+  return Object.fromEntries(readFileSync("output/local-e2e-credentials.env", "utf8")
+    .trim().split("\n").map(line => {
+      const index=line.indexOf("="); return [line.slice(0,index),line.slice(index+1)];
+    }));
+}
+async function signIn(page, email, password, portal) {
+  await page.goto(APP+"/login?portal="+portal,{waitUntil:"domcontentloaded"});
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(new RegExp("/"+portal+"(?:/|$)"),{timeout:30000});
+}
+test("record isolated client page-navigation baseline without private data",async({browser})=>{
+  const f=localCredentials();
+  const context=await browser.newContext();
+  try {
+    const page=await context.newPage();
+    await signIn(page,f.deliveryEmail,f.deliveryPassword,"client");
+    for(const path of ["/client","/client/documents","/client/ats","/client/help"]){
+      const started=Date.now();
+      const response=await page.goto(APP+path,{waitUntil:"domcontentloaded",timeout:30000});
+      expect(response?.ok()).toBe(true);
+      await expect(page.locator("h1").first()).toBeVisible({timeout:30000});
+      const elapsed=Date.now()-started;
+      const navigation=await page.evaluate(()=>{
+        const entry=performance.getEntriesByType("navigation")[0];
+        if(!(entry instanceof PerformanceNavigationTiming)) return null;
+        return {ttfbMs:Math.round(entry.responseStart),domInteractiveMs:Math.round(entry.domInteractive)};
+      });
+      console.log("LOCAL_PERF "+JSON.stringify({
+        route:path,elapsedToHeadingMs:elapsed, ...navigation,
+      }));
+    }
+  }finally{await context.close().catch(()=>{});}
+});
+test("record isolated admin client directory navigation baseline",async({browser})=>{
+  const f=localCredentials();
+  const context=await browser.newContext();
+  try {
+    const page=await context.newPage();
+    await signIn(page,f.adminEmail,f.adminPassword,"admin");
+    for(const path of ["/admin","/admin/clients","/admin/knowledge"]){
+      const started=Date.now();
+      const response=await page.goto(APP+path,{waitUntil:"domcontentloaded",timeout:30000});
+      expect(response?.ok()).toBe(true);
+      await expect(page.locator("h1").first()).toBeVisible({timeout:30000});
+      const elapsed=Date.now()-started;
+      const nav=await page.evaluate(()=>{
+        const e=performance.getEntriesByType("navigation")[0];
+        return e && e instanceof PerformanceNavigationTiming
+          ? {ttfbMs:Math.round(e.responseStart),domInteractiveMs:Math.round(e.domInteractive)} : null;
+      });
+      console.log("LOCAL_PERF "+JSON.stringify({route:path,elapsedToHeadingMs:elapsed,...nav}));
+    }
+  }finally{await context.close().catch(()=>{});}
+});
