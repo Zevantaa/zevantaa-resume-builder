@@ -17,3 +17,18 @@ test("reads separate month-range line and wrapped responsibility",()=>{
  assert.equal(e.fields.endDate,"2025-08");
  assert.equal(e.fields.highlights,"Managed campaigns and reported results.");
 });
+
+test("paired headings recover sparse staggered sidebars without reordering the contact header",()=>{
+ const glyphs=[glyph("Example Person",10,150,160),glyph("KEY SKILLS",10,130,60),glyph("PROFILE",210,130,45),glyph("Reporting",10,114,60),glyph("Professional summary sentence",210,114,150),glyph("EDUCATION",10,98,65),glyph("PROFESSIONAL EXPERIENCE",210,95,160),glyph("Example College",10,82,80),glyph("Nurse | Example Hospital",210,79,140),glyph("2020-01 – Present",210,64,95),glyph("• Managed patient records.",210,49,150)];
+ const text=reconstructPdfPage(glyphs);
+ assert.equal(text.split("\n")[0],"Example Person");
+ const draft=parseResumeReview(text);
+ assert.equal(draft.proposals.find(p=>p.section==="employment").fields.employerName,"Example Hospital");
+});
+test("preserves date-first table cell boundaries and wraps an aligned employer continuation",()=>{
+ const text=reconstructPdfPage([glyph("Work Experience",10,120,100),glyph("Jan 2020 – Present",10,100,90),glyph("Technician | Example",210,100,115),glyph("Services",210,85,50),glyph("• Maintained equipment.",10,65,110)]);
+ const job=parseResumeReview(text).proposals.find(p=>p.section==="employment");
+ assert.equal(job.fields.jobTitle,"Technician");
+ assert.equal(job.fields.employerName,"Example Services");
+ assert.equal(job.fields.startDate,"2020-01");
+});

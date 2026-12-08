@@ -60,3 +60,8 @@ test("Known section boundaries prevent project headings being attached as achiev
  assert.equal(job.fields.highlights,"Handled credit files and applications.");
  assert.equal(d.proposals.some(p=>p.section==="projects"),true);
 });
+
+test("lowercase action verb after a semicolon remains part of the wrapped responsibility",()=>{
+ const jobs=employment("Analyst | Example Company | Jan 2020 – Present\n• Used reporting tools in daily assignments;\nmaintained records for supervisor review.\n• Improved turnaround times.");
+ assert.equal(jobs[0].fields.highlights,"Used reporting tools in daily assignments; maintained records for supervisor review.\nImproved turnaround times.");
+});

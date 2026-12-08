@@ -1,3 +1,4 @@
+import {employmentPeriod} from "./resume-employment-assembly.mjs";
 export type Glyph = {str:string;transform:number[];width:number;height:number;hasEOL?:boolean};
 type Row={y:number;items:Glyph[]};
 const x=(g:Glyph)=>g.transform[4];
@@ -28,12 +29,43 @@ export function reconstructPdfPage(glyphs:Glyph[]):string {
       for(let cut=Math.ceil((a+5)/5)*5;cut<=b-5;cut+=5)candidates.set(cut,(candidates.get(cut)??0)+1);
     }
   }
+  // Paired section headings are strong evidence of independent columns even with staggered baselines.
+  const headings=new Set(["skills","key skills","technical skills","core skills","core competencies","competencies","certifications","languages","profile","professional profile","professional summary","summary","work experience","professional experience","employment history","education","academic background","projects","additional information"]);
+  const heading=(v:string)=>headings.has(v.toLowerCase().replace(/:$/u,"").trim());
+  let anchor:{index:number;cut:number}|undefined;
+  for(const [index,row] of rows.entries()){
+    for(let i=1;i<row.items.length;i++){
+      const l=row.items.slice(0,i),r=row.items.slice(i);
+      if(x(r[0])-right(l.at(-1)!)>=18&&heading(join(l))&&heading(join(r))){anchor={index,cut:x(r[0])-5};break;}
+    }
+    if(anchor)break;
+  }
   const ranked=[...candidates].sort((a,b)=>b[1]-a[1]);
-  const cut=ranked.find(([c,n])=>n>=Math.max(4,rows.length*.25)&&rows.filter(r=>r.items.some(g=>x(g)<c&&right(g)>c)).length<=rows.length*.2)?.[0];
-  if(cut===undefined)return rows.map(r=>join(r.items)).join("\n");
+  const cut=anchor?.cut??ranked.find(([c,n])=>n>=Math.max(4,rows.length*.25)&&rows.filter(r=>r.items.some(g=>x(g)<c&&right(g)>c)).length<=rows.length*.2)?.[0];
+  if(cut===undefined){
+    const output:string[]=[];
+    for(let index=0;index<rows.length;index++){
+      const row=rows[index];let tableLine=false;
+      for(let i=1;i<row.items.length;i++){
+        const left=row.items.slice(0,i),rightItems=row.items.slice(i);
+        const period=join(left),value=join(rightItems);
+        if(x(rightItems[0])-right(left.at(-1)!)>=30&&employmentPeriod(period)&&value.includes("|")){
+          let combined=period+" | "+value;
+          const next=rows[index+1];
+          if(next&&next.items.every(g=>x(g)>=x(rightItems[0])-2)&&Math.abs(x(next.items[0])-x(rightItems[0]))<=3&&!/^[•●▪◦*➢\-–]/u.test(join(next.items))&&!join(next.items).includes("|")&&!employmentPeriod(join(next.items))){
+            combined+=" "+join(next.items);index++;
+          }
+          output.push(combined);tableLine=true;break;
+        }
+      }
+      if(!tableLine)output.push(join(row.items));
+    }
+    return output.join("\n");
+  }
   const output:string[]=[],left:string[]=[],rightColumn:string[]=[];
   const flush=()=>{output.push(...left,...rightColumn);left.length=0;rightColumn.length=0;};
-  for(const row of rows){
+  for(const [index,row] of rows.entries()){
+    if(anchor&&index<anchor.index){output.push(join(row.items));continue;}
     if(row.items.some(g=>x(g)<cut&&right(g)>cut)){flush();output.push(join(row.items));continue;}
     const l=row.items.filter(g=>x(g)<cut),r=row.items.filter(g=>x(g)>=cut);
     if(l.length)left.push(join(l));if(r.length)rightColumn.push(join(r));

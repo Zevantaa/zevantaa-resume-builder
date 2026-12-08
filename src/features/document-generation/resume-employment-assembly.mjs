@@ -84,11 +84,11 @@ export function assembleEmployment(lines) {
       if(f.endDate&&(f.endDate.length===4?f.endDate+'-12':f.endDate)<(f.startDate.length===4?f.startDate+'-01':f.startDate))reasons.push('chronology-conflict');
       current={fields:f,reviewReasons:reasons,sourceLines:lines.slice(i,i+header.length).map(x=>x.line)};records.push(current);i+=header.length-1;continue;}
     const marked=bullet.test(text);
+    if(current&&!marked&&current.fields.highlights&&(/^[a-z]/u.test(text)||current.fields.highlights.endsWith('-'))&&!text.includes('|')&&!/\b\d{4}\b/u.test(text)&&!employmentPeriod(text)&&(!action.test(text)||!/[.!?]$/u.test(current.fields.highlights))){
+      current.fields.highlights+=(current.fields.highlights.endsWith('-')?'':' ')+text;current.sourceLines.push(line);continue;
+    }
     if(current&&(marked||action.test(text)&&!text.includes("|")&&text.split(/\s+/u).length>=4)){
       current.fields.highlights+=(current.fields.highlights?'\n':'')+clean(text.replace(bullet,''));current.sourceLines.push(line);continue;
-    }
-    if(current&&current.fields.highlights&&(/^[a-z]/u.test(text)||current.fields.highlights.endsWith('-'))&&!text.includes('|')&&!/\b\d{4}\b/u.test(text)&&!employmentPeriod(text)){
-      current.fields.highlights+=(current.fields.highlights.endsWith('-')?'':' ')+text;current.sourceLines.push(line);continue;
     }
     current=null;unresolved.push(line);
   }
