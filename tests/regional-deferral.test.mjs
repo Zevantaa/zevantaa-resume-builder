@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groupRegionalMissing, isRegionalDeferred } from "../src/features/client-portal/regional-deferral.ts";
-import { onboardingStage } from "../src/features/client-portal/onboarding-state.ts";
+import { registerHooks } from "node:module";
+registerHooks({resolve(specifier,context,next) {
+  if (specifier.startsWith("@/")) return next(new URL(`../src/${specifier.slice(2)}.ts`,import.meta.url).href,context);
+  return next(specifier,context);
+}});
+const { groupRegionalMissing, isRegionalDeferred } = await import("../src/features/client-portal/regional-deferral.ts");
+const { onboardingStage } = await import("../src/features/client-portal/onboarding-state.ts");
 
 test("Each required field group is individually recognizable, even for multi-market packages",()=>{
   const groups=groupRegionalMissing([
