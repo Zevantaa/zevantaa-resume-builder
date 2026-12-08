@@ -40,7 +40,7 @@ const bullet = /^[•●▪◦*➢\-–]\s*/u;
 const clean = (value: string) => value.trim().replace(/\s+/g, " ");
 const withoutBullet = (value: string) => clean(value.replace(bullet, ""));
 const parts = (value: string) => value.split("|").map(clean);
-const headingOf = (value: string) => { const key=value.trim().replace(/:$/, "").toLowerCase().replace(/\s+/gu," "); return headings[key] ?? Object.entries(headings).find(([name])=>name.replace(/\s/gu,"")===key.replace(/\s/gu,""))?.[1]; };
+const headingOf = (value: string) => { const key=value.trim().replace(/:$/, "").toLowerCase().replace(/\s+/gu," "); return (Object.hasOwn(headings,key)?headings[key]:undefined) ?? Object.entries(headings).find(([name])=>name.replace(/\s/gu,"")===key.replace(/\s/gu,""))?.[1]; };
 
 function dateValue(value: string): { month?: string; year?: string } | null {
   const date = clean(value).replace(/,\s*/g," ");
@@ -138,6 +138,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
   const headingLines = new Set<number>();
   const seen = new Set<ReviewSection>();
   const seenSkills = new Map<string, ResumeReviewProposal>();
+  const seenLanguages = new Map<string, ResumeReviewProposal>();
   const add = (kind: ReviewSection, sourceLines: number[], fields: Record<string, string>) => {
     if (proposals.length >= 200) {
       if (!warnings.includes("Proposal limit reached; remaining source lines require manual review.")) warnings.push("Proposal limit reached; remaining source lines require manual review.");
@@ -171,7 +172,13 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
     } else if (section === "languages") {
       for (const { value, line } of meaningful) {
         const parsed = parseLanguages(value);
-        for (const fields of parsed.entries) add(section, [line], fields);
+        for (const fields of parsed.entries) {
+          const key=fields.name.normalize("NFKC").toLowerCase();
+          const existing=seenLanguages.get(key);
+          if(existing && existing.fields.proficiency===fields.proficiency){if(!existing.sourceLines.includes(line))existing.sourceLines.push(line);continue;}
+          const proposal=add(section,[line],fields);
+          if(proposal&&!existing)seenLanguages.set(key,proposal);
+        }
         if (parsed.unsupportedProficiency) warnings.push(`languages line ${line}: unsupported proficiency remained only in source text.`);
       }
     } else if (section === "employment") {
