@@ -8,14 +8,14 @@ test("repository migration inventory is ordered and has no duplicate names or ve
   assert.equal(new Set(local.map((row) => row.name)).size, local.length);
   assert.equal(new Set(local.map((row) => row.version)).size, local.length);
   assert.equal(local.at(-1).name, "template_studio_job_pinning");
-  assert.equal(local.at(-9).name, "enable_germany_packages");
-  assert.equal(local.at(-2).name, "ensure_germany_catalog");
-  assert.equal(local.at(-3).name, "auth_password_state_guard");
-  assert.equal(local.at(-4).name, "template_studio_activation_ledger");
-  assert.equal(local.at(-5).name, "template_studio_drafts");
-  assert.equal(local.at(-6).name, "europass_photo_consent");
-  assert.equal(local.at(-7).name, "germany_intake_and_publication");
-  assert.equal(local.at(-8).name, "germany_output_types");
+  assert.equal(local.at(-2).name, "enable_germany_packages");
+  assert.equal(local.at(-3).name, "ensure_germany_catalog");
+  assert.equal(local.at(-4).name, "auth_password_state_guard");
+  assert.equal(local.at(-5).name, "template_studio_activation_ledger");
+  assert.equal(local.at(-6).name, "template_studio_drafts");
+  assert.equal(local.at(-7).name, "europass_photo_consent");
+  assert.equal(local.at(-8).name, "germany_intake_and_publication");
+  assert.equal(local.at(-9).name, "germany_output_types");
 });
 
 test("DOC-13 recorded SQL is recognized as applied under its alternate version, not replayed", () => {
