@@ -1,28 +1,23 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { ClientDashboardAtsPanel } from "./client-dashboard-ats-panel";
 import { InlineAlert, PageHeader, StatusBadge } from "@/components/ui";
-import { getCurrentClientDocumentAtsComparison } from "@/features/document-generation/document-ats-comparison-service";
 import { getClientDashboardEvidence } from "./client-dashboard-service";
 import { buildClientDashboardView } from "./client-dashboard-view";
 import { getClientDashboardSummary } from "./contact-profile-service";
-import { getCurrentClientAtsScore } from "./client-ats-score-service";
 import { getClientOnboarding } from "./onboarding-service";
 
 function isLetter(id:string) { return id.endsWith("cover-letter")||id==="germany-anschreiben"; }
 
 export async function ClientDashboardPage() {
-  const [summary,evidence,score,documentComparison,onboarding] = await Promise.all([
-    getClientDashboardSummary(),getClientDashboardEvidence(),
-    getCurrentClientAtsScore(),getCurrentClientDocumentAtsComparison(),getClientOnboarding(),
+  const [summary,evidence,onboarding] = await Promise.all([
+    getClientDashboardSummary(),getClientDashboardEvidence(),getClientOnboarding(),
   ]);
-  const view=buildClientDashboardView(summary,evidence,score);
+  const view=buildClientDashboardView(summary,evidence,null);
   const expected=view.outputs.length;
   const ready=view.outputs.filter(item=>Boolean(item.documentId)).length;
   const resumeCount=view.outputs.filter(item=>!isLetter(item.id)).length;
   const letterCount=expected-resumeCount;
-  const comparison=documentComparison?.variants.find(item=>item.compatible && item.delta!==null)??null;
-  const originalScore=comparison?.original?.score??null;
-  const generatedScore=comparison?.optimized?.score??null;
-  const delta=comparison?.delta??null;
   const requiresAttention=view.outputs.some(item=>item.state==="Update failed");
   const remaining=onboarding.regionalGroups;
   const incomplete=remaining.length > 0;
@@ -111,10 +106,10 @@ export async function ClientDashboardPage() {
           <strong>{tip.title}</strong> — {tip.explanation}
         </li>)}</ul>
       </section>}
-      <section className="client-outcome-metrics" aria-label="Your current results">
-        <div><span>Documents ready</span><strong>{ready} / {expected}</strong><small>{resumeCount} resumes · {letterCount} cover letters in your package</small></div>
-        <div><span>Generated ATS score</span><strong>{generatedScore===null?"—":`${generatedScore}/100`}</strong><small>{generatedScore===null?"Comparable assessment pending":comparison?.optimized.label??"Measured generated document"}</small></div>
-        <div><span>Measured change</span><strong>{delta===null?"—":`${delta>0?"+":""}${delta} points`}</strong><small>{originalScore===null?"Original score pending":`Original: ${originalScore}/100`}</small></div>
+      <section className="client-outcome-metrics" aria-label="Your current document status">
+        <div><span>Documents ready</span><strong>{ready} / {expected}</strong><small>Your assigned package</small></div>
+        <div><span>Resumes included</span><strong>{resumeCount}</strong><small>Across eligible regional formats</small></div>
+        <div><span>Cover letters included</span><strong>{letterCount}</strong><small>According to your entitlements</small></div>
       </section>
 
       <section className="dashboard-workspace-panel layout-stack" aria-labelledby="outcome-documents-heading">
@@ -138,21 +133,12 @@ export async function ClientDashboardPage() {
         {view.outputs.length>6&&<p className="type-supporting">{view.outputs.length-6} more entitled documents are listed in My Documents.</p>}
       </section>
 
-      <section className="dashboard-workspace-panel layout-stack" aria-labelledby="outcome-ats-heading">
-        <div className="client-outcome-section-title">
-          <div><span className="client-outcome-kicker">YOUR RESUME IMPROVEMENT</span>
-            <h2 className="type-heading-3" id="outcome-ats-heading">ATS Performance</h2>
-            <p>Compare your original against actual generated documents using the same assessment methodology.</p>
-          </div>
-          <Link href="/client/ats" className="type-button dashboard-text-link">View detailed analysis</Link>
-        </div>
-        <div className="client-outcome-comparison">
-          <div><span>Original resume</span><strong>{originalScore===null?"Pending":`${originalScore}/100`}</strong></div>
-          <div><span>Generated resume</span><strong>{generatedScore===null?"Pending":`${generatedScore}/100`}</strong></div>
-          <div><span>Measured change</span><strong>{delta===null?"Not available":`${delta>0?"+":""}${delta} points`}</strong></div>
-        </div>
-        <p className="type-supporting">These are internal, document-based indicators and not guarantees of third-party ATS acceptance. No comparison is shown until both measurements are compatible.</p>
-      </section>
+      <Suspense fallback={<section className="dashboard-workspace-panel layout-stack" aria-label="Loading ATS performance" aria-busy="true">
+        <h2 className="type-heading-3">ATS Performance</h2>
+        <p className="type-supporting" role="status">Loading verified document comparisons…</p>
+      </section>}>
+        <ClientDashboardAtsPanel/>
+      </Suspense>
 
       <section className="dashboard-workspace-panel client-outcome-profile-link"
         aria-labelledby="client-help-desk-heading">
