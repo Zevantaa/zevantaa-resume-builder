@@ -165,6 +165,7 @@ export function TemplateStudioDraftForm({initialKind}: {initialKind?: string} = 
       <h2 className="type-heading-3" id="studio-draft-heading">Customize your design</h2>
       <p className="type-supporting">Choose the page format, colors and sections, then preview and save your design.</p>
     </header>
+    <div className="studio-split"><div className="studio-controls layout-stack">
     <details><summary>Advanced import</summary><label className="regional-field" htmlFor="studio-json-file"><span>Import design manifest (.json)</span>
       <input accept=".json,application/json" disabled={pending} id="studio-json-file"
         onChange={importJson} type="file" />
@@ -274,6 +275,7 @@ export function TemplateStudioDraftForm({initialKind}: {initialKind?: string} = 
         {pending ? "Saving draft…" : "Save template draft"}
       </button>
     </form>
+    </div><aside className="studio-preview layout-stack"><h3 className="type-heading-3">Document preview</h3><p className="type-supporting">Generate a sample using fictional candidate information.</p>
     <form action={previewAction} onSubmit={() => setPreviewRequestedSource(source)} className="layout-stack">
       <input type="hidden" name="manifest" value={source} />
       <button className="type-button" type="submit"
@@ -285,9 +287,11 @@ export function TemplateStudioDraftForm({initialKind}: {initialKind?: string} = 
       </p>}
       {previewMatchesCurrent && preview.status === "ready" && preview.pdfBase64 && <>
         <p className="type-supporting">Validated {preview.pageCount} page(s) using fictional candidate data only.</p>
+        <iframe title="Generated sample PDF" className="studio-pdf-frame" src={"data:application/pdf;base64," + preview.pdfBase64} />
         <a className="type-button" download="zevantaa-fictional-template-preview.pdf"
           href={"data:application/pdf;base64," + preview.pdfBase64}>Download sample PDF</a>
       </>}
     </form>
+    </aside></div>
   </section>;
 }
