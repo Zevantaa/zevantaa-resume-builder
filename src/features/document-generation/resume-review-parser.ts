@@ -50,7 +50,7 @@ function dateValue(value: string): { month?: string; year?: string } | null {
   if (/^\d{4}-(0[1-9]|1[0-2])$/.test(date)) return { month: date };
   if (/^\d{4}$/.test(date)) return { year: date };
   const match = date.match(/^([A-Za-z]+)\.?\s+(\d{4})$/);
-  const month = match && months[match[1].toLowerCase()];
+  const month = match && Object.hasOwn(months,match[1].toLowerCase()) && months[match[1].toLowerCase()];
   return month ? { month: `${match![2]}-${month}` } : null;
 }
 
@@ -140,7 +140,7 @@ function parseLanguages(value: string): { entries: Record<string, string>[]; uns
   for (let index = 0; index < tokens.length; index++) {
     const name = tokens[index];
     const explicit = tokens[index + 1]?.toLowerCase();
-    if (explicit && proficiency[explicit]) { result.push({ name, proficiency: proficiency[explicit] }); index++; }
+    if (explicit && Object.hasOwn(proficiency,explicit)) { result.push({ name, proficiency: proficiency[explicit] }); index++; }
     else if (explicit && /\b(proficiency|working|intermediate|advanced|beginner|native speaker)\b/.test(explicit)) {
       result.push({ name, proficiency: "" }); unsupportedProficiency = true; index++;
     }
@@ -193,7 +193,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
       for (const { value, line } of meaningful) {
         const parsed = parseLanguages(value);
         for (const fields of parsed.entries) {
-          const key=fields.name.normalize("NFKC").toLowerCase();
+          const key=JSON.stringify([fields.name.normalize("NFKC").toLowerCase(),fields.proficiency]);
           const existing=seenLanguages.get(key);
           if(existing && existing.fields.proficiency===fields.proficiency){if(!existing.sourceLines.includes(line))existing.sourceLines.push(line);continue;}
           const proposal=add(section,[line],fields);
@@ -207,6 +207,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
       for (let i=0;i<meaningful.length;i++) {
         const {value,line}=meaningful[i];
         if(!bullet.test(value)){
+          let assembled=false;
           for(const length of [1,2,3]){
             const group=meaningful.slice(i,i+length);
             if(group.length!==length||group.some(item=>bullet.test(item.value)))continue;
@@ -215,9 +216,9 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
             const tokens=parts(joined);
             if(length>1&&(!tokens.some(token=>roleEvidence.test(token))||tokens.filter(token=>dateRange(token)).length!==1))continue;
             const fields=parseEmployment(joined);
-            if(fields){current=add(section,group.map(item=>item.line),fields);i+=length-1;unresolved=false;break;}
+            if(fields){current=add(section,group.map(item=>item.line),fields);i+=length-1;unresolved=false;assembled=true;break;}
           }
-          if(!unresolved&&current?.sourceLines.includes(line))continue;
+          if(assembled)continue;
         }
         if(!bullet.test(value)&&parts(value).some(part=>partialEmploymentPeriod(part))){
           current=null;
