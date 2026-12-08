@@ -7,7 +7,7 @@ registerHooks({ resolve(specifier, context, next) {
   if (specifier === '@/lib/supabase/admin') return { url: moduleUrl('export function createSupabaseAdminClient(){return globalThis.atsDb}'), shortCircuit: true };
   if (specifier === 'pdfjs-dist/legacy/build/pdf.mjs') return { url: moduleUrl('export function getDocument(){if(globalThis.pdfFixture)return globalThis.pdfFixture();throw globalThis.pdfFailure}'), shortCircuit: true };
   if (specifier.startsWith('@/')) return next(new URL(`../src/${specifier.slice(2)}.ts`, import.meta.url).href, context);
-  if (specifier.startsWith('./') && context.parentURL?.endsWith('.ts') && !specifier.endsWith('.ts')) return next(`${specifier}.ts`, context);
+  if (specifier.startsWith('./') && context.parentURL?.endsWith('.ts') && !/\.[cm]?[jt]s$/.test(specifier)) return next(`${specifier}.ts`, context);
   return next(specifier, context);
 } });
 const { extractResumeTextFromBytes, ExtractionInfrastructureError } = await import('../src/features/document-generation/extract-resume-text.ts');
