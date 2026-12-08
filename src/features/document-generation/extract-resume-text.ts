@@ -6,6 +6,7 @@ import WordExtractor from "word-extractor";
 import { hasSupportedFileSignature, RESUME_LIMIT_BYTES } from "@/features/client-portal/intake-file-validation";
 import type { ResumeExtractionFailureReason, ResumeExtractionResult, ResumeExtractor } from "@/types/resume-extraction";
 
+import { structuredWordText } from "./resume-word-structure";
 import { reconstructPdfPage } from "./resume-layout";
 import { normalizeExtractedText } from "./normalize-extracted-text";
 
@@ -139,8 +140,8 @@ export async function extractResumeTextFromBytes(source: ResumeSourceBytes): Pro
     if (extension === "doc") {
       rawText = (await new WordExtractor().extract(Buffer.from(source.bytes))).getBody();
     } else if (extension === "docx") {
-      const result = await mammoth.extractRawText({ buffer: Buffer.from(source.bytes) });
-      rawText = result.value;
+      const result = await mammoth.convertToHtml({ buffer: Buffer.from(source.bytes) }, { convertImage: mammoth.images.imgElement(async () => ({ src: "" })) });
+      rawText = structuredWordText(result.value);
       if (result.messages.length) warnings.push({ code: "conversion-warning", message: "Some DOCX content may need manual review." });
     } else {
       const result = await extractPdf(source.bytes);
