@@ -12,7 +12,7 @@ type SearchParams = { q?: string | string[]; package?: string | string[];
 const statusLabel = {
   "needs-resume": "Needs resume",
   "under-review": "Under review",
-  reviewed: "Reviewed/confirmed",
+  reviewed: "Confirmed",
 } as const;
 
 export async function AdminDirectoryWorkspace({ mode, searchParams }: {
@@ -28,8 +28,8 @@ export async function AdminDirectoryWorkspace({ mode, searchParams }: {
         <Link className="type-button dashboard-primary-link" href="/admin/clients/new">Create client account</Link></>}
       className="dashboard-admin-intro"
       description="Find a client, check review and document state, or open their existing management workspace."
-      eyebrow="Zevantaa Master Admin Panel · Pipeline Control"
-      title={mode === "overview" ? "See what needs attention first." : "Clients"}
+      eyebrow="Operations"
+      title={mode === "overview" ? "Operations overview" : "Clients"}
     />
 
     {mode === "overview" && <section aria-label="Operational overview" className="admin-directory-metrics">
@@ -48,7 +48,7 @@ export async function AdminDirectoryWorkspace({ mode, searchParams }: {
         <span>Review confirmed; check each profile before generating documents.</span></div>
     </section>}
 
-    <section aria-labelledby="admin-directory-heading" className="dashboard-directory-section">
+    {mode === "overview" ? <section className="dashboard-workspace-panel layout-stack"><div className="client-outcome-section-title"><h2 className="type-heading-3">Client snapshot</h2><Link href="/admin/clients" className="type-button dashboard-primary-link">View all clients</Link></div><div className="final-client-list">{data.rows.slice(0,5).map(client => <Link key={client.userId} href={`/admin/clients/${client.userId}/edit`} prefetch={false}><strong>{client.fullName || "Not available"}</strong><span>{client.packageName}</span><span>{statusLabel[client.resumeStatus]}</span></Link>)}</div><div className="client-outcome-actions"><Link href="/admin/onboarding">Onboarding</Link><Link href="/admin/workflow">Processing queue</Link><Link href="/admin/support">Support inbox</Link></div></section> : <section aria-labelledby="admin-directory-heading" className="dashboard-directory-section">
       <div className="dashboard-section-heading">
         <div><p className="type-label dashboard-kicker">Client pipeline</p>
           <h2 className="type-heading-2" id="admin-directory-heading">Master client directory</h2>
@@ -94,6 +94,6 @@ export async function AdminDirectoryWorkspace({ mode, searchParams }: {
         <span>Showing at most {ADMIN_DIRECTORY_PAGE_SIZE} clients per page</span>
         {data.currentPage < data.pageCount && <Link href={directoryHref(base, filters, data.currentPage + 1)}>Next</Link>}
       </nav>
-    </section>
+    </section>}
   </div>;
 }
