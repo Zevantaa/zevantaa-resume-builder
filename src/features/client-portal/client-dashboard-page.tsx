@@ -97,6 +97,20 @@ export async function ClientDashboardPage() {
           No missing fact is automatically invented.</p>
       </section>}
 
+      {onboarding.performanceTips.length > 0 && <section className="dashboard-workspace-panel layout-stack"
+        aria-labelledby="outcome-performance-checklist">
+        <div className="client-outcome-section-title">
+          <div>
+            <span className="client-outcome-kicker">OPTIONAL RESUME OPTIMIZATION</span>
+            <h2 className="type-heading-3" id="outcome-performance-checklist">Improve your job targeting</h2>
+            <p>These suggestions are optional; they do not block basic onboarding or guarantee an ATS outcome.</p>
+          </div>
+          <Link href="/client/regional-intake" className="type-button dashboard-text-link">Update preferences</Link>
+        </div>
+        <ul>{onboarding.performanceTips.map(tip=><li key={tip.title}>
+          <strong>{tip.title}</strong> — {tip.explanation}
+        </li>)}</ul>
+      </section>}
       <section className="client-outcome-metrics" aria-label="Your current results">
         <div><span>Documents ready</span><strong>{ready} / {expected}</strong><small>{resumeCount} resumes · {letterCount} cover letters in your package</small></div>
         <div><span>Generated ATS score</span><strong>{generatedScore===null?"—":`${generatedScore}/100`}</strong><small>{generatedScore===null?"Comparable assessment pending":comparison?.optimized.label??"Measured generated document"}</small></div>

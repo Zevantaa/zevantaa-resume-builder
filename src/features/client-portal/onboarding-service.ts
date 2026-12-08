@@ -36,6 +36,17 @@ export const getClientOnboarding = cache(async () => {
     if (!languages.data?.length) regionalMissing.push("Add at least one language and proficiency in your career profile.");
   }
   const regionalGroups = groupRegionalMissing(regionalMissing);
+  const global = (p.regional_intake as RegionalIntake | null)?.global;
+  const performanceTips = packageAllowsOutput(p.selected_package_code,"global-ats-resume",approvals) ? [
+    ...(!global?.jobDescription?.trim() ? [{
+      title:"Add a target job description",
+      explanation:"A job description helps assess keyword alignment for a specific role. It is optional and does not guarantee ATS acceptance.",
+    }] : []),
+    ...(!global?.targetKeywords?.length ? [{
+      title:"Review target keywords",
+      explanation:"Relevant, truthful role keywords may improve matching analysis. Only add skills you genuinely have.",
+    }] : []),
+  ] : [];
   const regionalDeferral = await getRegionalDeferral(linked.profileId,p.existing_resume_file_id,p.selected_package_code);
   const regionalDeferred = isRegionalDeferred(regionalGroups,regionalDeferral.skippedGroups,regionalDeferral.skipAll);
   // Completed legacy sources still require the new explicit snapshot confirmation.
@@ -49,7 +60,7 @@ export const getClientOnboarding = cache(async () => {
     p.onboarding_confirmed_source === p.existing_resume_file_id &&
     p.onboarding_confirmed_photo === p.gcc_photo_file_id && p.onboarding_confirmed_package === p.selected_package_code;
   return { profileId: linked.profileId, revision: p.career_revision as number, regionalMissing,
-    regionalGroups, regionalDeferral,
+    regionalGroups, regionalDeferral, performanceTips,
     sourceId: p.existing_resume_file_id as string | null, photoId: p.gcc_photo_file_id as string | null, packageCode: p.selected_package_code as string,
     stage: onboardingStage({ source: Boolean(p.existing_resume_file_id), sourceConfirmed,
       processing: (jobs ?? []).some(j => ["pending", "processing"].includes(j.status)), regionalMissing, confirmed, regionalDeferred }) };
