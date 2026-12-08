@@ -53,7 +53,7 @@ function setup() {
     const rows = () => name === "candidate_profiles"
       ? [{ id: profile.id, career_revision: state.revision, selected_package_code: profile.selectedPackage }]
       : name === "document_records" ? state.docs
-      : name === "document_regeneration_jobs" ? state.jobs
+      : name === "document_regeneration_jobs" ? state.jobs.map(job => ({...job,id:job.job_id}))
       : name === "template_studio_activation_events" ? state.studioEvents
       : name === "template_studio_drafts" ? state.studioDrafts
       : name === "package_definitions" && state.approvedGermany
