@@ -185,6 +185,7 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
                   className="dashboard-navigation-link"
                   data-pending={pendingHref === item.href ? "true" : undefined}
                   href={item.href}
+                  prefetch={portal === "client" && item.href === "/client/documents"}
                   key={item.href}
                   onClick={(event) => {
                     beginNavigation(event, item.href);

@@ -76,12 +76,12 @@ export async function AdminDirectoryWorkspace({ mode, searchParams }: {
               {statusLabel[client.resumeStatus]}</StatusBadge></TableCell>
             <TableCell>{client.generatedFileCount}</TableCell>
             <TableCell><div className="admin-directory-actions">
-              <Link href={`/admin/clients/${client.userId}/edit`}>Open</Link>
-              <Link href={`/admin/clients/${client.userId}/resume-review`}>Review</Link>
-              <Link href={`/admin/clients/${client.userId}/documents`}>Documents</Link>
+              <Link prefetch={false} href={`/admin/clients/${client.userId}/edit`}>Open</Link>
+              <Link prefetch={false} href={`/admin/clients/${client.userId}/resume-review`}>Review</Link>
+              <Link prefetch={false} href={`/admin/clients/${client.userId}/documents`}>Documents</Link>
               <details className="admin-directory-more"><summary>More</summary>
-                <Link href={`/admin/clients/${client.userId}/edit#client-access-details`}>Copy Access Details</Link>
-                <Link href={`/admin/clients/${client.userId}/edit#client-lifecycle`}>Delete Client</Link>
+                <Link prefetch={false} href={`/admin/clients/${client.userId}/edit#client-access-details`}>Copy Access Details</Link>
+                <Link prefetch={false} href={`/admin/clients/${client.userId}/edit#client-lifecycle`}>Delete Client</Link>
               </details>
             </div></TableCell>
           </TableRow>) : data.metrics.clients === 0
