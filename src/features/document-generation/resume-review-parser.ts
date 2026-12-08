@@ -177,23 +177,26 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
     } else if (section === "employment") {
       let current: ResumeReviewProposal | null = null;
       let unresolved = false;
-      for (const { value, line } of meaningful) {
-        if (bullet.test(value)) {
-          if (current) {
-            current.fields.highlights += `${current.fields.highlights ? "\n" : ""}${withoutBullet(value)}`;
-            current.sourceLines.push(line);
+      for (let i=0;i<meaningful.length;i++) {
+        const {value,line}=meaningful[i];
+        const next=meaningful[i+1],third=meaningful[i+2];
+        const titlePattern=/\b(manager|engineer|executive|analyst|officer|consultant|specialist|director|developer|lead|assistant|intern)\b/iu;
+        if(!bullet.test(value)&&next&&!bullet.test(next.value)){
+          const combined=dateRange(next.value)?parseEmployment(value+" | "+next.value):null;
+          if(combined){current=add(section,[line,next.line],combined);i++;unresolved=false;continue;}
+          if(third&&dateRange(third.value)&&titlePattern.test(value)!==titlePattern.test(next.value)){
+            const fields=parseEmployment(value+" | "+next.value+" | "+third.value);
+            if(fields){current=add(section,[line,next.line,third.line],fields);i+=2;unresolved=false;continue;}
           }
+        }
+        if(bullet.test(value)){
+          if(current){current.fields.highlights+=(current.fields.highlights?"\n":"")+withoutBullet(value);current.sourceLines.push(line);}
           continue;
         }
-        const fields = parseEmployment(value);
-        if (fields) {
-          current = add(section, [line], fields);
-          unresolved = false;
-        } else {
-          current = null;
-          if (!unresolved) warnings.push(`employment line ${line}: header is incomplete or ambiguous; its bullets were left unresolved.`);
-          unresolved = true;
-        }
+        const fields=parseEmployment(value);
+        if(fields){current=add(section,[line],fields);unresolved=false;}
+        else if(current&&current.fields.highlights&&/^[a-z]/u.test(value.trim())&& !value.includes("|")&&!/\b\d{4}\b/u.test(value)){current.fields.highlights+=" "+clean(value);current.sourceLines.push(line);}
+        else{current=null;if(!unresolved)warnings.push(`employment line ${line}: header is incomplete or ambiguous; its bullets were left unresolved.`);unresolved=true;}
       }
     } else if (section === "education" || section === "certifications") {
       for(let i=0;i<meaningful.length;i++){
@@ -258,6 +261,6 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
   const mapped = [...new Set(proposals.flatMap(p=>p.sourceLines))].sort((a,b)=>a-b);
   const mappedSet=new Set(mapped);
   const unresolved=lines.flatMap((value,i)=>clean(value)&&!mappedSet.has(i+1)&&!headingLines.has(i+1)?[i+1]:[]);
-  if(unresolved.length)warnings.push(`${unresolved.length} source lines have no mapped proposal; review original text.`);
+  // Coverage is separate from section-parser warnings; callers can inspect all unresolved lines.
   return { proposals, warnings, coverage:{mapped,headings:[...headingLines],unresolved} };
 }
