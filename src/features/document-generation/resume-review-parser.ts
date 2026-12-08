@@ -55,7 +55,8 @@ function dateValue(value: string): { month?: string; year?: string } | null {
 }
 
 function dateRange(value: string): { startDate: string; endDate: string; isCurrentRole: string } | null {
-  const match = clean(value).match(/^(.+?)\s*(?:–|—|\bto\b|(?<!\d)-(?!\d)|(?<=\d)-(?=\s|[A-Za-z]))\s*(.+)$/i) ?? clean(value).match(/^(.+?)\s+-\s+(.+)$/i);
+  const dateToken="(?:[A-Za-z]+\\.?\\s+\\d{4}|\\d{4}-(?:0[1-9]|1[0-2])|(?:0?[1-9]|1[0-2])/\\d{4})";
+  const match=clean(value).replace(/,\s*/g," ").match(new RegExp("^("+dateToken+")\\s*(?:[-–—]|\\bto\\b)\\s*("+dateToken+"|present|current|ongoing|now|working)$","i"));
   if (!match) return null;
   const start = dateValue(match[1]);
   const current = /^(present|current|ongoing|now|working)$/i.test(clean(match[2]));
@@ -79,7 +80,18 @@ function partialEmploymentPeriod(value: string): boolean {
 const roleEvidence = /\b(manager|engineer|executive|analyst|officer|consultant|specialist|director|developer|lead|assistant|intern|architect|designer|teacher|nurse|technician|coordinator|supervisor|accountant|scientist|researcher|chef|driver|operator|administrator|associate|advisor|adviser|writer|recruiter|auditor|pharmacist|physician|surgeon|lecturer|professor|mechanic|electrician|plumber|pilot|captain|counsellor|therapist|editor|head|president)\b/iu;
 const organizationEvidence = /\b(ltd|limited|llp|inc|corp|corporation|company|university|hospital|bank|group|solutions|technologies|services|industries|foundation|school|agency|gmbh|pvt|plc)\b/iu;
 function parseEmployment(value: string): Record<string, string> | null {
-  const fields = parts(value);
+  let fields = parts(value);
+  if(fields.length===1){
+    const separated=value.split(/\s+[–—]\s+|\s+-\s+/u).map(clean);
+    for(let i=1;i<separated.length;i++){
+      const tail=separated.slice(i).join(" – ");
+      if(dateRange(tail)&&i===2){fields=[...separated.slice(0,i),tail];break;}
+    }
+    if(fields.length===1){
+      const at=value.match(/^(.+?)\s+at\s+(.+?)\s*\(([^()]+)\)$/iu);
+      if(at&&dateRange(at[3])&&roleEvidence.test(at[1]))fields=[at[1],at[2],at[3]];
+    }
+  }
   if (fields.length !== 3 && fields.length !== 4) return null;
   const dateIndices=fields.flatMap((field,index)=>dateRange(field)?[index]:[]);
   if(dateIndices.length!==1)return null;
@@ -232,6 +244,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
         }
         const fields=parseEmployment(value);
         if(fields){current=add(section,[line],fields);unresolved=false;}
+        else if(current&&/^(?:managed|led|developed|implemented|delivered|created|supported|coordinated|achieved|improved|increased|reduced|designed|maintained|conducted|prepared|handled|oversaw|built|executed|responsible for)\b/iu.test(value.trim())&&!value.includes("|")&&!dateRange(value)){current.fields.highlights+=(current.fields.highlights?"\n":"")+clean(value);current.sourceLines.push(line);}
         else if(current&&current.fields.highlights&&/^[a-z]/u.test(value.trim())&& !value.includes("|")&&!/\b\d{4}\b/u.test(value)){current.fields.highlights+=" "+clean(value);current.sourceLines.push(line);}
         else{current=null;if(!unresolved)warnings.push(`employment line ${line}: header is incomplete or ambiguous; its bullets were left unresolved.`);unresolved=true;}
       }
