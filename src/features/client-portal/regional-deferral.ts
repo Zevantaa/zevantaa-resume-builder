@@ -24,10 +24,10 @@ export function groupRegionalMissing(messages: readonly string[]): MissingRegion
       : /nationality for GCC/i.test(message) ? "gcc-nationality"
       : /GCC visa\/work status/i.test(message) ? "gcc-visa"
       : /notice period/i.test(message) ? "gcc-notice"
+      : /CEFR/i.test(message) ? "eu-cefr"
       : /at least one language/i.test(message) ? "gcc-languages"
       : /mother tongue/i.test(message) ? "eu-language"
       : /EU\/EEA work authorization/i.test(message) ? "eu-authorization"
-      : /CEFR/i.test(message) ? "eu-cefr"
       : "other";
     missing.set(id, [...(missing.get(id) ?? []), message]);
   }
