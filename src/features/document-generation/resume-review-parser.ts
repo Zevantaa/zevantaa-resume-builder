@@ -65,6 +65,17 @@ function dateRange(value: string): { startDate: string; endDate: string; isCurre
   return { startDate: start.month, endDate: end?.month ?? "", isCurrentRole: current ? "true" : "false" };
 }
 
+/** Recognize year-level evidence without manufacturing a canonical month. */
+function partialEmploymentPeriod(value: string): boolean {
+  const match=clean(value).match(/^(.+?)\s*(?:–|—|\bto\b|\s+-\s+|(?<=\d{4})-(?=\d{4}$))\s*(.+)$/iu);
+  if(!match)return false;
+  const start=dateValue(match[1]);
+  const current=/^(present|current|ongoing|now|working)$/iu.test(clean(match[2]));
+  const end=current?null:dateValue(match[2]);
+  if(!start||(!current&&!end)||(!start.year&&!end?.year))return false;
+  return current||(start.year??start.month!.slice(0,4))<=(end!.year??end!.month!.slice(0,4));
+}
+
 const roleEvidence = /\b(manager|engineer|executive|analyst|officer|consultant|specialist|director|developer|lead|assistant|intern|architect|designer|teacher|nurse|technician|coordinator|supervisor|accountant|scientist|researcher|chef|driver|operator|administrator|associate|advisor|adviser|writer|recruiter|auditor|pharmacist|physician|surgeon|lecturer|professor|mechanic|electrician|plumber|pilot|captain|counsellor|therapist|editor|head|president)\b/iu;
 const organizationEvidence = /\b(ltd|limited|llp|inc|corp|corporation|company|university|hospital|bank|group|solutions|technologies|services|industries|foundation|school|agency|gmbh|pvt|plc)\b/iu;
 function parseEmployment(value: string): Record<string, string> | null {
@@ -207,6 +218,12 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
             if(fields){current=add(section,group.map(item=>item.line),fields);i+=length-1;unresolved=false;break;}
           }
           if(!unresolved&&current?.sourceLines.includes(line))continue;
+        }
+        if(!bullet.test(value)&&parts(value).some(part=>partialEmploymentPeriod(part))){
+          current=null;
+          unresolved=true;
+          warnings.push(`employment line ${line}: valid year-level date evidence requires review; no month was inferred.`);
+          continue;
         }
         if(bullet.test(value)){
           if(current){current.fields.highlights+=(current.fields.highlights?"\n":"")+withoutBullet(value);current.sourceLines.push(line);}
