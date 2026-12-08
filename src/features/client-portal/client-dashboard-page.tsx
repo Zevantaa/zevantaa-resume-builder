@@ -154,6 +154,17 @@ export async function ClientDashboardPage() {
         <p className="type-supporting">These are internal, document-based indicators and not guarantees of third-party ATS acceptance. No comparison is shown until both measurements are compatible.</p>
       </section>
 
+      <section className="dashboard-workspace-panel client-outcome-profile-link"
+        aria-labelledby="client-help-desk-heading">
+        <div>
+          <span className="client-outcome-kicker">GUIDED ASSISTANCE</span>
+          <h2 className="type-heading-3" id="client-help-desk-heading">Help Desk</h2>
+          <p className="type-supporting">Find verified onboarding guides, document instructions and ATS explanations.
+            No AI-generated answers. If you still need help, send a support request.</p>
+        </div>
+        <Link href="/client/help" className="type-button dashboard-text-link">Explore Help Desk</Link>
+      </section>
+
       <section className="dashboard-workspace-panel client-outcome-profile-link">
         <div><h2 className="type-heading-3">My Career Profile</h2>
           <p className="type-supporting">Check work experience, education, skills, preferences and uploaded files in one place.</p>
