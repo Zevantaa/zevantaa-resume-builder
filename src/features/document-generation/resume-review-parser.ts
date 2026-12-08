@@ -22,6 +22,7 @@ const headings: Record<string, ReviewSection> = {
   projects: "projects", "key projects": "projects",
   "core competencies": "skills", "professional skills": "skills", "areas of expertise": "skills", "expertise": "skills", "core strengths": "skills", "technical competencies": "skills",
   "career objective": "summary", "executive profile": "summary", "about me": "summary", "work history": "employment", "career history": "employment", "career journey": "employment", "academic qualifications": "education", "qualifications": "education", "professional certifications": "certifications", "languages known": "languages",
+  "career summary": "summary", "professional profile": "summary", "objective": "summary", "objectives": "summary", "core expertise": "skills", "tools": "skills", "marketing tools": "skills", "computer skills": "skills", "key marketing capabilities": "skills", "certifications & training": "certifications", "certifications and trainings": "certifications", "language": "languages", "online projects": "projects", "earlier career progression": "employment", "qualification": "education", "education & credentials": "education",
   "additional information": "additional", "additional sections": "additional",
 };
 const months: Record<string, string> = {
@@ -34,14 +35,16 @@ const proficiency: Record<string, string> = {
   basic: "basic", conversational: "conversational", "professional working": "professional-working",
   fluent: "fluent", native: "native-or-bilingual", bilingual: "native-or-bilingual", "native or bilingual": "native-or-bilingual",
 };
-const bullet = /^[•●▪◦*\-–]\s+/;
+const bullet = /^[•●▪◦*➢\-–]\s*/u;
 const clean = (value: string) => value.trim().replace(/\s+/g, " ");
 const withoutBullet = (value: string) => clean(value.replace(bullet, ""));
 const parts = (value: string) => value.split("|").map(clean);
 const headingOf = (value: string) => headings[value.trim().replace(/:$/, "").toLowerCase()];
 
 function dateValue(value: string): { month?: string; year?: string } | null {
-  const date = clean(value);
+  const date = clean(value).replace(/,\s*/g," ");
+  const numeric = date.match(/^(0?[1-9]|1[0-2])\/(\d{4})$/);
+  if(numeric)return {month:`${numeric[2]}-${numeric[1].padStart(2,"0")}`};
   if (/^\d{4}-(0[1-9]|1[0-2])$/.test(date)) return { month: date };
   if (/^\d{4}$/.test(date)) return { year: date };
   const match = date.match(/^([A-Za-z]+)\.?\s+(\d{4})$/);
@@ -50,10 +53,10 @@ function dateValue(value: string): { month?: string; year?: string } | null {
 }
 
 function dateRange(value: string): { startDate: string; endDate: string; isCurrentRole: string } | null {
-  const match = clean(value).match(/^(.+?)\s+(?:-|–|—|to)\s+(.+)$/i);
+  const match = clean(value).match(/^(.+?)\s*(?:–|—|\bto\b|(?<!\d)-(?!\d)|(?<=\d)-(?=\s|[A-Za-z]))\s*(.+)$/i) ?? clean(value).match(/^(.+?)\s+-\s+(.+)$/i);
   if (!match) return null;
   const start = dateValue(match[1]);
-  const current = /^(present|current|ongoing|now)$/i.test(clean(match[2]));
+  const current = /^(present|current|ongoing|now|working)$/i.test(clean(match[2]));
   const end = current ? null : dateValue(match[2]);
   if (!start?.month || (!current && !end?.month) || (end && !end.month)) return null;
   if (end?.month && end.month < start.month) return null;
@@ -122,7 +125,7 @@ function parseLanguages(value: string): { entries: Record<string, string>[]; uns
 export function parseResumeReview(text: string): ResumeReviewDraft {
   const proposals: ResumeReviewProposal[] = [];
   const warnings: string[] = [];
-  const lines = text.split(/\n/);
+  const lines = text.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu,"").split(/\n/);
   let section: ReviewSection | null = null;
   let sectionLines: { value: string; line: number }[] = [];
   const seen = new Set<ReviewSection>();
