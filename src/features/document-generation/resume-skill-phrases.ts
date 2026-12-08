@@ -17,5 +17,5 @@ export function segmentSkillPhrases(value: string): string[] {
 const aliases:Record<string,string>={"ms excel":"Microsoft Excel","ms-excel":"Microsoft Excel","microsoft excel":"Microsoft Excel","excel":"Microsoft Excel","ms word":"Microsoft Word","microsoft word":"Microsoft Word"};
 export function skillIdentity(value:string):string {
   const key=value.normalize("NFKC").trim().replace(/\s+/gu," ").toLowerCase();
-  return (aliases[key]??key).toLowerCase();
+  return (Object.hasOwn(aliases,key)?aliases[key]:key).toLowerCase();
 }
