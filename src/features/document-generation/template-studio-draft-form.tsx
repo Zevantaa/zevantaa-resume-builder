@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState, type ChangeEvent } from "react";
+import type { PdfOutputKind } from "./pdf/pdf-filename";
 import { saveTemplateStudioDraftAction, type StudioDraftActionState } from "./save-template-studio-draft-action";
 import { previewTemplateStudioAction, type StudioPreviewState } from "./preview-template-studio-action";
 
@@ -21,13 +22,14 @@ const SAMPLE = JSON.stringify({
 
 type VisualField = "identity.fullName" | "identity.email" | "identity.phone" |
   "identity.location" | "target.jobTitle" | "profile.summary" |
-  "profile.experience" | "profile.education" | "profile.skills" | "profile.languages";
+  "profile.experience" | "profile.education" | "profile.skills" | "profile.languages" |
+  "letter.recipient" | "letter.body";
 type VisualBlock =
   | { kind: "field"; field: VisualField; label?: string }
   | { kind: "section"; title: string; fields: VisualField[] }
   | { kind: "divider" };
 type VisualDraft = {
-  schemaVersion: 1; outputKind: "global-ats-resume"; title: string;
+  schemaVersion: 1; outputKind: PdfOutputKind; title: string;
   pageSize: "A4" | "LETTER"; accentColor: string; blocks: VisualBlock[];
 };
 const FIELD_CHOICES: { value: VisualField; label: string }[] = [
@@ -41,17 +43,47 @@ const FIELD_CHOICES: { value: VisualField; label: string }[] = [
   { value: "profile.education", label: "Education" },
   { value: "profile.skills", label: "Skills" },
   { value: "profile.languages", label: "Languages" },
+  { value: "letter.recipient", label: "Letter recipient" },
+  { value: "letter.body", label: "Letter body" },
 ];
 const SECTION_CHOICES: VisualField[] = [
   "profile.summary", "profile.experience", "profile.education",
   "profile.skills", "profile.languages",
 ];
+const OUTPUT_CHOICES: { value: PdfOutputKind; label: string }[] = [
+  { value: "global-ats-resume", label: "Global ATS Resume" },
+  ...([1,2,3,4,5] as const).map(index => ({
+    value: `domestic-resume-${index}` as PdfOutputKind,
+    label: `Domestic Resume ${index}`,
+  })),
+  { value: "gcc-resume", label: "GCC Resume" },
+  { value: "europass-eu-resume", label: "Europass Resume" },
+  { value: "germany-lebenslauf", label: "Germany Lebenslauf" },
+  { value: "germany-anschreiben", label: "Germany Anschreiben" },
+  { value: "general-corporate-cover-letter", label: "General Corporate Cover Letter" },
+  { value: "international-relocation-cover-letter", label: "International Relocation Letter" },
+  { value: "technology-startup-cover-letter", label: "Technology & Startup Letter" },
+];
+function isLetter(kind: PdfOutputKind): boolean {
+  return kind.endsWith("-cover-letter") || kind === "germany-anschreiben";
+}
+function defaultBlocks(kind: PdfOutputKind): VisualBlock[] {
+  return isLetter(kind)
+    ? [{ kind: "field", field: "letter.body", label: "Application Letter" }]
+    : [{ kind: "field", field: "identity.fullName", label: "Full Name" },
+      { kind: "section", title: "Professional Experience", fields: ["profile.experience"] },
+      { kind: "section", title: "Education", fields: ["profile.education"] },
+      { kind: "section", title: "Skills", fields: ["profile.skills"] }];
+}
+
 function parseVisualDraft(source: string): VisualDraft | null {
   try {
     const value: unknown = JSON.parse(source);
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const item = value as Record<string, unknown>;
-    if (item.outputKind !== "global-ats-resume" || item.schemaVersion !== 1 ||
+    if (typeof item.outputKind !== "string" ||
+        !OUTPUT_CHOICES.some(choice => choice.value === item.outputKind) ||
+        item.schemaVersion !== 1 ||
         !Array.isArray(item.blocks)) return null;
     // The server remains the authority for final strict validation.
     if (typeof item.title !== "string" ||
@@ -84,6 +116,11 @@ export function TemplateStudioDraftForm() {
   const [source, setSource] = useState(SAMPLE);
   const [advanced, setAdvanced] = useState(false);
   const visual = parseVisualDraft(source);
+  const letterFields = visual ? isLetter(visual.outputKind) : false;
+  const allowedChoices = letterFields ? FIELD_CHOICES.filter(field => field.value.startsWith("letter."))
+    : FIELD_CHOICES.filter(field => !field.value.startsWith("letter."));
+  const allowedSections = letterFields ? (["letter.recipient", "letter.body"] as VisualField[])
+    : SECTION_CHOICES;
   function changeVisual(change: (draft: VisualDraft) => VisualDraft) {
     if (!visual) return;
     setSource(formatVisualDraft(change(visual)));
@@ -135,10 +172,21 @@ export function TemplateStudioDraftForm() {
     </label>
     {fileError && <p role="alert" className="type-supporting">{fileError}</p>}
 
-    <div className="layout-stack" aria-label="Visual Global ATS template editor">
-      <h3 className="type-heading-3">Design your Global ATS resume</h3>
+    <div className="layout-stack" aria-label="Visual document template editor">
+      <h3 className="type-heading-3">Design your document template</h3>
       <p className="type-supporting">Use these controls to organize headings, resume sections, page format and accent color. Candidate information is always taken from the confirmed career profile; these controls cannot edit or delete candidate facts.</p>
       {visual ? <>
+        <div className="regional-field">
+          <label htmlFor="studio-visual-family">Document format</label>
+          <select id="studio-visual-family" value={visual.outputKind} onChange={event => {
+            const kind = event.target.value as PdfOutputKind;
+            changeVisual(draft => ({ ...draft, outputKind: kind,
+              title: OUTPUT_CHOICES.find(choice => choice.value === kind)?.label ?? draft.title,
+              blocks: defaultBlocks(kind) }));
+          }}>
+            {OUTPUT_CHOICES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </div>
         <div className="regional-field">
           <label htmlFor="studio-visual-title">Template name</label>
           <input id="studio-visual-title" maxLength={120} value={visual.title}
@@ -178,9 +226,9 @@ export function TemplateStudioDraftForm() {
                 onChange={event => updateBlock(index, { ...block, title: event.target.value })} />
             </label>
             <label className="regional-field">Career information shown in this section
-              <select value={block.fields[0] ?? "profile.summary"}
+              <select value={block.fields[0] ?? (letterFields ? "letter.body" : "profile.summary")}
                 onChange={event => updateBlock(index, { ...block, fields: [event.target.value as VisualField] })}>
-                {SECTION_CHOICES.map(field => <option key={field} value={field}>
+                {allowedSections.map(field => <option key={field} value={field}>
                   {FIELD_CHOICES.find(choice => choice.value === field)?.label}
                 </option>)}
               </select>
@@ -189,7 +237,7 @@ export function TemplateStudioDraftForm() {
           {block.kind === "field" && <label className="regional-field">Information
             <select value={block.field} onChange={event => updateBlock(index,
               { kind: "field", field: event.target.value as VisualField, ...(block.label ? { label: block.label } : {}) })}>
-              {FIELD_CHOICES.map(field => <option key={field.value} value={field.value}>{field.label}</option>)}
+              {allowedChoices.map(field => <option key={field.value} value={field.value}>{field.label}</option>)}
             </select>
           </label>}
           {block.kind === "divider" && <p className="type-supporting">Decorative horizontal divider, without candidate data.</p>}
@@ -197,13 +245,13 @@ export function TemplateStudioDraftForm() {
         <div className="flex flex-wrap gap-2">
           <button type="button" className="type-button" disabled={visual.blocks.length >= 24}
             onClick={() => changeVisual(draft => ({ ...draft, blocks: [...draft.blocks,
-              { kind: "section", title: "Additional Details", fields: ["profile.languages"] }] }))}>Add section</button>
+              { kind: "section", title: letterFields ? "Letter Body" : "Additional Details", fields: [letterFields ? "letter.body" : "profile.languages"] }] }))}>Add section</button>
           <button type="button" className="type-button" disabled={visual.blocks.length >= 24}
             onClick={() => changeVisual(draft => ({ ...draft, blocks: [...draft.blocks,
               { kind: "divider" }] }))}>Add divider</button>
         </div>
-        <p className="type-supporting">Even when a section is not listed above, the real Global ATS renderer retains every verified candidate section. Use Preview and Save below to validate and version your design.</p>
-      </> : <p role="status" className="type-supporting">Visual editing supports Global ATS designs. Imported other-market manifests remain available in Advanced JSON view for fictional preview only; they are not eligible for live activation.</p>}
+        <p className="type-supporting">Even when a section is not listed above, the real Global ATS renderer retains every verified candidate section. Use Preview and Save below to validate and version your design. Activating a saved version requires separate administrator approval and the runtime release switch.</p>
+      </> : <p role="status" className="type-supporting">The imported manifest cannot be represented safely in the visual editor. Inspect it in Advanced JSON, or choose a supported design.</p>}
       <button type="button" className="type-button" onClick={() => setAdvanced(value => !value)}
         aria-expanded={advanced} aria-controls="studio-json-editor">
         {advanced ? "Hide advanced JSON" : "Show advanced JSON"}
