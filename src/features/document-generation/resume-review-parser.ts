@@ -1,4 +1,5 @@
 /** Deterministic proposals only. Nothing here writes to the canonical profile. */
+import { segmentSkillPhrases, skillIdentity } from "./resume-skill-phrases.ts";
 export type ReviewSection = "summary" | "employment" | "education" | "skills" | "certifications" | "languages" | "projects" | "additional";
 export interface ResumeReviewProposal {
   id: string;
@@ -19,6 +20,8 @@ const headings: Record<string, ReviewSection> = {
   certifications: "certifications", certificates: "certifications",
   languages: "languages", "language skills": "languages",
   projects: "projects", "key projects": "projects",
+  "core competencies": "skills", "professional skills": "skills", "areas of expertise": "skills", "expertise": "skills", "core strengths": "skills", "technical competencies": "skills",
+  "career objective": "summary", "executive profile": "summary", "about me": "summary", "work history": "employment", "career history": "employment", "career journey": "employment", "academic qualifications": "education", "qualifications": "education", "professional certifications": "certifications", "languages known": "languages",
   "additional information": "additional", "additional sections": "additional",
 };
 const months: Record<string, string> = {
@@ -123,6 +126,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
   let section: ReviewSection | null = null;
   let sectionLines: { value: string; line: number }[] = [];
   const seen = new Set<ReviewSection>();
+  const seenSkills = new Map<string, ResumeReviewProposal>();
   const add = (kind: ReviewSection, sourceLines: number[], fields: Record<string, string>) => {
     if (proposals.length >= 200) {
       if (!warnings.includes("Proposal limit reached; remaining source lines require manual review.")) warnings.push("Proposal limit reached; remaining source lines require manual review.");
@@ -138,8 +142,12 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
     if (section === "summary") {
       if (meaningful.length) add(section, meaningful.map(({ line }) => line), { text: meaningful.map(({ value }) => clean(value)).join("\n") });
     } else if (section === "skills") {
-      for (const { value, line } of meaningful) for (const item of withoutBullet(value).split(/[,;]+/)) {
-        if (clean(item)) add(section, [line], { name: clean(item) });
+      for (const { value, line } of meaningful) for (const item of segmentSkillPhrases(value)) {
+        const key = skillIdentity(item);
+        const existing = seenSkills.get(key);
+        if (existing) { if (!existing.sourceLines.includes(line)) existing.sourceLines.push(line); continue; }
+        const proposal = add(section, [line], { name: item });
+        if (proposal) seenSkills.set(key, proposal);
       }
     } else if (section === "languages") {
       for (const { value, line } of meaningful) {
@@ -210,7 +218,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
       flush();
       if (seen.has(next)) warnings.push(`Repeated ${next} heading at line ${index + 1}; entries remain separately reviewable.`);
       seen.add(next); section = next;
-    } else if (section && /^[A-Z][A-Z &/]{2,40}:?$/.test(value.trim()) && value.trim().split(/\s+/).length <= 5) {
+    } else if (section && (section !== "skills" || value.trim().endsWith(":")) && /^[A-Z][A-Z &/]{2,40}:?$/.test(value.trim()) && value.trim().split(/\s+/).length <= 5) {
       flush(); warnings.push(`Unrecognized heading at line ${index + 1}; following text left unresolved.`); section = null;
     } else if (section) sectionLines.push({ value, line: index + 1 });
   });
