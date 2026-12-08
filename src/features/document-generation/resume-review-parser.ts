@@ -24,6 +24,7 @@ const headings: Record<string, ReviewSection> = {
   "core competencies": "skills", "professional skills": "skills", "areas of expertise": "skills", "expertise": "skills", "core strengths": "skills", "technical competencies": "skills",
   "career objective": "summary", "executive profile": "summary", "about me": "summary", "work history": "employment", "career history": "employment", "career journey": "employment", "academic qualifications": "education", "qualifications": "education", "professional certifications": "certifications", "languages known": "languages",
   "career summary": "summary", "professional profile": "summary", "objective": "summary", "objectives": "summary", "core expertise": "skills", "tools": "skills", "marketing tools": "skills", "computer skills": "skills", "key marketing capabilities": "skills", "certifications & training": "certifications", "certifications and trainings": "certifications", "language": "languages", "online projects": "projects", "earlier career progression": "employment", "qualification": "education", "education & credentials": "education",
+  "employment": "employment", "career experience": "employment", "professional background": "employment", "work experience history": "employment", "professional history": "employment",
   "additional information": "additional", "additional sections": "additional",
 };
 const months: Record<string, string> = {
@@ -64,13 +65,21 @@ function dateRange(value: string): { startDate: string; endDate: string; isCurre
   return { startDate: start.month, endDate: end?.month ?? "", isCurrentRole: current ? "true" : "false" };
 }
 
+const roleEvidence = /\b(manager|engineer|executive|analyst|officer|consultant|specialist|director|developer|lead|assistant|intern|architect|designer|teacher|nurse|technician|coordinator|supervisor|accountant|scientist|researcher|chef|driver|operator|administrator|associate|advisor|adviser|writer|recruiter|auditor|pharmacist|physician|surgeon|lecturer|professor|mechanic|electrician|plumber|pilot|captain|counsellor|therapist|editor|head|president)\b/iu;
+const organizationEvidence = /\b(ltd|limited|llp|inc|corp|corporation|company|university|hospital|bank|group|solutions|technologies|services|industries|foundation|school|agency|gmbh|pvt|plc)\b/iu;
 function parseEmployment(value: string): Record<string, string> | null {
   const fields = parts(value);
-  if(fields.length===3 && /\b(manager|engineer|executive|analyst|officer|consultant|specialist|director|developer|lead|assistant|intern)\b/iu.test(fields[1]) && !/\b(manager|engineer|executive|analyst|officer|consultant|specialist|director|developer|lead|assistant|intern)\b/iu.test(fields[0])) [fields[0],fields[1]]=[fields[1],fields[0]];
   if (fields.length !== 3 && fields.length !== 4) return null;
-  const range = dateRange(fields.at(-1)!);
-  if (!fields[0] || !fields[1] || !range || (fields.length === 4 && !fields[2])) return null;
-  return { jobTitle: fields[0], employerName: fields[1], location: fields.length === 4 ? fields[2] : "", ...range, highlights: "", description: "" };
+  const dateIndices=fields.flatMap((field,index)=>dateRange(field)?[index]:[]);
+  if(dateIndices.length!==1)return null;
+  const dateIndex=dateIndices[0];
+  const range=dateRange(fields[dateIndex])!;
+  const names=fields.filter((_,index)=>index!==dateIndex);
+  if(names.some(name=>!name||dateValue(name)))return null;
+  const [first,second]=names;
+  const reverse=(!roleEvidence.test(first)&&roleEvidence.test(second))||(organizationEvidence.test(first)&&!organizationEvidence.test(second)&&roleEvidence.test(second));
+  if(dateIndex!==fields.length-1&&!reverse&&!roleEvidence.test(first))return null;
+  return {jobTitle:reverse?second:first,employerName:reverse?first:second,location:names[2]??"",...range,highlights:"",description:""};
 }
 
 const degreePattern = /^(?:b\.?\s*(?:a|sc|com|tech|e|ca|ba)\b|m\.?\s*(?:a|sc|com|tech|e|ca|ba)\b|bachelor\b|master\b|doctor\b|ph\.?d\b|diploma\b|postgraduate\b|post graduate\b|pgdm\b|secondary\b|higher secondary\b|matriculation\b|10\+2\b)/iu;
@@ -186,15 +195,18 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
       let unresolved = false;
       for (let i=0;i<meaningful.length;i++) {
         const {value,line}=meaningful[i];
-        const next=meaningful[i+1],third=meaningful[i+2];
-        const titlePattern=/\b(manager|engineer|executive|analyst|officer|consultant|specialist|director|developer|lead|assistant|intern)\b/iu;
-        if(!bullet.test(value)&&next&&!bullet.test(next.value)){
-          const combined=dateRange(next.value)?parseEmployment(value+" | "+next.value):null;
-          if(combined){current=add(section,[line,next.line],combined);i++;unresolved=false;continue;}
-          if(third&&dateRange(third.value)&&titlePattern.test(value)!==titlePattern.test(next.value)){
-            const fields=parseEmployment(value+" | "+next.value+" | "+third.value);
-            if(fields){current=add(section,[line,next.line,third.line],fields);i+=2;unresolved=false;continue;}
+        if(!bullet.test(value)){
+          for(const length of [1,2,3]){
+            const group=meaningful.slice(i,i+length);
+            if(group.length!==length||group.some(item=>bullet.test(item.value)))continue;
+            if(length>1&&group.some((item,j)=>j>0&&item.line-group[j-1].line>2))continue;
+            const joined=group.map(item=>item.value).join(" | ");
+            const tokens=parts(joined);
+            if(length>1&&(!tokens.some(token=>roleEvidence.test(token))||tokens.filter(token=>dateRange(token)).length!==1))continue;
+            const fields=parseEmployment(joined);
+            if(fields){current=add(section,group.map(item=>item.line),fields);i+=length-1;unresolved=false;break;}
           }
+          if(!unresolved&&current?.sourceLines.includes(line))continue;
         }
         if(bullet.test(value)){
           if(current){current.fields.highlights+=(current.fields.highlights?"\n":"")+withoutBullet(value);current.sourceLines.push(line);}
