@@ -12,7 +12,7 @@ create table public.client_regional_deferrals (
   constraint valid_regional_deferral_groups check (
     skipped_groups <@ array[
       'global-market','global-title','germany','gcc-nationality','gcc-visa',
-      'gcc-notice','gcc-languages','eu-language','eu-authorization','eu-cefr'
+      'gcc-notice','gcc-languages','eu-language','eu-authorization','eu-cefr','other'
     ]::text[]
   )
 );
@@ -26,8 +26,8 @@ create function public.save_client_regional_deferral(
 ) returns boolean language plpgsql security invoker set search_path = '' as $$
 declare p record; previous record; groups text[] := '{}'; all_skipped boolean := false;
 begin
-  if p_group not in ('all','global-market','global-title','germany','gcc-nationality',
-    'gcc-visa','gcc-notice','gcc-languages','eu-language','eu-authorization','eu-cefr')
+  if p_group is null or p_group not in ('all','global-market','global-title','germany','gcc-nationality',
+    'gcc-visa','gcc-notice','gcc-languages','eu-language','eu-authorization','eu-cefr','other')
     or p_defer is null then return false; end if;
   select c.career_revision,c.existing_resume_file_id,c.selected_package_code
     into p from public.candidate_profiles c

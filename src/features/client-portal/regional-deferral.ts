@@ -10,6 +10,7 @@ export const REGIONAL_GROUPS = {
   "eu-language": "European mother tongue",
   "eu-authorization": "EU work authorization",
   "eu-cefr": "European language assessment (CEFR)",
+  "other": "Other regional requirements",
 } as const;
 export type RegionalGroup = keyof typeof REGIONAL_GROUPS;
 export type MissingRegionalGroup = { id: RegionalGroup; label: string; missing: string[] };
@@ -27,7 +28,7 @@ export function groupRegionalMissing(messages: readonly string[]): MissingRegion
       : /mother tongue/i.test(message) ? "eu-language"
       : /EU\/EEA work authorization/i.test(message) ? "eu-authorization"
       : /CEFR/i.test(message) ? "eu-cefr"
-      : "global-title";
+      : "other";
     missing.set(id, [...(missing.get(id) ?? []), message]);
   }
   return Object.entries(REGIONAL_GROUPS)
