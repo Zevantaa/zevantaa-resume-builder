@@ -34,5 +34,5 @@ export async function deferRegionalGroupAction(form: FormData): Promise<void> {
   });
   if (!saved) redirect("/client/onboarding?result=changed");
   revalidatePath("/client","layout");
-  redirect("/client/onboarding");
+  redirect(group === "all" && defer === "yes" ? "/client" : "/client/onboarding");
 }

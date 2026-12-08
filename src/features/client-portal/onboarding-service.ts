@@ -3,6 +3,8 @@ import { cache } from "react";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { resolveLinkedClientProfile } from "./contact-profile-service";
 import { onboardingStage, regionalReadiness } from "./onboarding-state";
+import { groupRegionalMissing, isRegionalDeferred } from "./regional-deferral";
+import { getRegionalDeferral } from "./regional-deferral-service";
 import type { RegionalIntake } from "@/types/regional-intake";
 import { packageAllowsOutput } from "@/features/document-generation/package-routing";
 import { isGermanyPackage } from "@/features/document-generation/package-routing";
@@ -33,6 +35,9 @@ export const getClientOnboarding = cache(async () => {
     if (languages.error) throw new Error("Language readiness is unavailable.");
     if (!languages.data?.length) regionalMissing.push("Add at least one language and proficiency in your career profile.");
   }
+  const regionalGroups = groupRegionalMissing(regionalMissing);
+  const regionalDeferral = await getRegionalDeferral(linked.profileId,p.existing_resume_file_id,p.selected_package_code);
+  const regionalDeferred = isRegionalDeferred(regionalGroups,regionalDeferral.skippedGroups,regionalDeferral.skipAll);
   // Completed legacy sources still require the new explicit snapshot confirmation.
   const reviews = await db.from("profile_resume_reviews").select("id")
     .eq("candidate_profile_id", linked.profileId)
@@ -44,7 +49,8 @@ export const getClientOnboarding = cache(async () => {
     p.onboarding_confirmed_source === p.existing_resume_file_id &&
     p.onboarding_confirmed_photo === p.gcc_photo_file_id && p.onboarding_confirmed_package === p.selected_package_code;
   return { profileId: linked.profileId, revision: p.career_revision as number, regionalMissing,
+    regionalGroups, regionalDeferral,
     sourceId: p.existing_resume_file_id as string | null, photoId: p.gcc_photo_file_id as string | null, packageCode: p.selected_package_code as string,
     stage: onboardingStage({ source: Boolean(p.existing_resume_file_id), sourceConfirmed,
-      processing: (jobs ?? []).some(j => ["pending", "processing"].includes(j.status)), regionalMissing, confirmed }) };
+      processing: (jobs ?? []).some(j => ["pending", "processing"].includes(j.status)), regionalMissing, confirmed, regionalDeferred }) };
 });

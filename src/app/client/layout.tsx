@@ -30,8 +30,8 @@ export default async function ClientLayout({
   if (auth.mustChangePassword) redirect("/change-password");
   const onboarding = await getClientOnboarding();
   const path = (await headers()).get("x-zevantaa-path");
-  if (onboarding.stage !== "complete" && !ONBOARDING_PATHS.some(allowed => allowed === path) && path !== "/client/account") redirect("/client/onboarding");
-  const visibleNavigation = onboarding.stage === "complete" ? navigation : [
+  if (onboarding.stage !== "complete" && onboarding.stage !== "deferred" && !ONBOARDING_PATHS.some(allowed => allowed === path) && path !== "/client/account") redirect("/client/onboarding");
+  const visibleNavigation = onboarding.stage === "complete" || onboarding.stage === "deferred" ? navigation : [
     { href: "/client/onboarding", label: "Complete your profile", note: "Three easy steps" },
     { href: "/client/career-profile", label: "Review Career Details" },
     { href: "/client/account", label: "Account & Support" },

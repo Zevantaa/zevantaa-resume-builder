@@ -14,9 +14,6 @@ create table public.client_regional_deferrals (
       'global-market','global-title','germany','gcc-nationality','gcc-visa',
       'gcc-notice','gcc-languages','eu-language','eu-authorization','eu-cefr'
     ]::text[]
-  ),
-  constraint unique_regional_deferral_groups check (
-    cardinality(skipped_groups) = (select count(distinct g) from unnest(skipped_groups) g)
   )
 );
 alter table public.client_regional_deferrals enable row level security;

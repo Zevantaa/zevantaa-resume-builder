@@ -1,7 +1,7 @@
 import type { RegionalIntake } from "@/types/regional-intake";
 import { packageAllowsOutput } from "@/features/document-generation/package-routing";
 
-export type OnboardingStage = "upload" | "processing" | "review" | "regional" | "confirm" | "complete";
+export type OnboardingStage = "upload" | "processing" | "review" | "regional" | "confirm" | "complete" | "deferred";
 export function regionalReadiness(packageCode: string, intake: RegionalIntake | undefined, approvedCodes: readonly string[] = []): string[] {
   const missing: string[] = [];
   if (packageCode !== "germany") {
@@ -25,13 +25,13 @@ export function regionalReadiness(packageCode: string, intake: RegionalIntake | 
 }
 
 export function onboardingStage(input: { source: boolean; sourceConfirmed: boolean; processing: boolean;
-  regionalMissing: readonly string[]; confirmed: boolean }): OnboardingStage {
+  regionalMissing: readonly string[]; confirmed: boolean; regionalDeferred?: boolean }): OnboardingStage {
   if (!input.source) return "upload";
   // A source explicitly confirmed by an authorized client/admin cannot be
   // blocked by an older still-pending extraction job for the same file.
   if (!input.sourceConfirmed && input.processing) return "processing";
   if (!input.sourceConfirmed) return "review";
-  if (input.regionalMissing.length) return "regional";
+  if (input.regionalMissing.length) return input.regionalDeferred ? "deferred" : "regional";
   return input.confirmed ? "complete" : "confirm";
 }
 
