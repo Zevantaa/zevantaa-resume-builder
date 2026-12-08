@@ -79,6 +79,25 @@ export async function getStudioActivationState(
   return data ? { eventId: Number(data.id), draftId: data.draft_id } : EMPTY_ACTIVATION;
 }
 
+/** Single authorization-checked read for all 13 families. Avoid 13
+ * separate round trips whenever an administrator opens Template Studio.
+ */
+export async function getStudioActivationStates(): Promise<Record<string,StudioActivationState>> {
+  const actor=await requireApplicationRole("admin");
+  if (!actor.userId) throw new Error("Administrator session unavailable.");
+  const {data,error}=await createSupabaseAdminClient().rpc(
+    "get_template_studio_latest_activations",{p_actor_id:actor.userId});
+  if(error||!Array.isArray(data))throw new Error("Template activation list unavailable.");
+  const states:Record<string,StudioActivationState>={};
+  for(const row of data){
+    if(typeof row.output_kind!=="string"||!Number.isSafeInteger(Number(row.event_id))||
+       Number(row.event_id)<1|| (row.draft_id!==null&&typeof row.draft_id!=="string"))
+      throw new Error("Template Studio returned an invalid activation record.");
+    states[row.output_kind]={eventId:Number(row.event_id),draftId:row.draft_id};
+  }
+  return states;
+}
+
 /** Stage a validated, inert template for a single approved document type.
  * This writes append-only metadata and does not alter existing PDFs.
  */

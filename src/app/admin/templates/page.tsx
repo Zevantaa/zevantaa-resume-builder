@@ -3,7 +3,7 @@ import { V1_TEMPLATE_IMPLEMENTATION_VERSION, TEMPLATE_REFERENCE_STATUS } from "@
 import { OUTPUT_TITLES } from "@/features/client-portal/client-dashboard-view";
 import { TemplateStudioDraftForm } from "@/features/document-generation/template-studio-draft-form";
 import { StudioActivationPanel } from "@/features/document-generation/template-studio-activation-panel";
-import { getStudioActivationState, listTemplateStudioDrafts } from "@/features/document-generation/template-studio-service";
+import { getStudioActivationStates, listTemplateStudioDrafts } from "@/features/document-generation/template-studio-service";
 import { StudioFamilyActivationPanel } from "@/features/document-generation/template-studio-family-activation-panel";
 
 export default async function TemplateLibraryPage() {
@@ -13,12 +13,14 @@ export default async function TemplateLibraryPage() {
   let current = { eventId: 0, draftId: null as string | null };
   let familyStates: Record<string, { eventId: number; draftId: string | null }> = {};
   try {
-    [drafts, current] = await Promise.all([
-      listTemplateStudioDrafts(), getStudioActivationState("global-ats-resume"),
+    const [savedDrafts, states] = await Promise.all([
+      listTemplateStudioDrafts(), getStudioActivationStates(),
     ]);
-    const families = Object.keys(TEMPLATE_REFERENCE_STATUS).filter(kind => kind !== "global-ats-resume");
-    const records = await Promise.all(families.map(kind => getStudioActivationState(kind)));
-    familyStates = Object.fromEntries(families.map((kind, index) => [kind, records[index]]));
+    drafts=savedDrafts;
+    current=states["global-ats-resume"]??{eventId:0,draftId:null};
+    familyStates=Object.fromEntries(Object.keys(TEMPLATE_REFERENCE_STATUS)
+      .filter(kind=>kind!=="global-ats-resume")
+      .map(kind=>[kind,states[kind]??{eventId:0,draftId:null}]));
   } catch {
     // A Vercel preview may be built before the pending Studio migrations.
     // Do not imply that its activation controls or snapshots are available.

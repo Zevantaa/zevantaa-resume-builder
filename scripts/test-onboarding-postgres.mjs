@@ -156,3 +156,6 @@ console.log('PASS Help Desk: published seed, browser role denied, immutable know
 
 sql(readFileSync('tests/admin-directory-pagination-postgres-fixture.sql','utf8'));
 console.log('PASS Admin directory: private RPC authorization, filtered SQL paging and count clamps');
+
+sql(readFileSync('tests/template-studio-latest-states-postgres-fixture.sql','utf8'));
+console.log('PASS Template Studio: one private latest-activation lookup with role guards');
