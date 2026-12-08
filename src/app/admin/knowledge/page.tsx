@@ -24,6 +24,7 @@ export default async function AdminKnowledgePage({searchParams}:{
       <div><span>Drafts awaiting review</span><strong>{draft}</strong></div>
       <div><span>All retained articles</span><strong>{articles.length}</strong></div>
     </section>
+    <div className="dashboard-workspace-grid">
     <section className="dashboard-workspace-panel layout-stack" aria-labelledby="knowledge-editor-heading">
       <div className="client-outcome-section-title">
         <h2 className="type-heading-3" id="knowledge-editor-heading">
@@ -84,5 +85,6 @@ export default async function AdminKnowledgePage({searchParams}:{
         </article>)}
       </div>
     </section>
+    </div>
   </div>;
 }
