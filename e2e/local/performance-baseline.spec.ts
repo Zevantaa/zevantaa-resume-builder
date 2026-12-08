@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 const APP = "http://127.0.0.1:3000";
 function localCredentials() {
@@ -13,7 +13,7 @@ function localCredentials() {
       const index=line.indexOf("="); return [line.slice(0,index),line.slice(index+1)];
     }));
 }
-async function signIn(page, email, password, portal) {
+async function signIn(page: Page, email: string, password: string, portal: "client" | "admin") {
   await page.goto(APP+"/login?portal="+portal,{waitUntil:"domcontentloaded"});
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
