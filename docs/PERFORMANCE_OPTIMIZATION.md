@@ -21,3 +21,16 @@ To claim numerical improvements, compare equivalent release commits on the same 
 
 ## Invariants
 Never cache or share a user's private candidate data across requests; never bypass source confirmation, role permissions, regional readiness or version-protected document generation. No cached/placeholder ATS numbers may be passed off as measured results.
+
+## Second engineering pass — data access, editing and mobile assurance
+- **Admin directory:** `admin_directory_page_v1` is a private, service-role-only, admin-identity-checked SQL function that builds current source-review status, applies filtering and pagination in PostgreSQL and transfers at most 25 directory entries per page. The existing private PDF status verifier still checks the visible page; a missing migration fails closed. A 60-client synthetic fixture checks paging and search.
+- **Career editor:** Memoized profile serialization prevents duplicate work on each keystroke, while deferred skill searching avoids blocking typing during suggestions. Career facts, revision checks and form submissions are unchanged.
+- **Template Studio:** `get_template_studio_latest_activations` reads the newest version across the supported document families in one indexed, privately authorized call instead of one call per family. Existing draft immutability and activation version guards remain enforced.
+- **Navigation:** Directory client-action links do not prefetch dozens of private client routes on initial render. Sidebar prefetch is restricted to the likely client documents destination.
+- **PDF previews:** Verified PDF previews remain on-demand through the existing private endpoint. No PDF bytes or rendering library is loaded automatically on ordinary dashboard visits.
+- **Mobile:** A disposable authenticated 390px-viewport test checks that key client pages do not overflow the root page horizontally. Route timings are logged but not treated as production user performance.
+
+### Release discipline
+Apply `20261208000600_admin_directory_page.sql` and `20261208000700_template_studio_latest_states.sql` after earlier migrations and before the application code that depends on them. Both functions fail closed for unauthorized clients. Recheck the production migration inventory and do not activate code before migration verification.
+
+A green synthetic timing run does not establish live Core Web Vitals, a production p75 speed-up or concurrent load capacity. Real-client measurements and controlled before/after production-like benchmarks remain separate release acceptance work. A rollback may retain the additive private SQL functions and indexes.

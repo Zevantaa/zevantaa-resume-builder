@@ -72,3 +72,27 @@ test("record isolated admin client directory navigation baseline",async({browser
     }
   }finally{await context.close().catch(()=>{});}
 });
+
+test("mobile viewport keeps core client routes usable without page-level horizontal overflow",async({browser})=>{
+  const f=localCredentials();
+  const context=await browser.newContext({
+    viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,
+  });
+  try{
+    const page=await context.newPage();
+    await signIn(page,f.deliveryEmail,f.deliveryPassword,"client");
+    for(const path of ["/client","/client/documents","/client/career-profile","/client/help"]){
+      const started=Date.now();
+      await page.goto(APP+path,{waitUntil:"domcontentloaded",timeout:30000});
+      await expect(page.locator("h1").first()).toBeVisible({timeout:30000});
+      const width=await page.evaluate(()=>({
+        pageWidth:document.documentElement.scrollWidth,
+        viewportWidth:document.documentElement.clientWidth,
+      }));
+      console.log("LOCAL_MOBILE_PERF "+JSON.stringify({
+        route:path,elapsedToHeadingMs:Date.now()-started,...width,
+      }));
+      expect(width.pageWidth).toBeLessThanOrEqual(width.viewportWidth+4);
+    }
+  }finally{await context.close().catch(()=>{});}
+});
