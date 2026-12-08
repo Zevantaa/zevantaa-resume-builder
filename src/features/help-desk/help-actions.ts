@@ -13,14 +13,14 @@ function expected(form:FormData,keys:readonly string[]):boolean {
   return found.length===keys.length && found.every(key=>keys.includes(key)) &&
     keys.every(key=>form.getAll(key).length===1);
 }
-async function limit(role:"client"|"admin",count:number) {
+async function limit(role:"client"|"admin",scope:"help-admin"|"help-feedback"|"help-request",count:number) {
   const actor=await requireApplicationRole(role);
   if(!actor.userId)throw new Error("Session required.");
   if(process.env.NODE_ENV==="production")
-    await (await import("@/lib/security/rate-limit")).enforceRateLimit("career-save",actor.userId,count);
+    await (await import("@/lib/security/rate-limit")).enforceRateLimit(scope,actor.userId,count);
 }
 export async function publishHelpArticleAction(form:FormData):Promise<void> {
-  await limit("admin",25);
+  await limit("admin","help-admin",40);
   const keys=["id","revision","title","summary","body","category","audience","keywords","intent"];
   if(!expected(form,keys))redirect("/admin/knowledge?result=invalid");
   const input=Object.fromEntries(["title","summary","body","category","audience","keywords"]
@@ -39,7 +39,7 @@ export async function publishHelpArticleAction(form:FormData):Promise<void> {
   redirect("/admin/knowledge?result=saved");
 }
 export async function feedbackHelpArticleAction(form:FormData):Promise<void> {
-  await limit("client",40);
+  await limit("client","help-feedback",30);
   if(!expected(form,["id","helpful"]))redirect("/client/help?result=invalid");
   const id=form.get("id"),helpful=form.get("helpful");
   if(typeof id!=="string"||!["yes","no"].includes(String(helpful)))
@@ -50,7 +50,7 @@ export async function feedbackHelpArticleAction(form:FormData):Promise<void> {
   redirect("/client/help?result=feedback");
 }
 export async function createHelpRequestAction(form:FormData):Promise<void> {
-  await limit("client",15);
+  await limit("client","help-request",10);
   if(!expected(form,["subject","description","category"]))redirect("/client/help?result=invalid");
   try {await createClientHelpRequest({
     subject:form.get("subject"),description:form.get("description"),category:form.get("category"),

@@ -28,7 +28,7 @@ export async function previewTemplateStudioAction(
   try {
     if (process.env.NODE_ENV === "production") {
       const { enforceRateLimit } = await import("@/lib/security/rate-limit");
-      await enforceRateLimit("career-save", actor.userId!, 8);
+      await enforceRateLimit("studio-admin", actor.userId!, 12);
     }
     const { bytes, pageCount } = await renderAndValidateStudioPreview(JSON.parse(source));
     return {

@@ -30,7 +30,7 @@ export async function stageStudioFamilyActivationAction(
   }
   try {
     if (process.env.NODE_ENV === "production") {
-      await (await import("@/lib/security/rate-limit")).enforceRateLimit("career-save", actor.userId, 8);
+      await (await import("@/lib/security/rate-limit")).enforceRateLimit("studio-admin", actor.userId, 12);
     }
     const eventId = await stageStudioOutputActivation(kind,id || null,Number(rev));
     revalidatePath("/admin/templates");
