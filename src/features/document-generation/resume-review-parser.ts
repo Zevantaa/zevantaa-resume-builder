@@ -96,6 +96,10 @@ function parseEducation(value: string): Record<string, string> | null {
 
 function parseCertification(value: string): Record<string, string> | null {
   const fields = parts(value);
+  if(fields.length===1){
+    const match=value.match(/^(.+?)\s+[–—]\s+(.+)$/u);
+    if(match && /\b(university|academy|institute|college|google|microsoft|hubspot|semrush|coursera|udemy)\b/iu.test(match[2]))return parseCertification(match[1]+" | "+match[2]);
+  }
   if (fields.length < 2 || fields.length > 4 || !fields[0] || !fields[1] || dateValue(fields[1])) return null;
   let issuedOn = ""; let issueYear = ""; let expiresOn = ""; let expiryYear = "";
   for (const field of fields.slice(2)) {
