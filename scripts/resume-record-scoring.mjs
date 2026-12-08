@@ -20,3 +20,24 @@ export function scoreEmployment(expected,proposals){
  const fn=expected.length-tp;
  return {tp,fp,fn,precision:tp/(tp+fp||1),recall:tp/(tp+fn||1)};
 }
+
+/** Compare achievement multisets scoped to the full employment identity. */
+export function scoreResponsibilities(expected,proposals){
+ const identity=(t,e,s,d)=>JSON.stringify([norm(t),norm(e),normalizeDate(s),normalizeDate(d)]);
+ const counts=new Map();
+ for(const e of expected){
+  const id=identity(e.jobTitle,e.employerName,e.start,e.end);
+  for(const b of e.highlights??[]){const k=JSON.stringify([id,norm(b)]);counts.set(k,(counts.get(k)??0)+1);}
+ }
+ const total=[...counts.values()].reduce((a,b)=>a+b,0);
+ let tp=0,fp=0;
+ for(const p of proposals.filter(p=>p.section==="employment")){
+  const f=p.fields,id=identity(f.jobTitle,f.employerName,f.startDate,f.isCurrentRole==="true"?"present":f.endDate);
+  for(const b of (f.highlights??"").split("\n").map(norm).filter(Boolean)){
+   const k=JSON.stringify([id,b]);
+   if((counts.get(k)??0)>0){tp++;counts.set(k,counts.get(k)-1);}else fp++;
+  }
+ }
+ const fn=total-tp;
+ return {tp,fp,fn,precision:tp/(tp+fp||1),recall:tp/(tp+fn||1)};
+}
