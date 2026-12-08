@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 
 import { requireApplicationRole } from "@/features/authentication/authorization";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -21,7 +22,8 @@ export type ClientDashboardSummary = {
   targetMarkets: string[];
 };
 
-export async function resolveLinkedClientProfile(): Promise<LinkedClientProfile | null> {
+/** Request-scoped reuse: authorization and role linkage are checked afresh on each request. */
+export const resolveLinkedClientProfile = cache(async (): Promise<LinkedClientProfile | null> => {
   const context = await requireApplicationRole("client");
   if (!context.userId) {
     return null;
@@ -40,7 +42,7 @@ export async function resolveLinkedClientProfile(): Promise<LinkedClientProfile 
   }
 
   return { profileId: role.candidate_profile_id, userId: context.userId };
-}
+});
 
 export async function getClientContactProfile(): Promise<
   ClientContactProfile | null
