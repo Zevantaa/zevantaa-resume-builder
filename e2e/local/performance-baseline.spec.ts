@@ -32,13 +32,17 @@ test("record isolated client page-navigation baseline without private data",asyn
       expect(response?.ok()).toBe(true);
       await expect(page.locator("h1").first()).toBeVisible({timeout:30000});
       const elapsed=Date.now()-started;
+      if (path==="/client") {
+        await expect(page.locator("#outcome-package-heading")).toBeVisible({timeout:30000});
+      }
+      const useful=Date.now()-started;
       const navigation=await page.evaluate(()=>{
         const entry=performance.getEntriesByType("navigation")[0];
         if(!(entry instanceof PerformanceNavigationTiming)) return null;
         return {ttfbMs:Math.round(entry.responseStart),domInteractiveMs:Math.round(entry.domInteractive)};
       });
       console.log("LOCAL_PERF "+JSON.stringify({
-        route:path,elapsedToHeadingMs:elapsed, ...navigation,
+        route:path,elapsedToHeadingMs:elapsed,elapsedToUsefulMs:useful, ...navigation,
       }));
     }
   }finally{await context.close().catch(()=>{});}
@@ -55,12 +59,16 @@ test("record isolated admin client directory navigation baseline",async({browser
       expect(response?.ok()).toBe(true);
       await expect(page.locator("h1").first()).toBeVisible({timeout:30000});
       const elapsed=Date.now()-started;
+      if(path==="/admin" || path==="/admin/clients") {
+        await expect(page.locator("#admin-directory-heading")).toBeVisible({timeout:30000});
+      }
+      const useful=Date.now()-started;
       const nav=await page.evaluate(()=>{
         const e=performance.getEntriesByType("navigation")[0];
         return e && e instanceof PerformanceNavigationTiming
           ? {ttfbMs:Math.round(e.responseStart),domInteractiveMs:Math.round(e.domInteractive)} : null;
       });
-      console.log("LOCAL_PERF "+JSON.stringify({route:path,elapsedToHeadingMs:elapsed,...nav}));
+      console.log("LOCAL_PERF "+JSON.stringify({route:path,elapsedToHeadingMs:elapsed,elapsedToUsefulMs:useful,...nav}));
     }
   }finally{await context.close().catch(()=>{});}
 });

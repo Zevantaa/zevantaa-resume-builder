@@ -7,7 +7,7 @@ const mock = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
 registerHooks({ resolve(specifier, context, nextResolve) {
   if (specifier === "server-only") return { url: mock("export {}"), shortCircuit: true };
   if (specifier === "@/lib/supabase/admin") return { url: mock("export function createSupabaseAdminClient(){return globalThis.__adminQa.db}"), shortCircuit: true };
-  if (specifier === "@/features/authentication/authorization") return { url: mock("export async function requireApplicationRole(role){globalThis.__adminQa.authorize(role)}"), shortCircuit: true };
+  if (specifier === "@/features/authentication/authorization") return { url: mock("export async function requireApplicationRole(role){return globalThis.__adminQa.authorize(role)}"), shortCircuit: true };
   if (specifier === "./client-account-service" && context.parentURL?.endsWith("admin-stored-document-service.ts")) {
     return { url: mock("export async function getProvisionedClient(id){return globalThis.__adminQa.client(id)}"), shortCircuit: true };
   }
@@ -232,4 +232,40 @@ test("directory and detail links distinguish Open, Review, stored Download and g
   assert.match(css, /overflow-x: auto/u);
   assert.match(css, /admin-directory-filters \{ display: grid/u);
   assert.match(css, /@media \(max-width: 63\.99rem\) \{[\s\S]*admin-directory-table-container \.data-table__cell:last-child/u);
+});
+
+test("private directory RPC receives only authorized, server-owned filters and returns paged records", async () => {
+  const state=setup();
+  const calls=[];
+  globalThis.__adminQa.authorize=(role)=>{
+    assert.equal(role,"admin");
+    return {userId:"abababab-abab-4bab-8bab-abababababab"};
+  };
+  state.db.rpc=async(name,args)=>{
+    calls.push({name,args});
+    return {data:{clients:4,sourceResumes:3,awaitingReview:1,reviewed:2,
+      totalMatching:1,pageCount:1,currentPage:1,rows:[{
+        userId:u3,profileId:p3,fullName:"Cora Vale",email:"cora@example.invalid",
+        mobileNumber:"+490000000003",whatsappNumber:null,linkedinUrl:null,
+        packageCode:"europass-european-union",accountStatus:"active",
+        resumeStatus:"reviewed",hasSourceResume:true,
+      }]},error:null};
+  };
+  const output=await getAdminDirectoryData(filters({q:"Cora",status:"reviewed"}));
+  assert.deepEqual(calls,[{name:"admin_directory_page_v1",args:{
+    p_actor_id:"abababab-abab-4bab-8bab-abababababab",
+    p_search:"Cora",p_package:"",p_status:"reviewed",p_page:1,
+  }}]);
+  assert.deepEqual(output.rows.map(row=>row.fullName),["Cora Vale"]);
+  assert.equal(output.rows[0].generatedFileCount,1);
+  assert.equal(output.metrics.reviewed,2);
+  assert.equal(state.queries.includes("user_roles"),false,
+    "Directory must not scan user roles after SQL paging was selected");
+});
+test("missing private directory migration fails closed without reverting to a full-table scan",async()=>{
+  const state=setup();
+  globalThis.__adminQa.authorize=()=>({userId:"abababab-abab-4bab-8bab-abababababab"});
+  state.db.rpc=async()=>({data:null,error:{message:"missing migration"}});
+  await assert.rejects(getAdminDirectoryData(filters()),/Confirm migrations before release/u);
+  assert.equal(state.queries.includes("user_roles"),false);
 });
