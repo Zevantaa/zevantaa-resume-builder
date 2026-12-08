@@ -147,3 +147,6 @@ console.log('PASS Studio activation concurrency: one winner, stale writer denied
 
 sql(readFileSync('tests/auth-state-postgres-fixture.sql','utf8'));
 console.log('PASS Auth state: browser blocked, service role lacks Auth SELECT, protected password-state helper is usable');
+
+sql(readFileSync('tests/regional-deferral-postgres-fixture.sql','utf8'));
+console.log('PASS Regional deferral: snapshot/identity guards, deferred workspace state, no synthetic confirmation or publication');

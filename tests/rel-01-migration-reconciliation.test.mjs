@@ -4,10 +4,11 @@ import { compareMigrationHistory, readLocalMigrations } from "../scripts/check-m
 
 test("repository migration inventory is ordered and has no duplicate names or versions", () => {
   const local = readLocalMigrations();
-  assert.equal(local.length, 36);
+  assert.equal(local.length, 37);
   assert.equal(new Set(local.map((row) => row.name)).size, local.length);
   assert.equal(new Set(local.map((row) => row.version)).size, local.length);
-  assert.equal(local.at(-1).name, "template_studio_document_audit");
+  assert.equal(local.at(-1).name, "client_regional_deferrals");
+  assert.equal(local.at(-11).name, "template_studio_document_audit");
   assert.equal(local.at(-2).name, "template_studio_job_pinning");
   assert.equal(local.at(-3).name, "enable_germany_packages");
   assert.equal(local.at(-4).name, "ensure_germany_catalog");
