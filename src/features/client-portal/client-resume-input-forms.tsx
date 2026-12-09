@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { InlineAlert } from "@/components/ui";
@@ -31,13 +31,16 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, proposals, pro
 }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(confirmClientResumeProposalsAction, initial);
-  const defaults=defaultReviewSelection(proposals,proposalStates);
+  const defaults=useMemo(()=>defaultReviewSelection(proposals,proposalStates),[proposals,proposalStates]);
   const [selected,setSelected]=useState<Record<string,boolean>>(()=>defaults);
   const [mergeMode,setMergeMode]=useState(false);
   const [mergeSelection,setMergeSelection]=useState<Record<string,boolean>>({});
+  const [editedFields,setEditedFields]=useState<Record<string,Record<string,string>>>(()=>Object.fromEntries(proposals.map(p=>[p.id,{...p.fields}])));
   const [skillValues,setSkillValues]=useState<Record<string,string>>(()=>Object.fromEntries(proposals.filter(p=>p.section==="skills").map(p=>[p.id,p.fields.name])));
   const [identity,setIdentity]=useState({fullName:profile.fullName,mobileNumber:profile.mobileNumber,currentLocation:profile.currentLocation,linkedinUrl:profile.linkedinUrl});
   const [mergeNotice,setMergeNotice]=useState("");
+  const contactNeedsInput=!identity.fullName.trim()||!identity.mobileNumber.trim()||!identity.currentLocation.trim();
+  const contactSuggestions=sourceFacts.filter(f=>(f.field==="fullName"&&f.value!==identity.fullName)||(f.field==="phone"&&f.value!==identity.mobileNumber)||(f.field==="location"&&f.value!==identity.currentLocation));
   const groups=Object.entries({summary:"Professional summary",employment:"Work experience",education:"Education",skills:"Professional skills",certifications:"Certifications",languages:"Languages",projects:"Projects",additional:"Additional information"}).map(([section,title])=>({section,title,entries:proposals.filter(p=>p.section===section)})).filter(g=>g.entries.length);
   const includedCount=proposals.filter(p=>selected[p.id]).length;
   const exceptionCount=proposals.filter(p=>proposalStates[p.id]!=="already-saved"&&!defaults[p.id]).length;
@@ -62,8 +65,8 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, proposals, pro
       <div><strong>Your resume details are ready</strong><p className="type-supporting">We have included all supported information for you. Only make changes if something is incorrect or you want to leave it out.</p></div>
       <div className="quick-review-counts"><strong>{includedCount} included</strong>{savedCount>0&&<span>{savedCount} already saved</span>}{exceptionCount>0&&<span>{exceptionCount} need attention</span>}</div>
     </div>
-    <details className="smart-onboarding-proposal quick-review-contact">
-      <summary><div><strong>Personal and contact details</strong><small>{identity.fullName} · {identity.currentLocation} · {identity.mobileNumber}</small></div><span>Edit details</span></summary>
+    <details className="smart-onboarding-proposal quick-review-contact" open={contactNeedsInput||contactSuggestions.length>0?true:undefined}>
+      <summary><div><strong>Personal and contact details</strong><small>{identity.fullName} · {identity.currentLocation} · {identity.mobileNumber}</small></div><span>{contactSuggestions.length?"Resume contact details differ — review":"Edit details"}</span></summary>
     <fieldset className="resume-review-entry">
       <legend className="type-heading-4">Personal and contact details</legend>
       <p className="type-supporting text-text-muted">Confirm the details used across every document. Your sign-in email is shown read-only; contact Zevantaa support to change the Auth-linked address.</p>
@@ -125,7 +128,8 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, proposals, pro
         {mergeNotice&&<p role="status" className="type-supporting">{mergeNotice}</p>}
       </>:group.entries.map(proposal=>{
         const saved=proposalStates[proposal.id]==="already-saved",included=!!selected[proposal.id],needsAttention=!defaults[proposal.id]&&!saved;
-        const f=proposal.fields;
+        const f=editedFields[proposal.id]??proposal.fields;
+        const changeField=(key:string,value:string)=>setEditedFields(old=>({...old,[proposal.id]:{...old[proposal.id],[key]:value}}));
         const label=f.jobTitle||f.qualification||f.name||f.heading||"Professional summary";
         const secondary=[f.employerName||f.institutionName||f.issuingOrganization,f.startDate&&[f.startDate,f.isCurrentRole==="true"?"Present":f.endDate].filter(Boolean).join(" – "),f.completionYear||f.issueYear||f.proficiency].filter(Boolean).join(" · ");
         return <div key={proposal.id} className="quick-review-item" data-included={included||saved}>
@@ -142,7 +146,7 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, proposals, pro
             <summary>{needsAttention?"Correct details":"Edit details"}</summary>
             <div className="resume-review-fields">{Object.entries(f).map(([key,value])=><label className="form-field" key={key}>
               <span className="type-label form-label">{key.replace(/([A-Z])/g," $1")}</span>
-              {["text","description","highlights"].includes(key)?<textarea className="form-control form-textarea" name={"field:"+proposal.id+":"+key} defaultValue={value} maxLength={5000}/>:key==="isCurrentRole"?<select className="form-control" name={"field:"+proposal.id+":"+key} defaultValue={value}><option value="false">No</option><option value="true">Yes</option></select>:<input className="form-control" name={"field:"+proposal.id+":"+key} defaultValue={value} maxLength={5000}/>}
+              {["text","description","highlights"].includes(key)?<textarea className="form-control form-textarea" name={"field:"+proposal.id+":"+key} value={value} onChange={e=>changeField(key,e.target.value)} maxLength={5000}/>:key==="isCurrentRole"?<select className="form-control" name={"field:"+proposal.id+":"+key} value={value} onChange={e=>changeField(key,e.target.value)}><option value="false">No</option><option value="true">Yes</option></select>:<input className="form-control" name={"field:"+proposal.id+":"+key} value={value} onChange={e=>changeField(key,e.target.value)} maxLength={5000}/>}
             </label>)}</div>
             <details><summary className="type-supporting text-text-muted">Source evidence</summary><p className="type-supporting">Extracted source line(s): {proposal.sourceLines.join(", ")}</p></details>
           </details>}

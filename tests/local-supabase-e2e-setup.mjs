@@ -264,6 +264,29 @@ assert.ifError(scanJobCheck.error);assert.equal(scanJobCheck.data.status,"needs-
 assert.equal(scanJobCheck.data.structured_result.sourceFileId,scanSourceId);
 console.log("PASS: private image-only PDF recovery fixture created and its exact pending review state verified");
 
+
+// Fictional readable review: exercise the opt-out UX with a stored extraction.
+const quickProfileId=randomUUID(),quickSourceId=randomUUID();
+const quickEmail="zevantaa-e2e-quick-"+suffix+"@example.invalid",quickPassword="ZevantaaQuick-"+randomUUID();
+const quickAccount=await db.auth.admin.createUser({email:quickEmail,password:quickPassword,email_confirm:true,app_metadata:{must_change_password:false}});
+assert.ifError(quickAccount.error);const quickUserId=quickAccount.data.user?.id;assert.ok(quickUserId);
+assert.ifError((await db.from("candidate_profiles").insert({id:quickProfileId,full_name:"Fictional Quick Candidate",primary_email:quickEmail,mobile_number:"+910000000004",current_location:"Fictional City",relocation_preference:"not-specified",selected_package_code:packageCode,target_markets:["indian-domestic"],regional_intake:{version:1,global:{market:"india",targetJobTitle:"Analyst"}}})).error);
+assert.ifError((await db.from("user_roles").insert({user_id:quickUserId,role_code:"client",candidate_profile_id:quickProfileId,account_status:"active"})).error);
+assert.ifError((await db.from("client_onboarding_invitations").insert({candidate_profile_id:quickProfileId,auth_user_id:quickUserId,email:quickEmail,account_status:"active",delivery_status:"not-sent",attempt_count:0,created_by_user_id:adminId})).error);
+const quickBytes=pdfFixture(["Fictional Quick Candidate","Experience","Analyst | Example Company | 2020 - 2024","Prepared reports.","Skills","Financial Reporting","SQL","Data Analysis"]);
+const quickKey=quickProfileId+"/source-resume/"+quickSourceId+".pdf";
+assert.ifError((await db.storage.from("candidate-intake-private").upload(quickKey,quickBytes,{contentType:"application/pdf",upsert:false})).error);
+assert.ifError((await db.from("file_records").insert({id:quickSourceId,candidate_profile_id:quickProfileId,purpose:"source-resume",original_file_name:"fictional-quick.pdf",stored_file_name:quickSourceId+".pdf",mime_type:"application/pdf",file_extension:"pdf",size_bytes:quickBytes.length,content_sha256:createHash("sha256").update(quickBytes).digest("hex"),storage_bucket_name:"candidate-intake-private",storage_object_key:quickKey,access_level:"private",status:"available",version_number:1,uploaded_at:new Date().toISOString()})).error);
+assert.ifError((await db.from("candidate_profiles").update({existing_resume_file_id:quickSourceId}).eq("id",quickProfileId)).error);
+const quickRevision=randomUUID();
+const quickProposals=[
+ {id:"employment:0:"+quickRevision,section:"employment",sourceLines:[3,4],fields:{jobTitle:"Analyst",employerName:"Example Company",location:"",startDate:"2020",endDate:"2024",isCurrentRole:"false",description:"",highlights:"Prepared reports."}},
+ ...["Financial Reporting","SQL","Data Analysis"].map((name,i)=>({id:"skills:"+(i+1)+":"+quickRevision,section:"skills",sourceLines:[6+i],fields:{name}}))
+];
+const quickJob=await db.from("resume_processing_jobs").update({status:"needs-input",completed_at:new Date().toISOString(),extractor:"pdfjs-dist",normalized_text_sha256:"d".repeat(64),structured_result:{schemaVersion:1,engineVersion:"resume-engine-v2.1",reviewRevision:quickRevision,sourceFileId:quickSourceId,pageCount:1,autoAcceptable:true,proposals:quickProposals,parserWarnings:[],extractionWarnings:[]},readiness_findings:[{code:"client-confirmation-required",message:"Review prepared facts."}]}).eq("candidate_profile_id",quickProfileId).eq("source_file_id",quickSourceId).select("id,status").single();
+assert.ifError(quickJob.error);assert.equal(quickJob.data.status,"needs-input");
+console.log("PASS: fictional quick-review fixture prepared");
+
 mkdirSync("output",{recursive:true});
 writeFileSync("output/local-e2e-credentials.env", [
   `email=${email}`,`temporary=${tempPassword}`,`permanent=${newPassword}`,
@@ -272,6 +295,7 @@ writeFileSync("output/local-e2e-credentials.env", [
   `deliveryUserId=${deliveryUserId}`,`deliveryProfileId=${deliveryId}`,
   `deliveryEmail=${deliveryEmail}`,`deliveryPassword=${deliveryPassword}`,
   `deferredEmail=${deferredEmail}`,`deferredPassword=${deferredPassword}`,
+  `quickEmail=${quickEmail}`,`quickPassword=${quickPassword}`,`quickProfileId=${quickProfileId}`,
   `scanEmail=${scanEmail}`,`scanPassword=${scanPassword}`,`scanSourceId=${scanSourceId}`,`scanSha256=${createHash("sha256").update(scanBytes).digest("hex")}`,`deferredSourceId=${deferredSourceId}`,
 ].join("\n"),{mode:0o600});
 console.log("PASS: synthetic client profile, linked Auth user and temporary password flag created locally");
