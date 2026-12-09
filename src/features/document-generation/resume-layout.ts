@@ -75,7 +75,20 @@ export function reconstructPdfPage(glyphs:Glyph[]):string {
   for(const [index,row] of rows.entries()){
     for(let i=1;i<row.items.length;i++){
       const l=row.items.slice(0,i),r=row.items.slice(i);
-      if(x(r[0])-right(l.at(-1)!)>=18&&heading(join(l))&&heading(join(r))){anchor={index,cut:x(r[0])-5};break;}
+      const gapLeft=right(l.at(-1)!),gapRight=x(r[0]);
+      if(gapRight-gapLeft>=18&&heading(join(l))&&heading(join(r))){
+        // Headings can be inset inside their respective columns. Choose the
+        // gutter from all body rows rather than the right heading's origin.
+        const center=(gapLeft+gapRight)/2,body=rows.slice(index);
+        const candidates:number[]=[center,gapLeft+5,gapRight-5];
+        const step=Math.max(5,Math.ceil((gapRight-gapLeft)/640)*5);
+        for(let c=Math.ceil((gapLeft+5)/5)*5;c<=gapRight-5;c+=step)candidates.push(c);
+        const ranked=candidates.map(c=>({c,crossing:body.filter(r=>r.items.some(g=>x(g)<c&&right(g)>c)).length,
+          left:body.filter(r=>r.items.some(g=>right(g)<=c)).length,right:body.filter(r=>r.items.some(g=>x(g)>=c)).length}))
+          .filter(v=>v.left>=2&&v.right>=2)
+          .sort((a,b)=>a.crossing-b.crossing||Math.min(b.left,b.right)-Math.min(a.left,a.right)||Math.abs(a.c-center)-Math.abs(b.c-center));
+        if(ranked.length){anchor={index,cut:ranked[0].c};break;}
+      }
     }
     if(anchor)break;
   }

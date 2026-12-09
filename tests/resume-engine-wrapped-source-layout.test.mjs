@@ -34,3 +34,10 @@ test("split heading, multiline education and role descriptor recover source fiel
  assert.equal(d.proposals.find(p=>p.section==="employment").fields.description,"Client Handling | Sales Support | Compliance Support");
  assert.deepEqual(d.proposals.filter(p=>p.section==="languages").map(p=>p.fields.name),["English","Hindi"]);
 });
+
+test("inset right heading on a short continuation page cannot interleave languages with declaration",()=>{
+ const rows=[glyph("LANGUAGES",27,747,76),glyph("KNOWN",27,733,47),glyph("English",27,713,36),glyph("Hindi",27,698,29),glyph("Punjabi",27,682,36),glyph("Urdu",27,667,26),glyph("DECLARATION",169,748,86),glyph("Fictional declaration text first line",162,721,422),glyph("Fictional continuation",162,706,343)];
+ const d=parseResumeReview(reconstructPdfPage(rows));
+ assert.deepEqual(d.proposals.filter(p=>p.section==="languages").map(p=>p.fields.name),["English","Hindi","Punjabi","Urdu"]);
+ assert.equal(d.proposals.find(p=>p.section==="additional").fields.description,"Fictional declaration text first line\nFictional continuation");
+});
