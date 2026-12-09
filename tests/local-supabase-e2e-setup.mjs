@@ -254,7 +254,7 @@ assert.ifError((await db.from("candidate_profiles").update({existing_resume_file
 // Explicit needs-input state mirrors the real extraction test for image-only PDFs.
 // The binary extraction and assessment transitions are covered by worker tests.
 assert.ifError((await db.from("resume_processing_jobs").update({status:"needs-input",completed_at:new Date().toISOString(),extractor:"pdfjs-dist",
- structured_result:{schemaVersion:1,engineVersion:"resume-engine-v2.1",reviewRevision:randomUUID(),sourceFileId:scanSourceId,pageCount:1,autoAcceptable:false,proposals:[],parserWarnings:[],extractionWarnings:[{code:"low-text-page",message:"Page 1 has little extractable text."}]},
+ structured_result:{schemaVersion:1,engineVersion:"resume-engine-v2.2",reviewRevision:randomUUID(),sourceFileId:scanSourceId,pageCount:1,autoAcceptable:false,proposals:[],parserWarnings:[],extractionWarnings:[{code:"low-text-page",message:"Page 1 has little extractable text."}]},
  readiness_findings:[{code:"source-unreadable",message:"This PDF has insufficient readable text and may be a scan. Enter the career details manually."}],
 }).eq("candidate_profile_id",scanProfileId).eq("source_file_id",scanSourceId)).error);
 const scanProfileCheck=await db.from("candidate_profiles").select("existing_resume_file_id").eq("id",scanProfileId).single();
@@ -283,7 +283,7 @@ const quickProposals=[
  {id:"employment:0:"+quickRevision,section:"employment",sourceLines:[3,4],fields:{jobTitle:"Analyst",employerName:"Example Company",location:"",startDate:"2020",endDate:"2024",isCurrentRole:"false",description:"",highlights:"Prepared reports."}},
  ...["Financial Reporting","SQL","Data Analysis"].map((name,i)=>({id:"skills:"+(i+1)+":"+quickRevision,section:"skills",sourceLines:[6+i],fields:{name}}))
 ];
-const quickJob=await db.from("resume_processing_jobs").update({status:"needs-input",completed_at:new Date().toISOString(),extractor:"pdfjs-dist",normalized_text_sha256:"d".repeat(64),structured_result:{schemaVersion:1,engineVersion:"resume-engine-v2.1",reviewRevision:quickRevision,sourceFileId:quickSourceId,pageCount:1,autoAcceptable:true,proposals:quickProposals,parserWarnings:[],extractionWarnings:[]},readiness_findings:[{code:"client-confirmation-required",message:"Review prepared facts."}]}).eq("candidate_profile_id",quickProfileId).eq("source_file_id",quickSourceId).select("id,status").single();
+const quickJob=await db.from("resume_processing_jobs").update({status:"needs-input",completed_at:new Date().toISOString(),extractor:"pdfjs-dist",normalized_text_sha256:"d".repeat(64),structured_result:{schemaVersion:1,engineVersion:"resume-engine-v2.2",reviewRevision:quickRevision,sourceFileId:quickSourceId,pageCount:1,autoAcceptable:true,proposals:quickProposals,parserWarnings:[],extractionWarnings:[]},readiness_findings:[{code:"client-confirmation-required",message:"Review prepared facts."}]}).eq("candidate_profile_id",quickProfileId).eq("source_file_id",quickSourceId).select("id,status").single();
 assert.ifError(quickJob.error);assert.equal(quickJob.data.status,"needs-input");
 console.log("PASS: fictional quick-review fixture prepared");
 

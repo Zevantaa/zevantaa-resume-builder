@@ -12,7 +12,7 @@ registerHooks({resolve(specifier,context,next){
 const {queueCurrentResumeReprocessing}=await import("../src/features/client-portal/resume-reprocessing-service.ts");
 const profileId="11111111-1111-4111-8111-111111111111",sourceId="22222222-2222-4222-8222-222222222222",jobId="33333333-3333-4333-8333-333333333333";
 function fixture({status="needs-input",confirmed=false,priorReview=false,current=false,concurrent=false,linked=true}={}){
- const job={id:jobId,candidate_profile_id:profileId,source_file_id:sourceId,status,updated_at:"2026-12-09T00:00:00Z",structured_result:current?{engineVersion:"resume-engine-v2.1",reviewRevision:"fresh",proposals:[]}: {proposals:[{id:"old"}]},input_confirmed_at:confirmed?"2026-12-08T00:00:00Z":null};
+ const job={id:jobId,candidate_profile_id:profileId,source_file_id:sourceId,status,updated_at:"2026-12-09T00:00:00Z",structured_result:current?{engineVersion:"resume-engine-v2.2",reviewRevision:"fresh",proposals:[]}: {proposals:[{id:"old"}]},input_confirmed_at:confirmed?"2026-12-08T00:00:00Z":null};
  const calls=[];
  const rows={candidate_profiles:[{id:profileId,existing_resume_file_id:sourceId,archived_at:null}],resume_processing_jobs:[job],profile_resume_reviews:priorReview?[{id:"review",candidate_profile_id:profileId,source_file_id:sourceId}]:[]};
  globalThis.reprocessLinked=linked?{profileId,userId:"user"}:null;

@@ -34,6 +34,15 @@ function visualLines(rows:Row[],format:(r:Row)=>string= r=>join(r.items)):string
        row.y-next.y>0&&row.y-next.y<=height*1.8){
       out.push(value+" "+format(next));i++;list=null;continue;
     }
+    // A lowercase heading word can be the wrapped end of a bullet, e.g.
+    // "customer experience". Its hanging indent and tight baseline, not
+    // its dictionary meaning, decide whether it belongs to the list.
+    if(sectionHeading(value)&&list&&list.count<8&&value===value.toLowerCase()&&!value.endsWith(":")&&
+       !/[.!?;:]$/u.test(out[list.index])&&Math.abs(height-list.height)<=Math.max(1.5,list.height*.15)&&
+       edge-list.bulletX>=2.5&&edge-list.bulletX<=Math.max(28,list.height*3)&&
+       row.y<list.lastY&&list.lastY-row.y<=Math.max(height,list.height)*1.65){
+      out[list.index]+=" "+value;list.lastY=row.y;list.count++;continue;
+    }
     if(sectionHeading(value)){out.push(value);list=null;continue;}
     if(visualBullet.test(value)&&!value.includes("|")){
       out.push(value);list={index:out.length-1,bulletX:edge,lastY:row.y,height,count:1};continue;

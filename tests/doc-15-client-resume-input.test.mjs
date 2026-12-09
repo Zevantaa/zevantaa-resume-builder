@@ -45,7 +45,7 @@ function setup() {
         career_revision:5,gcc_photo_file_id:null,selected_package_code:"indian-domestic",regional_intake:{version:1},
         profile_work_experiences:[],profile_education_entries:[],profile_skills:[],profile_certifications:[],profile_languages:[],profile_projects:[],additional_profile_sections:[] }],
       resume_processing_jobs: [{ id: jobId, candidate_profile_id: profileId, source_file_id: sourceId,
-        status: "needs-input", structured_result: { engineVersion:"resume-engine-v2.1",reviewRevision:"fixture-review",proposals: [proposal] },
+        status: "needs-input", structured_result: { engineVersion:"resume-engine-v2.2",reviewRevision:"fixture-review",proposals: [proposal] },
         readiness_findings: [{ code: "ambiguous-career-facts", message: "Review highlighted details." }] }],
     },
   };

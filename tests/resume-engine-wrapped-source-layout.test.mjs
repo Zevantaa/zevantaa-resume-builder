@@ -41,3 +41,18 @@ test("inset right heading on a short continuation page cannot interleave languag
  assert.deepEqual(d.proposals.filter(p=>p.section==="languages").map(p=>p.fields.name),["English","Hindi","Punjabi","Urdu"]);
  assert.equal(d.proposals.find(p=>p.section==="additional").fields.description,"Fictional declaration text first line\nFictional continuation");
 });
+
+test("heading-like wrapped words retain complete responsibilities while real headings remain separate",()=>{
+ const text=reconstructPdfPage([
+  glyph("Professional Experience",10,180,170),glyph("Operations Officer",10,162,130),
+  glyph("Example Company | 2020 – 2024",10,148,200),
+  glyph("• Improved the quality of the customer",12,130,190),glyph("experience",20,117,55),
+  glyph("• Supported daily operations",12,99,160),glyph("• Maintained accurate records",12,81,160),
+  glyph("• Ensured reliable service",12,63,150),glyph("Education",10,43,60),
+  glyph("BSc | Example University | 2019",10,26,180)
+ ]);
+ const draft=parseResumeReview(text);
+ assert.equal(draft.proposals.filter(p=>p.section==="employment").length,1);
+ assert.equal(draft.proposals.find(p=>p.section==="employment").fields.highlights,"Improved the quality of the customer experience\nSupported daily operations\nMaintained accurate records\nEnsured reliable service");
+ assert.equal(draft.proposals.filter(p=>p.section==="education").length,1);
+});
