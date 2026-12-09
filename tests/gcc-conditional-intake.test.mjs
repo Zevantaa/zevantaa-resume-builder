@@ -33,5 +33,5 @@ test("Client UI exposes the new optional fields but never asserts a visa entitle
   assert.match(ui, /gcc-residence/u);
   assert.match(ui, /gcc-target-country/u);
   assert.match(ui, /gcc-relocation/u);
-  assert.match(ui, /candidate-confirmed/u);
+  assert.match(ui, /Only details you confirm appear in the GCC resume/u);
 });

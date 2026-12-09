@@ -33,8 +33,14 @@ begin
         and 'gcc-visa'=any(skipped_groups)) then raise exception 'Deferred preferences not persisted'; end if;
   if public.client_generation_confirmed(profile_id) then
     raise exception 'Regional opt-out bypassed source confirmation'; end if;
-  -- An explicit subsequent confirmation is allowed only against an authorized reviewed source.
-  -- Saving the skip itself must not change document history or career facts.
+  -- An explicit subsequent confirmation must allow eligible outputs without inventing facts.
+  if not public.confirm_client_onboarding(profile_id,actor_id,p.career_revision,
+      p.existing_resume_file_id,null,p.selected_package_code::text) then
+    raise exception 'Explicit skip confirmation rejected'; end if;
+  if not public.client_generation_confirmed(profile_id) then
+    raise exception 'Generation was not authorized'; end if;
+  if (select regional_intake from public.candidate_profiles where id=profile_id) <> '{"version":1}'::jsonb then
+    raise exception 'Missing facts were modified'; end if;
   select count(*) into new_count from public.document_records;
   if new_count<>initial_count then raise exception 'Skipping modified document history'; end if;
 end $$;
