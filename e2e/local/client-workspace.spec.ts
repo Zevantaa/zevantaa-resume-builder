@@ -56,6 +56,7 @@ test("confirmed fictional client sees five clear navigation sections, document t
       .getByRole("link",{name:"Edit"}).click();
     await expect(page).toHaveURL(/edit=workExperience/);
     await expect(page.locator("#career-edit-heading")).toHaveText("Work Experience");
+    await expect(page.getByLabel("Start date (YYYY or YYYY-MM, optional)")).toHaveValue("2023");
 
     await page.goto(APP+"/client/ats");
     await expect(page.getByRole("heading",{name:"ATS Performance"})).toBeVisible();

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 const APP="http://127.0.0.1:3000";
 function fixture(){
@@ -42,6 +43,18 @@ test("admin generates, publishes and privately retrieves fictional client Global
     const bytes=readFileSync(localPath!);
     expect(bytes.length).toBeGreaterThan(1000);
     expect(bytes.subarray(0,5).toString("ascii")).toBe("%PDF-");
+    const task=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true});
+    try{
+      const pdf=await task.promise;
+      const texts:string[]=[];
+      for(let i=1;i<=pdf.numPages;i++){
+        const content=await (await pdf.getPage(i)).getTextContent();
+        texts.push(content.items.flatMap(item=>"str" in item?[item.str]:[]).join(" "));
+      }
+      const text=texts.join(" ");
+      expect(text).toMatch(/2023\s*[-–—]\s*Present/);
+      expect(text).not.toMatch(/Jan(?:uary)?\s+2023/i);
+    }finally{await task.destroy();}
     await expect(page.getByText(/securely stored as a new document version/)).toBeVisible();
     await page.goto(target+"/documents");
     const link=page.locator('a[href^="/admin/clients/"][href*="/documents/"][href$="/download"]').first();

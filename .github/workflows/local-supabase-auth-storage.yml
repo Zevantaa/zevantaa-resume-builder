@@ -8,6 +8,8 @@ on:
       - 'tests/local-supabase-e2e-setup.mjs'
       - 'e2e/local/**'
       - 'playwright.local.config.ts'
+      - 'scripts/sql/resume-employment-date-precision.sql'
+      - 'scripts/prepare-employment-date-migration.mjs'
   workflow_dispatch:
 
 concurrency:
@@ -70,6 +72,7 @@ jobs:
           path.write_text("".join(lines))
           PY
           ./node_modules/.bin/supabase --version
+          SUPABASE_CLI=./node_modules/.bin/supabase node scripts/prepare-employment-date-migration.mjs
           ./node_modules/.bin/supabase stop --no-backup || true
           # Inbucket is not used by this Auth/Storage test and binds port 54324.
           ./node_modules/.bin/supabase start -x studio,logflare,vector,realtime,imgproxy,inbucket

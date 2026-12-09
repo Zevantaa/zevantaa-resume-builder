@@ -11,5 +11,7 @@ test("recognizes spaced headings and separate degree and institution",()=>{
 test("ambiguous content is accounted for rather than invented",()=>{
  const d=parseResumeReview("EDUCATION\nBachelor of Science\nUnclear entry");
  assert.equal(d.proposals.length,0);
- assert.deepEqual(d.coverage.unresolved,[2,3]);
+ assert.deepEqual(d.coverage.evidence,[2]);
+ assert.deepEqual(d.coverage.unresolved,[3]);
+ assert.deepEqual(d.sourceFacts.map(f=>f.value),["Bachelor of Science"]);
 });
