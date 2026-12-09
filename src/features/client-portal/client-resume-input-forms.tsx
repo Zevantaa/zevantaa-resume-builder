@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { InlineAlert } from "@/components/ui";
 import type { ResumeReviewProposal } from "@/features/document-generation/resume-review-parser";
 import type { EmploymentEvidence } from "@/features/document-generation/resume-employment-assembly.mjs";
+import type { ResumeReviewCoverage } from "@/features/document-generation/resume-review-coverage";
 import type { ResumeSourceFact } from "@/features/document-generation/resume-source-facts.ts";
 
 import { confirmCanonicalResumeProfileAction, confirmClientResumeProposalsAction,
@@ -13,10 +14,11 @@ import { confirmCanonicalResumeProfileAction, confirmClientResumeProposalsAction
 
 const initial: ClientResumeInputState = { ok: false, message: "" };
 
-export function ClientResumeProposalForm({ jobId, proposals, proposalStates, profile, reviewOnlyEmployment=[], sourceFacts=[] }: {
+export function ClientResumeProposalForm({ jobId, proposals, proposalStates, profile, reviewOnlyEmployment=[], sourceFacts=[], coverage }: {
   jobId: string; proposals: ResumeReviewProposal[];
   reviewOnlyEmployment?: EmploymentEvidence[];
   sourceFacts?: ResumeSourceFact[];
+  coverage?: ResumeReviewCoverage;
   proposalStates: Record<string, "new" | "already-saved" | "conflict">;
   profile: {
     fullName: string; primaryEmail: string; mobileNumber: string; whatsappNumber: string;
@@ -79,19 +81,34 @@ export function ClientResumeProposalForm({ jobId, proposals, proposalStates, pro
       </label>)}</div>
       </fieldset>
     </details>)}
+    <CoverageAcknowledgement coverage={coverage}/>
     <label className="type-body"><input type="checkbox" name="confirmReview" value="yes" required /> I checked the selected details and confirm they are accurate.</label>
     <button className="auth-submit type-button" type="submit" disabled={pending}>{pending ? "Saving..." : "Save confirmed details"}</button>
   </form>;
 }
 
-export function ClientCanonicalProfileConfirmation({ jobId }: { jobId: string }) {
+export function ClientCanonicalProfileConfirmation({ jobId, coverage }: { jobId: string; coverage?: ResumeReviewCoverage }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(confirmCanonicalResumeProfileAction, initial);
   useEffect(() => { if (state.ok) router.refresh(); }, [router, state.ok]);
   return <form action={action} className="dashboard-section">
     <input type="hidden" name="jobId" value={jobId} />
     {state.message && <InlineAlert variant={state.ok ? "success" : "error"}>{state.message}</InlineAlert>}
+    <CoverageAcknowledgement coverage={coverage}/>
     <label className="type-body"><input type="checkbox" name="confirmCanonical" value="yes" required /> I reviewed my saved career profile and confirm its employment, education, or project facts are complete and accurate.</label>
     <button className="auth-submit type-button" type="submit" disabled={pending}>{pending ? "Checking..." : "Confirm saved career profile"}</button>
   </form>;
+}
+
+function CoverageAcknowledgement({coverage}:{coverage?:ResumeReviewCoverage}){
+  if(!coverage?.unresolvedLines)return null;
+  return <label className="type-body"><input type="checkbox" name="confirmCoverage" value="yes" required /> I compared the unmapped parts with my original resume and have added any missing relevant facts or chosen to omit them.</label>;
+}
+export function SourceReviewPanel({sourceFileId,coverage}:{sourceFileId:string;coverage?:ResumeReviewCoverage}){
+  return <section className="resume-review-entry layout-stack" aria-label="Original resume and extraction coverage">
+    <div><strong>Compare with your original resume</strong><p className="type-supporting">Open your private original separately to verify every section. Scanned pages must be read manually. The system does not guess unreadable content.</p></div>
+    <a className="type-button dashboard-text-link" href={"/client/source-resume/download?source="+encodeURIComponent(sourceFileId)}>Download original resume</a>
+    {coverage&&<><p className="type-supporting">{coverage.mappedLines} mapped lines · {coverage.evidenceLines} evidence-only lines · {coverage.unresolvedLines} unmapped lines. These counts do not measure accuracy.</p>
+      {coverage.unresolvedLines>0&&<InlineAlert variant="warning">Some lines were not mapped. Review the original document and add missing relevant details in the career editor before confirming. Source line numbers refer to extracted text, not page numbers.{coverage.unresolvedSample.length>0&&<> Unmapped extracted lines: {coverage.unresolvedSample.join(", ")}{coverage.unresolvedLines>coverage.unresolvedSample.length?" (first 100 shown)":""}.</>}</InlineAlert>}</>}
+  </section>;
 }

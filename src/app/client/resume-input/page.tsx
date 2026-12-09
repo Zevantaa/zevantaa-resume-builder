@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { InlineAlert, SectionCard } from "@/components/ui";
-import { ClientCanonicalProfileConfirmation, ClientResumeProposalForm } from "@/features/client-portal/client-resume-input-forms";
+import { ClientCanonicalProfileConfirmation, ClientResumeProposalForm, SourceReviewPanel } from "@/features/client-portal/client-resume-input-forms";
 import { getClientResumeInputReview } from "@/features/client-portal/client-resume-input-service";
 
 export const dynamic = "force-dynamic";
@@ -18,13 +18,14 @@ export default async function ClientResumeInputPage() {
       <SectionCard title="Why input is needed" description="These findings contain no private resume text.">
         {review.findings.map((finding) => <InlineAlert key={finding.code} variant="warning">{finding.message}</InlineAlert>)}
       </SectionCard>
+      <SourceReviewPanel sourceFileId={review.sourceFileId} coverage={review.coverage}/>
       {review.proposals.length > 0 && <SectionCard title="Supported extracted details" description="Choose and correct only entries you recognize.">
-        <ClientResumeProposalForm jobId={review.jobId} proposals={review.proposals} reviewOnlyEmployment={review.reviewOnlyEmployment} sourceFacts={review.sourceFacts} proposalStates={review.proposalStates} profile={review.profile} />
+        <ClientResumeProposalForm jobId={review.jobId} proposals={review.proposals} reviewOnlyEmployment={review.reviewOnlyEmployment} sourceFacts={review.sourceFacts} coverage={review.coverage} proposalStates={review.proposalStates} profile={review.profile} />
       </SectionCard>}
       <SectionCard title="Use your saved structured profile" description="Use this when you entered or corrected the facts in the full career editor.">
         <p className="type-body">First update your career profile, then return here and confirm it. At least one verified employment, education, or project entry is required.</p>
         <Link className="type-button dashboard-primary-link" href="/client/career-profile">Update Career Profile</Link>
-        <ClientCanonicalProfileConfirmation jobId={review.jobId} />
+        <ClientCanonicalProfileConfirmation jobId={review.jobId} coverage={review.coverage} />
       </SectionCard>
     </>}
     <Link className="type-button dashboard-text-link" href="/client">Return to overview</Link>

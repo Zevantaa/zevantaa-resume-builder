@@ -23,21 +23,22 @@ registerHooks({
   },
 });
 
-const { extractCurrentClientSourceResume } = await import("../src/features/document-generation/current-client-resume-service.ts");
+const { extractCurrentClientSourceResume, downloadCurrentClientSourceResume } = await import("../src/features/document-generation/current-client-resume-service.ts");
 const profileId = "11111111-1111-4111-8111-111111111111";
 const otherProfileId = "22222222-2222-4222-8222-222222222222";
 const fileId = "33333333-3333-4333-8333-333333333333";
 const bytes = legacyDocFixture();
 
 function fixture({ linked = { profileId, userId: "client-user" }, fileOwner = profileId,
-  key = `${profileId}/source-resume/${fileId}.doc`, publicBucket = false, mimeType = "application/msword" } = {}) {
+  key = `${profileId}/source-resume/${fileId}.doc`, publicBucket = false, mimeType = "application/msword", contentSha256 = null, replaceDuringRead=false } = {}) {
   const calls = [];
+  let profileReads=0;
   const file = {
     id: fileId, candidate_profile_id: fileOwner, purpose: "source-resume",
     status: "available", access_level: "private", mime_type: mimeType,
     file_extension: "doc", size_bytes: bytes.length,
     stored_file_name: `${fileId}.doc`, storage_bucket_name: "candidate-intake-private",
-    storage_object_key: key,
+    storage_object_key: key, content_sha256:contentSha256,
   };
   const client = {
     from(table) {
@@ -49,7 +50,7 @@ function fixture({ linked = { profileId, userId: "client-user" }, fileOwner = pr
         async maybeSingle() {
           calls.push({ table, filters: { ...filters } });
           if (table === "candidate_profiles") {
-            return filters.id === profileId ? { data: { existing_resume_file_id: fileId }, error: null } : { data: null, error: null };
+            return filters.id === profileId ? { data: { existing_resume_file_id: (++profileReads>1&&replaceDuringRead)?otherProfileId:fileId }, error: null } : { data: null, error: null };
           }
           return filters.id === fileId && filters.candidate_profile_id === fileOwner && fileOwner === profileId ?
             { data: file, error: null } : { data: null, error: null };
@@ -121,4 +122,15 @@ test("unsupported recorded MIME is a structured extraction outcome", async () =>
   const result = await extractCurrentClientSourceResume();
   assert.equal(result.status, "unsupported");
   assert.equal(result.failureReason, "unsupported-format");
+});
+
+test("original retrieval requires the linked current source and checks byte identity",async()=>{
+ const calls=fixture();
+ const result=await downloadCurrentClientSourceResume(fileId);
+ assert.equal(result.sourceFileId,fileId);assert.deepEqual(Buffer.from(result.bytes),Buffer.from(bytes));
+ assert.ok(calls.filter(c=>c.table==="candidate_profiles").length>=2);
+ const wrong=fixture();assert.equal(await downloadCurrentClientSourceResume(otherProfileId),null);assert.equal(wrong.some(c=>c.download),false);
+ fixture({contentSha256:"0".repeat(64)});assert.equal(await downloadCurrentClientSourceResume(fileId),null);
+ fixture({replaceDuringRead:true});assert.equal(await downloadCurrentClientSourceResume(fileId),null);
+ fixture({mimeType:"text/plain"});assert.equal(await downloadCurrentClientSourceResume(fileId),null);
 });

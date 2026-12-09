@@ -1,3 +1,4 @@
+import { summarizeReviewCoverage, type ResumeReviewCoverage } from "./resume-review-coverage.ts";
 import { buildReviewProposals } from "./resume-correction-proposals.ts";
 import { createHash } from "node:crypto";
 
@@ -40,6 +41,7 @@ export type ResumeProcessingAssessment =
         proposals: ResumeReviewProposal[];
         reviewOnlyEmployment?: EmploymentEvidence[];
         sourceFacts?: ResumeSourceFact[];
+        coverage?: ResumeReviewCoverage;
         parserWarnings: string[];
         extractionWarnings: ResumeExtractionResult["warnings"];
       };
@@ -96,9 +98,10 @@ export function assessResumeExtraction(extraction: ResumeExtractionResult): Resu
 
   const draft = parseResumeReview(extraction.normalizedText);
   const reviewProposals = buildReviewProposals(draft);
+  const coverage=summarizeReviewCoverage(draft);
   const findings: ResumeProcessingFinding[] = [];
   const criticalWarnings = draft.warnings.filter((warning) => !nonCriticalAbsence.test(warning));
-  if (criticalWarnings.length || extraction.warnings.length) {
+  if (criticalWarnings.length || extraction.warnings.length || (coverage?.unresolvedLines??0)>0) {
     findings.push({
       code: "ambiguous-career-facts",
       message: "Some source content could not be mapped unambiguously. Review only the highlighted details.",
@@ -133,6 +136,7 @@ export function assessResumeExtraction(extraction: ResumeExtractionResult): Resu
       // still the publication boundary for every newly uploaded source.
       autoAcceptable,
       proposals: reviewProposals,
+      ...(coverage?{coverage}:{}),
       ...(draft.reviewOnlyEmployment?.length ? {reviewOnlyEmployment:draft.reviewOnlyEmployment} : {}),
       ...(draft.sourceFacts?.length ? {sourceFacts:draft.sourceFacts.slice(0,200)} : {}),
       parserWarnings: draft.warnings,

@@ -6,7 +6,7 @@ import { getClientOnboarding } from "@/features/client-portal/onboarding-service
 import { getClientDashboardSummary } from "@/features/client-portal/contact-profile-service";
 import { getClientIntakeFiles } from "@/features/client-portal/client-intake-service";
 import { getClientResumeInputReview } from "@/features/client-portal/client-resume-input-service";
-import { ClientResumeProposalForm, ClientCanonicalProfileConfirmation } from "@/features/client-portal/client-resume-input-forms";
+import { ClientResumeProposalForm, ClientCanonicalProfileConfirmation, SourceReviewPanel } from "@/features/client-portal/client-resume-input-forms";
 import { getCurrentClientCareerProfile } from "@/features/client-portal/career-profile-service";
 import { getCurrentClientSkillLibrary } from "@/features/client-portal/skill-library-service";
 import { toCareerDraft } from "@/features/client-portal/career-profile-model";
@@ -121,10 +121,11 @@ export default async function OnboardingPage({ searchParams }: {
           <strong>We need your help with a few details</strong>
           <ul>{review.findings.map(f=><li key={f.code}>{f.message}</li>)}</ul>
         </div> : null}
+        {review && <SourceReviewPanel sourceFileId={review.sourceFileId} coverage={review.coverage}/>}
         {review?.proposals.length ? <div className="smart-onboarding-task">
           <h3 className="type-heading-3">Confirm information from your resume</h3>
           <p>Select only the extracted entries you recognize. You’ll be able to correct them before saving.</p>
-          <ClientResumeProposalForm jobId={review.jobId} proposals={review.proposals} reviewOnlyEmployment={review.reviewOnlyEmployment} sourceFacts={review.sourceFacts}
+          <ClientResumeProposalForm jobId={review.jobId} proposals={review.proposals} reviewOnlyEmployment={review.reviewOnlyEmployment} sourceFacts={review.sourceFacts} coverage={review.coverage}
             proposalStates={review.proposalStates} profile={review.profile}/>
         </div> : null}
         {career && <details className="smart-onboarding-edit-details">
@@ -137,7 +138,7 @@ export default async function OnboardingPage({ searchParams }: {
         {review && <div className="smart-onboarding-task">
           <h3 className="type-heading-3">Already checked your saved profile?</h3>
           <p>If all of your information is already correct, confirm your saved career details instead of selecting new extracted entries.</p>
-          <ClientCanonicalProfileConfirmation jobId={review.jobId}/>
+          <ClientCanonicalProfileConfirmation jobId={review.jobId} coverage={review.coverage}/>
         </div>}
         {!review && <div className="smart-onboarding-warning">
           Your source needs a final check before you can continue. If processing has stopped, contact Zevantaa support.

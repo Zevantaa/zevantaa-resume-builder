@@ -20,8 +20,10 @@ export async function confirmClientResumeProposalsAction(
   const review = await getClientResumeInputReview();
   if (!review || formData.get("jobId") !== review.jobId) return { ok: false, message: "The resume input request changed. Reload and review it again." };
   if (formData.get("confirmReview") !== "yes") return { ok: false, message: "Explicit confirmation is required." };
+  if ((review.coverage?.unresolvedLines??0)>0 && formData.get("confirmCoverage")!=="yes") return {ok:false,message:"Review the unmapped source content before confirming."};
   const approved = reviewedEntries(formData, review.proposals);
   if (!approved?.length) return { ok: false, message: "Select at least one supported entry and check its values." };
+  if(approved.some(p=>review.proposalStates[p.id]==="already-saved"))return {ok:false,message:"An entry is already saved. Reload the review to avoid duplicates."};
   const profilePatch = {
     fullName: String(formData.get("profile:fullName") ?? "").trim(),
     mobileNumber: String(formData.get("profile:mobileNumber") ?? "").trim(),
@@ -65,6 +67,7 @@ export async function confirmCanonicalResumeProfileAction(
   if (!review || formData.get("jobId") !== review.jobId || formData.get("confirmCanonical") !== "yes") {
     return { ok: false, message: "Reload the request and explicitly confirm your saved career profile." };
   }
+  if ((review.coverage?.unresolvedLines??0)>0 && formData.get("confirmCoverage")!=="yes") return {ok:false,message:"Review the unmapped source content before confirming."};
   const { data, error } = await createSupabaseAdminClient().rpc("confirm_client_canonical_resume_input", {
     p_job_id: review.jobId,
     p_actor_user_id: actor.userId,

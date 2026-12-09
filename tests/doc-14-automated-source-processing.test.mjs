@@ -218,3 +218,11 @@ test("Conflicting dates and missing credential institutions are editable but not
  assert.equal(approved[0].fields.highlights,"Built reports.");
  assert.deepEqual(approved.map(p=>p.sourceLines),proposals.map(p=>p.sourceLines));
 });
+
+test("unmapped source lines are visible as counts and require explicit review without storing source text",()=>{
+ const result=assessResumeExtraction(extraction("Unclassified private introduction\nExperience\nAnalyst | Example Company | 2020 – 2024"));
+ assert.equal(result.structuredResult.autoAcceptable,false);
+ assert.deepEqual(result.structuredResult.coverage.unresolvedSample,[1]);
+ assert.equal(result.structuredResult.coverage.unresolvedLines,1);
+ assert.ok(!JSON.stringify(result.structuredResult).includes("Unclassified private introduction"));
+});
