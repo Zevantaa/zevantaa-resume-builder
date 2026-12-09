@@ -13,6 +13,41 @@ function join(items:Glyph[]):string {
   }
   return text.trim();
 }
+// Recover visual list items before flattening coordinates. A bullet begins a
+// block; a continuation must have a tight baseline gap and a hanging indent.
+// Do not merge unbulleted neighboring skills or a new section/title.
+const visualBullet=/^[•●▪◦➢*]\s*/u;
+const sectionHeadings=new Set(["professional summary","profile summary","summary","profile","work experience","professional experience","employment history","experience","work history","career history","education","academic background","academic qualifications","education & training","education and training","skills","core skills","key skills","technical skills","professional skills","core competencies","competencies","technical competencies","technical & core competencies","certifications","certificates","languages","languages known","language skills","projects","achievements","awards","additional information","declaration","references","interests","contact"]);
+const sectionKey=(value:string)=>value.trim().replace(/:$/u,"").replace(/\s+/gu," ").toLowerCase();
+const sectionHeading=(value:string)=>sectionHeadings.has(sectionKey(value));
+const lineHeight=(r:Row)=>Math.max(1,...r.items.map(g=>Math.abs(g.height)||Math.abs(g.transform[0])||10));
+const leftEdge=(r:Row)=>Math.min(...r.items.map(x));
+function visualLines(rows:Row[],format:(r:Row)=>string= r=>join(r.items)):string[]{
+  const out:string[]=[];
+  let list:{index:number;bulletX:number;lastY:number;height:number;count:number}|null=null;
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],value=format(row);
+    if(!value)continue;
+    const next=rows[i+1],height=lineHeight(row),edge=leftEdge(row);
+    if(next&&!sectionHeading(value)&&!visualBullet.test(value)&&
+       sectionHeading(value+" "+format(next))&&Math.abs(edge-leftEdge(next))<=3&&
+       row.y-next.y>0&&row.y-next.y<=height*1.8){
+      out.push(value+" "+format(next));i++;list=null;continue;
+    }
+    if(sectionHeading(value)){out.push(value);list=null;continue;}
+    if(visualBullet.test(value)&&!value.includes("|")){
+      out.push(value);list={index:out.length-1,bulletX:edge,lastY:row.y,height,count:1};continue;
+    }
+    if(list&&list.count<8&&!value.includes("|")&&!employmentPeriod(value)&&
+       edge-list.bulletX>=2.5&&edge-list.bulletX<=Math.max(28,list.height*3)&&
+       row.y<list.lastY&&list.lastY-row.y<=Math.max(height,list.height)*1.65){
+      out[list.index]+=" "+value;list.lastY=row.y;list.count++;continue;
+    }
+    list=null;out.push(value);
+  }
+  return out;
+}
+
 export function reconstructPdfPage(glyphs:Glyph[]):string {
   // Guard malformed page geometry before running bounded gutter analysis.
   if(glyphs.some(g=>!Number.isFinite(x(g))||!Number.isFinite(g.transform[5])||!Number.isFinite(g.width)||Math.abs(x(g))>100000||Math.abs(g.width)>100000))throw new RangeError("Invalid PDF geometry");
@@ -34,7 +69,7 @@ export function reconstructPdfPage(glyphs:Glyph[]):string {
     }
   }
   // Paired section headings are strong evidence of independent columns even with staggered baselines.
-  const headings=new Set(["experience","contact","skills","key skills","technical skills","core skills","core competencies","competencies","certifications","languages","profile","professional profile","professional summary","summary","work experience","professional experience","employment history","education","academic background","projects","additional information"]);
+  const headings=sectionHeadings;
   const heading=(v:string)=>{const key=v.toLowerCase().replace(/:$/u,"").trim();return headings.has(key)||[...headings].some(h=>h.replace(/\s/gu,"")===key.replace(/\s/gu,""));};
   let anchor:{index:number;cut:number}|undefined;
   for(const [index,row] of rows.entries()){
@@ -66,7 +101,7 @@ export function reconstructPdfPage(glyphs:Glyph[]):string {
   const ranked=[...candidates].sort((a,b)=>b[1]-a[1]);
   const cut=anchor?.cut??ranked.find(([c,n])=>n>=Math.max(4,rows.length*.25)&&rows.filter(r=>r.items.some(g=>x(g)<c&&right(g)>c)).length<=rows.length*.2)?.[0];
   if(cut===undefined){
-    const output:string[]=[];
+    const output:Row[]=[];
     let skillRows=false;
     const skillHeading=/^(?:skills|core skills|key skills|technical skills|competencies|core competencies|technical competencies|technical & core competencies|professional skills|capabilities|areas of expertise|expertise|tools|core strengths|computer skills)\s*:?$/iu;
     const boundary=/^(?:work experience|professional experience|employment history|experience|career history|work history|education|academic qualifications|academic background|education & training|education and training|certifications(?: & training)?|certificates|languages|projects(?: \/ achievements)?|additional information|profile|professional summary|summary|career objective|declaration|references)\s*:?$/iu;
@@ -81,31 +116,31 @@ export function reconstructPdfPage(glyphs:Glyph[]):string {
           if(next&&next.items.every(g=>x(g)>=x(rightItems[0])-2)&&Math.abs(x(next.items[0])-x(rightItems[0]))<=3&&!/^[•●▪◦*➢\-–]/u.test(join(next.items))&&!join(next.items).includes("|")&&!employmentPeriod(join(next.items))){
             combined+=" "+join(next.items);index++;
           }
-          output.push(combined);tableLine=true;break;
+          output.push({y:row.y,items:[{...row.items[0],str:combined}]});tableLine=true;break;
         }
       }
       if(!tableLine){
         const text=join(row.items);
-        if(skillHeading.test(text)){skillRows=true;output.push(text);continue;}
+        if(skillHeading.test(text)){skillRows=true;output.push(row);continue;}
         if(boundary.test(text))skillRows=false;
         if(skillRows){
           const groups:Glyph[][]=[];
           for(const g of row.items){const group=groups.at(-1),prev=group?.at(-1);
             if(!prev||x(g)-right(prev)>=Math.max(18,2.5*Math.abs(g.height||10)))groups.push([g]);else group!.push(g);
           }
-          output.push(groups.map(join).join(" | "));
-        }else output.push(text);
+          if(groups.length>1)output.push({y:row.y,items:[{...row.items[0],str:groups.map(join).join(" | ")}]});else output.push(row);
+        }else output.push(row);
       }
     }
-    return output.join("\n");
+    return visualLines(output).join("\n");
   }
-  const output:string[]=[],left:string[]=[],rightColumn:string[]=[];
-  const flush=()=>{output.push(...left,...rightColumn);left.length=0;rightColumn.length=0;};
+  const output:string[]=[],left:Row[]=[],rightColumn:Row[]=[];
+  const flush=()=>{output.push(...visualLines(left),...visualLines(rightColumn));left.length=0;rightColumn.length=0;};
   for(const [index,row] of rows.entries()){
     if(anchor&&index<anchor.index){output.push(join(row.items));continue;}
     if(row.items.some(g=>x(g)<cut&&right(g)>cut)){flush();output.push(join(row.items));continue;}
     const l=row.items.filter(g=>x(g)<cut),r=row.items.filter(g=>x(g)>=cut);
-    if(l.length)left.push(join(l));if(r.length)rightColumn.push(join(r));
+    if(l.length)left.push({y:row.y,items:l});if(r.length)rightColumn.push({y:row.y,items:r});
   }
   flush();return output.join("\n");
 }

@@ -63,7 +63,20 @@ function headerAt(lines,i) {
   if(a.length===2&&employmentPeriod(next))fields=parseFields([...a,next]);
   else if(a.length===1&&b.length===2&&employmentPeriod(b[1])&&isName(a[0])&&isName(b[0])&&!action.test(a[0])&&(role.test(a[0])||org.test(b[0])))fields=parseFields([a[0],...b]);
   if(fields)return {fields,length:2};
+  // Explicit multi-label designation followed by employer/date. Preserve the
+  // first occupational title and keep the other source descriptors verbatim.
+  if(a.length>=2&&a.length<=8&&role.test(a[0])&&a.every(Boolean)&&!a.some(employmentPeriod)&&!a.slice(1).some(roleLabel)&&b.length===2&&employmentPeriod(b[1])&&isName(b[0])){
+    fields=parseFields([a[0],b[0],b[1]]);
+    if(fields)return {fields:{...fields,description:a.slice(1).join(" | ")},length:2};
+  }
   if(!third||bullet.test(third)||explicitHeader(third))return null;
+  if(a.length>=3&&a.length<=8&&a.at(-1)===""&&role.test(a[0])&&a.slice(0,-1).every(Boolean)&&b.length===1&&isName(next)&&!roleLabel(next)){
+    const c=fieldsOf(third);
+    if(c.length===2&&employmentPeriod(c[1])&&isName(c[0])&&!a.slice(1,-1).some(roleLabel)){
+      fields=parseFields([a[0],c[0],c[1]]);
+      if(fields)return {fields:{...fields,description:[...a.slice(1,-1),next].join(" | ")},length:3};
+    }
+  }
   if(a.length===2&&b.length===1&&employmentPeriod(third)&&isName(a[0])&&isName(a[1])&&isName(next)&&org.test(next)){
     fields=parseFields([a[0],a[1]+' '+next,third]);
   }else if(a.length===1&&b.length===1&&employmentPeriod(third)&&isName(value)&&isName(next)&&!action.test(value)&&!action.test(next)&&(org.test(next)||role.test(value)&&!role.test(next))){

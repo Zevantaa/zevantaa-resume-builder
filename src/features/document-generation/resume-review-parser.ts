@@ -35,7 +35,7 @@ const headings: Record<string, ReviewSection> = {
   "work experiance": "employment", "work experiences": "employment", "selected project experience": "projects", "academic project": "projects", "projects / achievements": "projects", "education and qualifications": "education", "education & training": "education", "certificates / licences": "certifications", "training & certifications": "certifications", "training and licences": "certifications", "certifications & licences": "certifications", "technical & core competencies": "skills", "personal profile": "summary",
   "additional information": "additional", "additional sections": "additional",
   "education and training": "education", "capabilities": "skills", "certifications and training": "certifications",
-  "declaration": "additional", "references": "additional", "interests": "additional", "career snapshot": "additional",
+  "achievements": "additional", "awards": "additional", "declaration": "additional", "references": "additional", "interests": "additional", "career snapshot": "additional",
 };
 const months: Record<string, string> = {
   jan: "01", january: "01", feb: "02", february: "02", mar: "03", march: "03",
@@ -130,7 +130,16 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
   const warnings: string[] = [];
   const reviewOnlyEmployment: EmploymentEvidence[] = [];
   const lines = text.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu,"").split(/\n/);
-  const firstHeading=lines.findIndex(value=>Boolean(headingOf(value)));
+  const splitHeadings=new Map<number,ReviewSection>();
+  const skippedHeadingLines=new Set<number>();
+  for(let i=0;i+1<lines.length;i++){
+    if(!clean(lines[i])||!clean(lines[i+1])||bullet.test(lines[i])||bullet.test(lines[i+1]))continue;
+    const joined=headingOf(clean(lines[i])+" "+clean(lines[i+1]));
+    if(joined&&!headingOf(lines[i+1])&&(!headingOf(lines[i])||/^(?:languages|language)\s*$/iu.test(clean(lines[i])))){
+      splitHeadings.set(i,joined);skippedHeadingLines.add(i+1);i++;
+    }
+  }
+  const firstHeading=lines.findIndex((value,index)=>Boolean(headingOf(value)||splitHeadings.has(index)));
   const sourceFacts = contactEvidence(firstHeading<0?lines:lines.slice(0,firstHeading));
   let section: ReviewSection | null = null;
   let sectionLines: { value: string; line: number }[] = [];
@@ -198,6 +207,32 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
           warnings.push("education line "+line+": credential issuer requires review.");continue;
         }
         let fields=section==="education"?parseEducation(entry):parseCertification(entry);
+        // A wrapped degree followed by a wrapped, explicit institution and
+        // trailing completion year is one qualification, never separate records.
+        if(!fields&&section==="education"&&degreePattern.test(entry)&&!entry.includes("|")){
+          let degree=entry;
+          for(let d=1;d<=3&&i+d<meaningful.length;d++){
+            const instStart=withoutBullet(meaningful[i+d].value);
+            if(degreePattern.test(instStart)||bullet.test(meaningful[i+d].value)||instStart.includes("|"))break;
+            let institution="";
+            for(let n=0;n<3&&i+d+n<meaningful.length;n++){
+              const piece=withoutBullet(meaningful[i+d+n].value);
+              if(degreePattern.test(piece)||bullet.test(meaningful[i+d+n].value)||piece.includes("|"))break;
+              institution+=(institution?" ":"")+piece;
+              const completed=institution.match(/^(.+?),\s*(\d{4})$/u);
+              if(completed&&/\b(university|college|school|institute|academy|board|polytechnic)\b/iu.test(completed[1])){
+                fields=parseEducation(degree+" | "+completed[1]+" | "+completed[2]);
+                if(fields){
+                  const used=d+n+1;add(section,meaningful.slice(i,i+used).map(x=>x.line),fields);i+=used-1;break;
+                }
+              }
+            }
+            if(fields)break;
+            if(!/^(?:administration|engineering|science|commerce|arts|technology|management|studies|education|computer applications|\()/iu.test(instStart))break;
+            degree+=" "+instStart;
+          }
+          if(fields)continue;
+        }
         const next=meaningful[i+1];
         if(!fields&&section==="education"&&degreePattern.test(entry)&&next&&!degreePattern.test(withoutBullet(next.value))&&!bullet.test(next.value)){
           const institution=clean(next.value);
@@ -254,12 +289,13 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
     sectionLines = [];
   };
   lines.forEach((value, index) => {
+    if(skippedHeadingLines.has(index)){headingLines.add(index+1);return;}
     // Adjacent Word table cells may put a new section heading after a final list entry.
     const tail=value.match(/^(.+?)\s*\|\s*([^|]+)$/u);
     if(section&&tail&&headingOf(tail[2])&&!headingOf(tail[1])&&(["skills","languages","certifications","summary"] as ReviewSection[]).includes(section)){
       sectionLines.push({value:tail[1],line:index+1});value=tail[2];
     }
-    const next = headingOf(value);
+    const next = splitHeadings.get(index)??headingOf(value);
     if (next) {
       flush();
       if (seen.has(next)) warnings.push(`Repeated ${next} heading at line ${index + 1}; entries remain separately reviewable.`);
