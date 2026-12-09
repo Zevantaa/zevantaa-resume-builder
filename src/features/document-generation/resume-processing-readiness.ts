@@ -1,3 +1,4 @@
+import { buildReviewProposals } from "./resume-correction-proposals.ts";
 import { createHash } from "node:crypto";
 
 import type { ResumeExtractionResult } from "@/types/resume-extraction";
@@ -94,6 +95,7 @@ export function assessResumeExtraction(extraction: ResumeExtractionResult): Resu
   }
 
   const draft = parseResumeReview(extraction.normalizedText);
+  const reviewProposals = buildReviewProposals(draft);
   const findings: ResumeProcessingFinding[] = [];
   const criticalWarnings = draft.warnings.filter((warning) => !nonCriticalAbsence.test(warning));
   if (criticalWarnings.length || extraction.warnings.length) {
@@ -130,7 +132,7 @@ export function assessResumeExtraction(extraction: ResumeExtractionResult): Resu
       // This records parser confidence only. Explicit client confirmation is
       // still the publication boundary for every newly uploaded source.
       autoAcceptable,
-      proposals: draft.proposals,
+      proposals: reviewProposals,
       ...(draft.reviewOnlyEmployment?.length ? {reviewOnlyEmployment:draft.reviewOnlyEmployment} : {}),
       ...(draft.sourceFacts?.length ? {sourceFacts:draft.sourceFacts.slice(0,200)} : {}),
       parserWarnings: draft.warnings,

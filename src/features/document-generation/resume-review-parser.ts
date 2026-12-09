@@ -17,7 +17,7 @@ export interface ResumeReviewDraft {
   sourceFacts?: ResumeSourceFact[];
   /** Source employment evidence requiring correction before confirmation. */
   reviewOnlyEmployment?: EmploymentEvidence[];
-  coverage?: { mapped: number[]; headings: number[]; unresolved: number[] };
+  coverage?: { mapped: number[]; headings: number[]; unresolved: number[]; evidence?: number[] };
 }
 
 const headings: Record<string, ReviewSection> = {
@@ -258,10 +258,12 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
   for (const kind of ["employment", "education", "skills", "certifications"] as const) {
     if (!proposals.some((item) => item.section === kind)) warnings.push(`No unambiguous ${kind} entries were proposed.`);
   }
-  // Coverage distinguishes source evidence from genuinely unmapped lines.
+  // Canonical proposals, review-only evidence and unmapped lines remain distinct.
   const mapped = [...new Set(proposals.flatMap(p=>p.sourceLines))].sort((a,b)=>a-b);
   const mappedSet=new Set(mapped);
-  const unresolved=lines.flatMap((value,i)=>clean(value)&&!mappedSet.has(i+1)&&!headingLines.has(i+1)?[i+1]:[]);
+  const evidence=[...new Set([...sourceFacts.flatMap(f=>f.sourceLines),...reviewOnlyEmployment.flatMap(f=>f.sourceLines)])].filter(line=>!mappedSet.has(line)&&!headingLines.has(line)).sort((a,b)=>a-b);
+  const evidenceSet=new Set(evidence);
+  const unresolved=lines.flatMap((value,i)=>clean(value)&&!mappedSet.has(i+1)&&!headingLines.has(i+1)&&!evidenceSet.has(i+1)?[i+1]:[]);
   // Coverage is separate from section-parser warnings; callers can inspect all unresolved lines.
-  return { proposals, warnings, ...(sourceFacts.length?{sourceFacts}:{}), ...(reviewOnlyEmployment.length?{reviewOnlyEmployment}:{}), coverage:{mapped,headings:[...headingLines],unresolved} };
+  return { proposals, warnings, ...(sourceFacts.length?{sourceFacts}:{}), ...(reviewOnlyEmployment.length?{reviewOnlyEmployment}:{}), coverage:{mapped,headings:[...headingLines],unresolved,...(evidence.length?{evidence}:{})} };
 }

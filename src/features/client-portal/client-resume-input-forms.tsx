@@ -53,20 +53,21 @@ export function ClientResumeProposalForm({ jobId, proposals, proposalStates, pro
     </details>}
     {reviewOnlyEmployment.length>0 && <fieldset className="resume-review-entry">
       <legend className="type-heading-4">Employment information requiring review</legend>
-      <InlineAlert variant="warning">These entries retain the dates exactly as supplied. These records contain conflicting or invalid dates. They will not be saved automatically. Correct only using verified dates in your career profile; a year alone is valid when the month is unknown.</InlineAlert>
+      <InlineAlert variant="warning">These entries retain the dates as supplied. Correct conflicting or invalid dates in the editable entries below, or use the career profile. A year alone is valid when the month is unknown.</InlineAlert>
       {reviewOnlyEmployment.map((entry,index)=><details className="smart-onboarding-proposal" key={index}>
         <summary><strong>{entry.fields.jobTitle} — {entry.fields.employerName}</strong><span>{entry.fields.startDate} – {entry.fields.isCurrentRole==="true"?"Present":entry.fields.endDate}</span></summary>
-        <p className="type-supporting text-text-muted">Source lines: {entry.sourceLines.join(", ")} · {entry.reviewReasons.includes("chronology-conflict")?"Conflicting source dates":"Year-level dates"}</p>
+        <p className="type-supporting text-text-muted">Source lines: {entry.sourceLines.join(", ")} · {entry.reviewReasons.includes("chronology-conflict")?"Conflicting source dates":"Date requires review"}</p>
         {entry.fields.highlights && <ul>{entry.fields.highlights.split("\n").filter(Boolean).map((line,i)=><li key={i}>{line}</li>)}</ul>}
       </details>)}
     </fieldset>}
     {proposals.map((proposal) => <details className="smart-onboarding-proposal" key={proposal.id}
-      open={proposalStates[proposal.id] === "conflict"}>
+      open={proposalStates[proposal.id] === "conflict" || proposal.id.startsWith("correction:")}>
       <summary><strong>{proposal.section.replace(/-/g, " ")}</strong>
         <span>{proposalStates[proposal.id] === "already-saved" ? "Already saved" :
-          proposalStates[proposal.id] === "conflict" ? "Needs a closer look" : "Review and confirm"}</span></summary>
+          proposalStates[proposal.id] === "conflict" ? "Needs a closer look" : proposal.id.startsWith("correction:") ? "Correction required" : "Review and confirm"}</span></summary>
       <fieldset className="resume-review-entry">
       <legend className="type-heading-4">{proposal.section}: source line {proposal.sourceLines.join(", ")}</legend>
+      {proposal.id.startsWith("correction:") && <InlineAlert variant="warning">This entry contains incomplete or conflicting source information. Enter only verified corrections before selecting it. Dates may be YYYY or YYYY-MM for employment; do not invent dates, institutions or issuers.</InlineAlert>}
       {proposalStates[proposal.id] === "conflict" && <InlineAlert variant="warning">This appears to conflict with a previously confirmed {proposal.section} entry. Leave it unselected to preserve the saved fact, or correct and confirm it as an additional entry.</InlineAlert>}
       {proposalStates[proposal.id] === "already-saved" && <InlineAlert variant="information">This fact already exists in your saved structured profile and will not be duplicated.</InlineAlert>}
       <label className="type-label"><input disabled={proposalStates[proposal.id] === "already-saved"} type="checkbox" name={`accept:${proposal.id}`} /> Confirm this entry</label>
