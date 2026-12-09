@@ -73,11 +73,76 @@ function headerAt(lines,i) {
   }
   return fields?{fields,length:3}:null;
 }
+// Match the entire explicit date suffix, not an incidental year inside a description.
+const monthToken='(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+const endpoint='(?:'+monthToken+'[,]?\\s+\\d{4}|\\d{4}-(?:0[1-9]|1[0-2])|(?:0?[1-9]|1[0-2])/\\d{4}|\\d{4})';
+const suffixPeriod=new RegExp('(?:^|\\s|\\|)(\\(?'+endpoint+'\\s*(?:[-–—−]|\\bto\\b)\\s*(?:'+endpoint+'|present|current|ongoing|now|working)\\)?)$','iu');
+function splitPeriod(value) {
+  const text=clean(value), match=text.match(suffixPeriod);
+  if(!match)return null;
+  const raw=match[1].replace(/^\(|\)$/gu,'');
+  const period=employmentPeriod(raw);
+  if(!period)return null;
+  return {period, label:clean(text.slice(0,match.index).replace(/\s*[|:]\s*$/u,''))};
+}
+const roleLabel = v => isName(v)&&role.test(v)&&!action.test(v)&&v.split(/\s+/u).length<=18;
+const employerLabel = v => isName(v)&&!action.test(v)&&v.split(/\s+/u).length<=18;
+function explicitJob(title,employer,period,location='') {
+  if(!roleLabel(title)||!employerLabel(employer)||!period)return null;
+  return {jobTitle:title,employerName:employer,location,...period,description:'',highlights:''};
+}
+function alternativeHeader(lines,i) {
+  const value=clean(lines[i].value), next=lines[i+1]&&clean(lines[i+1].value), third=lines[i+2]&&clean(lines[i+2].value);
+  if(bullet.test(value))return null;
+  const one=splitPeriod(value);
+  if(one&&one.label){
+    const narrative=one.label.match(/^(?:worked as\s+)?(.+?)\s+(?:for|at)\s+(.+)$/iu);
+    if(narrative){const fields=explicitJob(narrative[1],narrative[2],one.period);if(fields)return {fields,length:1};}
+    const parts=one.label.split(/\s*\|\s*|\s+[–—]\s+/u).map(clean);
+    if(parts.length===2){
+      const [a,b]=parts;
+      const reverse=!roleLabel(a)&&roleLabel(b);
+      const fields=explicitJob(reverse?b:a,reverse?a:b,one.period);
+      if(fields)return {fields,length:1};
+    }
+    if(next&&!bullet.test(next)&&!splitPeriod(next)){
+      // A period attached to a role, followed by employer/location; or the inverse.
+      const [name,loc,...extra]=fieldsOf(next);
+      if(!extra.length){
+        const fields=roleLabel(one.label)&&!roleLabel(name)?explicitJob(one.label,name,one.period,loc??''):
+          !roleLabel(one.label)&&roleLabel(name)&&!loc?explicitJob(name,one.label,one.period):null;
+        if(fields)return {fields,length:2};
+      }
+    }
+  }
+  if(next&&!bullet.test(next)){
+    const two=splitPeriod(next);
+    if(two&&two.label){
+      const [name,loc,...extra]=fieldsOf(value);
+      if(!extra.length){
+        const fields=roleLabel(two.label)&&!roleLabel(name)?explicitJob(two.label,name,two.period,loc??''):
+          roleLabel(name)&&!roleLabel(two.label)&&!loc?explicitJob(name,two.label,two.period):null;
+        if(fields)return {fields,length:2};
+      }
+    }
+    if(third&&!bullet.test(third)){
+      const d=employmentPeriod(value)??employmentPeriod(next)??employmentPeriod(third);
+      const names=[value,next,third].filter(x=>!employmentPeriod(x));
+      if(d&&names.length===2&&names.filter(roleLabel).length===1){
+        const title=names.find(roleLabel),employer=names.find(x=>x!==title);
+        const fields=explicitJob(title,employer,d);
+        if(fields)return {fields,length:3};
+      }
+    }
+  }
+  return null;
+}
+
 export function assembleEmployment(lines) {
   const records=[];const unresolved=[];let current=null;
   for(let i=0;i<lines.length;i++){
     const {value,line}=lines[i];const text=clean(value);if(!text)continue;
-    const header=headerAt(lines,i);
+    const header=headerAt(lines,i)??alternativeHeader(lines,i);
     if(header){const f=header.fields;
       const reasons=[];
       if(f.startDate.length===4||f.endDate.length===4)reasons.push('year-precision');

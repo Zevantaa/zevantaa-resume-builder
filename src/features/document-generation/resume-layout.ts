@@ -30,8 +30,8 @@ export function reconstructPdfPage(glyphs:Glyph[]):string {
     }
   }
   // Paired section headings are strong evidence of independent columns even with staggered baselines.
-  const headings=new Set(["skills","key skills","technical skills","core skills","core competencies","competencies","certifications","languages","profile","professional profile","professional summary","summary","work experience","professional experience","employment history","education","academic background","projects","additional information"]);
-  const heading=(v:string)=>headings.has(v.toLowerCase().replace(/:$/u,"").trim());
+  const headings=new Set(["experience","contact","skills","key skills","technical skills","core skills","core competencies","competencies","certifications","languages","profile","professional profile","professional summary","summary","work experience","professional experience","employment history","education","academic background","projects","additional information"]);
+  const heading=(v:string)=>{const key=v.toLowerCase().replace(/:$/u,"").trim();return headings.has(key)||[...headings].some(h=>h.replace(/\s/gu,"")===key.replace(/\s/gu,""));};
   let anchor:{index:number;cut:number}|undefined;
   for(const [index,row] of rows.entries()){
     for(let i=1;i<row.items.length;i++){
@@ -39,6 +39,24 @@ export function reconstructPdfPage(glyphs:Glyph[]):string {
       if(x(r[0])-right(l.at(-1)!)>=18&&heading(join(l))&&heading(join(r))){anchor={index,cut:x(r[0])-5};break;}
     }
     if(anchor)break;
+  }
+  // Staggered independent columns can have no shared baselines. Require a
+  // heading on each side and a genuinely empty vertical gutter in the body.
+  if(!anchor){
+    const marks=rows.flatMap((row,index)=>row.items.filter(g=>heading(g.str.trim())).map(g=>({g,index})));
+    const choices:{index:number;cut:number;support:number}[]=[];
+    for(const a of marks)for(const b of marks){
+      if(x(b.g)-right(a.g)<18||x(b.g)-x(a.g)<100)continue;
+      const start=Math.min(a.index,b.index);
+      for(let c=Math.ceil((right(a.g)+5)/5)*5;c<=x(b.g)-5;c+=5){
+        const body=rows.slice(start),left=body.filter(r=>r.items.some(g=>right(g)<=c)),rightRows=body.filter(r=>r.items.some(g=>x(g)>=c));
+        const crossing=body.filter(r=>r.items.some(g=>x(g)<c&&right(g)>c));
+        if(left.length<6||rightRows.length<6||crossing.length>Math.floor(body.length*.03))continue;
+        choices.push({index:start,cut:c,support:Math.min(left.length,rightRows.length)-crossing.length*5});
+      }
+    }
+    choices.sort((a,b)=>b.support-a.support||a.index-b.index);
+    if(choices[0])anchor={index:choices[0].index,cut:choices[0].cut};
   }
   const ranked=[...candidates].sort((a,b)=>b[1]-a[1]);
   const cut=anchor?.cut??ranked.find(([c,n])=>n>=Math.max(4,rows.length*.25)&&rows.filter(r=>r.items.some(g=>x(g)<c&&right(g)>c)).length<=rows.length*.2)?.[0];
