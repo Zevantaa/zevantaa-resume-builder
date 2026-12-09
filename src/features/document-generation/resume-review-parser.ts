@@ -214,6 +214,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
           for(let d=1;d<=3&&i+d<meaningful.length;d++){
             const instStart=withoutBullet(meaningful[i+d].value);
             if(degreePattern.test(instStart)||bullet.test(meaningful[i+d].value)||instStart.includes("|"))break;
+            if(/^(?:administration|engineering|science|commerce|arts|technology|management|studies|education|computer applications|\()/iu.test(instStart)){degree+=" "+instStart;continue;}
             let institution="";
             for(let n=0;n<3&&i+d+n<meaningful.length;n++){
               const piece=withoutBullet(meaningful[i+d+n].value);
@@ -227,9 +228,7 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
                 }
               }
             }
-            if(fields)break;
-            if(!/^(?:administration|engineering|science|commerce|arts|technology|management|studies|education|computer applications|\()/iu.test(instStart))break;
-            degree+=" "+instStart;
+            break;
           }
           if(fields)continue;
         }

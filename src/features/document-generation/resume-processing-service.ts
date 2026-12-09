@@ -20,7 +20,7 @@ export type ResumeProcessingBatchResult = {
 };
 
 /** Process a bounded global batch. Durable leases make interruption recoverable. */
-export async function processResumeProcessingJobs(limit = 1): Promise<ResumeProcessingBatchResult> {
+export async function processResumeProcessingJobs(limit = 1, profileId: string | null = null): Promise<ResumeProcessingBatchResult> {
   if (!Number.isInteger(limit) || limit < 1 || limit > 2) {
     throw new Error("Invalid source-processing batch size.");
   }
@@ -28,7 +28,7 @@ export async function processResumeProcessingJobs(limit = 1): Promise<ResumeProc
   const result: ResumeProcessingBatchResult = { completed: 0, needsInput: 0, failed: 0 };
 
   for (let index = 0; index < limit; index++) {
-    const claimed = await db.rpc("claim_resume_processing_job", { p_profile_id: null });
+    const claimed = await db.rpc("claim_resume_processing_job", { p_profile_id: profileId });
     if (claimed.error) throw new Error("The source-processing queue is unavailable.");
     const job = (Array.isArray(claimed.data) ? claimed.data[0] : null) as ClaimedResumeJob | null;
     if (!job) break;
@@ -55,7 +55,8 @@ export async function processResumeProcessingJobs(limit = 1): Promise<ResumeProc
         p_status: assessment.outcome,
         p_extractor: assessment.extractor,
         p_normalized_text_sha256: assessment.normalizedTextSha256,
-        p_structured_result: assessment.structuredResult,
+        p_structured_result: {...assessment.structuredResult,reviewRevision:job.lease_token,
+          proposals:assessment.structuredResult.proposals.map(p=>({...p,id:p.id+":"+job.lease_token}))},
         p_readiness_findings: assessment.findings,
       };
       const completed = await db.rpc("complete_resume_processing_job", completionArgs);

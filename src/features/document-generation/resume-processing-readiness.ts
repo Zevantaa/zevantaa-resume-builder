@@ -1,3 +1,4 @@
+import { RESUME_ENGINE_VERSION } from "./resume-engine-version.ts";
 import { summarizeReviewCoverage, type ResumeReviewCoverage } from "./resume-review-coverage.ts";
 import { buildReviewProposals } from "./resume-correction-proposals.ts";
 import { createHash } from "node:crypto";
@@ -35,6 +36,7 @@ export type ResumeProcessingAssessment =
       findings: ResumeProcessingFinding[];
       structuredResult: {
         schemaVersion: 1;
+        engineVersion: string;
         sourceFileId: string | null;
         pageCount: number | null;
         autoAcceptable: boolean;
@@ -86,6 +88,7 @@ export function assessResumeExtraction(extraction: ResumeExtractionResult): Resu
       findings,
       structuredResult: {
         schemaVersion: 1,
+        engineVersion:RESUME_ENGINE_VERSION,
         sourceFileId: extraction.sourceFileId,
         pageCount: extraction.pageCount,
         autoAcceptable: false,
@@ -130,6 +133,7 @@ export function assessResumeExtraction(extraction: ResumeExtractionResult): Resu
     findings,
     structuredResult: {
       schemaVersion: 1,
+      engineVersion:RESUME_ENGINE_VERSION,
       sourceFileId: extraction.sourceFileId,
       pageCount: extraction.pageCount,
       // This records parser confidence only. Explicit client confirmation is

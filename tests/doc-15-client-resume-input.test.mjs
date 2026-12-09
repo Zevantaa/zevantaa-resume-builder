@@ -43,7 +43,7 @@ function setup() {
         linkedin_url: "https://www.linkedin.com/in/fictional-candidate",
         current_location: "Pune, India", relocation_preference: "open", professional_summary: null }],
       resume_processing_jobs: [{ id: jobId, candidate_profile_id: profileId, source_file_id: sourceId,
-        status: "needs-input", structured_result: { proposals: [proposal] },
+        status: "needs-input", structured_result: { engineVersion:"resume-engine-v2.1",reviewRevision:"fixture-review",proposals: [proposal] },
         readiness_findings: [{ code: "ambiguous-career-facts", message: "Review highlighted details." }] }],
     },
   };
@@ -73,6 +73,7 @@ const { confirmClientResumeProposalsAction, confirmCanonicalResumeProfileAction 
 function proposalForm(overrides = {}) {
   const form = new FormData();
   form.set("jobId", overrides.jobId ?? jobId);
+  form.set("reviewRevision","fixture-review");
   form.set("confirmReview", "yes");
   form.set("profile:fullName", "Fictional Candidate");
   form.set("profile:mobileNumber", "+91 90000 00000");
@@ -121,6 +122,7 @@ test("explicit canonical-profile confirmation uses its dedicated readiness RPC",
   const state = setup();
   const form = new FormData();
   form.set("jobId", jobId);
+  form.set("reviewRevision","fixture-review");
   form.set("confirmCanonical", "yes");
   assert.equal((await confirmCanonicalResumeProfileAction({ ok: false, message: "" }, form)).ok, true);
   assert.equal(state.calls[0].name, "confirm_client_canonical_resume_input");
@@ -139,4 +141,17 @@ test("migration binds input to active client, current source and stored proposal
   assert.match(sql, /input_confirmed_by_user_id = p_actor_user_id/i);
   assert.match(sql, /perform public\.enqueue_entitled_document_outputs/i);
   assert.match(sql, /revoke all on function public\.confirm_client_resume_processing_input[\s\S]*from public, anon, authenticated/i);
+});
+
+test("outdated extraction is hidden and cannot be approved even by a previously opened form",async()=>{
+ const state=setup();delete state.rows.resume_processing_jobs[0].structured_result.engineVersion;
+ const review=await getClientResumeInputReview();
+ assert.equal(review.staleExtraction,true);assert.deepEqual(review.proposals,[]);
+ assert.equal((await confirmClientResumeProposalsAction({ok:false,message:""},proposalForm())).ok,false);
+ assert.equal(state.calls.length,0);
+});
+test("stale review revision is refused after reprocessing",async()=>{
+ const state=setup();state.rows.resume_processing_jobs[0].structured_result.reviewRevision="new-revision";
+ assert.equal((await confirmClientResumeProposalsAction({ok:false,message:""},proposalForm())).ok,false);
+ assert.equal(state.calls.length,0);
 });

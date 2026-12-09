@@ -6,11 +6,14 @@ import type { EmploymentEvidence } from "@/features/document-generation/resume-e
 import type { ResumeSourceFact } from "@/features/document-generation/resume-source-facts.ts";
 
 import { readReviewCoverage, type ResumeReviewCoverage } from "@/features/document-generation/resume-review-coverage";
+import { isCurrentResumeReview } from "@/features/document-generation/resume-engine-version";
 import { resolveLinkedClientProfile } from "./contact-profile-service";
 
 export type ClientResumeInputReview = {
   jobId: string;
   sourceFileId: string;
+  staleExtraction: boolean;
+  reviewRevision: string;
   coverage?: ResumeReviewCoverage;
   findings: { code: string; message: string }[];
   proposals: ResumeReviewProposal[];
@@ -69,10 +72,11 @@ export async function getClientResumeInputReview(): Promise<ClientResumeInputRev
     .eq("status", "needs-input").maybeSingle();
   if (error || !job) return null;
   const structured = job.structured_result && typeof job.structured_result === "object"
-    ? job.structured_result as { proposals?: unknown; reviewOnlyEmployment?: unknown; sourceFacts?: unknown; coverage?: unknown } : {};
+    ? job.structured_result as { proposals?: unknown; reviewOnlyEmployment?: unknown; sourceFacts?: unknown; coverage?: unknown; engineVersion?: unknown; reviewRevision?: unknown } : {};
   const findings = Array.isArray(job.readiness_findings) ? job.readiness_findings.filter((item): item is { code: string; message: string } =>
     Boolean(item && typeof item === "object" && typeof item.code === "string" && typeof item.message === "string")) : [];
-  const extracted = proposals(structured.proposals);
+  const staleExtraction=!isCurrentResumeReview(structured);
+  const extracted = staleExtraction?[]:proposals(structured.proposals);
   const [profileData, employment, education, skills, certifications, languages, projects] = await Promise.all([
     db.from("candidate_profiles").select("professional_summary, full_name, primary_email, mobile_number, whatsapp_number, linkedin_url, current_location, relocation_preference").eq("id", linked.profileId).maybeSingle(),
     db.from("profile_work_experiences").select("job_title, employer_name, location, start_date, end_date, is_current_role")
@@ -121,7 +125,11 @@ export async function getClientResumeInputReview(): Promise<ClientResumeInputRev
     proposalStates[proposal.id] = exact ? "already-saved" : keyMatches.length ? "conflict" : "new";
   }
   return {
-    jobId: job.id, sourceFileId:profile.existing_resume_file_id, coverage:readReviewCoverage(structured.coverage), findings, proposals: extracted, proposalStates, reviewOnlyEmployment:employmentEvidence(structured.reviewOnlyEmployment), sourceFacts:sourceFacts(structured.sourceFacts),
+    jobId: job.id, sourceFileId:profile.existing_resume_file_id, staleExtraction,
+    reviewRevision:staleExtraction?"":String(structured.reviewRevision),
+    coverage:staleExtraction?undefined:readReviewCoverage(structured.coverage),
+    findings:staleExtraction?[{code:"engine-update",message:"An improved resume engine is available. Refresh your extracted details before reviewing."}]:findings,
+    proposals: extracted, proposalStates, reviewOnlyEmployment:staleExtraction?[]:employmentEvidence(structured.reviewOnlyEmployment), sourceFacts:staleExtraction?[]:sourceFacts(structured.sourceFacts),
     profile: {
       fullName: profileData.data.full_name,
       primaryEmail: profileData.data.primary_email,

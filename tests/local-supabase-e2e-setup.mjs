@@ -254,7 +254,7 @@ assert.ifError((await db.from("candidate_profiles").update({existing_resume_file
 // Explicit needs-input state mirrors the real extraction test for image-only PDFs.
 // The binary extraction and assessment transitions are covered by worker tests.
 assert.ifError((await db.from("resume_processing_jobs").update({status:"needs-input",completed_at:new Date().toISOString(),extractor:"pdfjs-dist",
- structured_result:{schemaVersion:1,sourceFileId:scanSourceId,pageCount:1,autoAcceptable:false,proposals:[],parserWarnings:[],extractionWarnings:[{code:"low-text-page",message:"Page 1 has little extractable text."}]},
+ structured_result:{schemaVersion:1,engineVersion:"resume-engine-v2.1",reviewRevision:randomUUID(),sourceFileId:scanSourceId,pageCount:1,autoAcceptable:false,proposals:[],parserWarnings:[],extractionWarnings:[{code:"low-text-page",message:"Page 1 has little extractable text."}]},
  readiness_findings:[{code:"source-unreadable",message:"This PDF has insufficient readable text and may be a scan. Enter the career details manually."}],
 }).eq("candidate_profile_id",scanProfileId).eq("source_file_id",scanSourceId)).error);
 const scanProfileCheck=await db.from("candidate_profiles").select("existing_resume_file_id").eq("id",scanProfileId).single();

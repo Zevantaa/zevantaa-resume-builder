@@ -18,7 +18,7 @@ export async function confirmClientResumeProposalsAction(
     await (await import("@/lib/security/rate-limit")).enforceRateLimit("resume-review", actor.userId!, 20);
   }
   const review = await getClientResumeInputReview();
-  if (!review || formData.get("jobId") !== review.jobId) return { ok: false, message: "The resume input request changed. Reload and review it again." };
+  if (!review || review.staleExtraction || formData.get("reviewRevision")!==review.reviewRevision || formData.get("jobId") !== review.jobId) return { ok: false, message: "The resume input request changed. Reload and review it again." };
   if (formData.get("confirmReview") !== "yes") return { ok: false, message: "Explicit confirmation is required." };
   if ((review.coverage?.unresolvedLines??0)>0 && formData.get("confirmCoverage")!=="yes") return {ok:false,message:"Review the unmapped source content before confirming."};
   const approved = reviewedEntries(formData, review.proposals);
@@ -64,7 +64,7 @@ export async function confirmCanonicalResumeProfileAction(
     await (await import("@/lib/security/rate-limit")).enforceRateLimit("resume-review", actor.userId!, 20);
   }
   const review = await getClientResumeInputReview();
-  if (!review || formData.get("jobId") !== review.jobId || formData.get("confirmCanonical") !== "yes") {
+  if (!review || review.staleExtraction || formData.get("reviewRevision")!==review.reviewRevision || formData.get("jobId") !== review.jobId || formData.get("confirmCanonical") !== "yes") {
     return { ok: false, message: "Reload the request and explicitly confirm your saved career profile." };
   }
   if ((review.coverage?.unresolvedLines??0)>0 && formData.get("confirmCoverage")!=="yes") return {ok:false,message:"Review the unmapped source content before confirming."};
