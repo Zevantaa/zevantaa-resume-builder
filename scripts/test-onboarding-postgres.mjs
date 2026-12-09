@@ -168,8 +168,8 @@ console.log('PASS Template Studio: one private latest-activation lookup with rol
 
 const fastReviewTemplate=readFileSync('scripts/sql/prepared-resume-review.sql','utf8');
 const registeredFastReview=readdirSync('supabase/migrations').filter(f=>f.endsWith('_prepared_resume_review.sql'));
-if(registeredFastReview.length===0)sql(fastReviewTemplate);
-else {assert.equal(registeredFastReview.length,1);assert.equal(readFileSync('supabase/migrations/'+registeredFastReview[0],'utf8'),fastReviewTemplate);}
+assert.deepEqual(registeredFastReview,['20261209121546_prepared_resume_review.sql'],'Registered prepared review migration missing or duplicated');
+assert.equal(readFileSync('supabase/migrations/'+registeredFastReview[0],'utf8'),fastReviewTemplate);
 sql(readFileSync('tests/prepared-resume-review-postgres-fixture.sql','utf8'));
 console.log('PASS prepared review: single-transaction ready domestic confirmation, stale snapshot and cross-account denial');
 sql(readFileSync('tests/resume-employment-postgres-fixture.sql','utf8'));

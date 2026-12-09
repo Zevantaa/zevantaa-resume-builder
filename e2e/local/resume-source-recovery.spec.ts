@@ -61,5 +61,9 @@ test("image-only source remains private, cannot be automatically confirmed, and 
   await page.getByLabel("I reviewed my saved career profile and confirm its employment, education, or project facts are complete and accurate.").check();
   await page.getByRole("button",{name:"Confirm saved career profile"}).click();
   await expect(page.getByRole("heading",{name:"Just a few final preferences"})).toBeVisible({timeout:30000});
+  await page.locator("#global-market").selectOption("india");
+  await page.locator("#target-title").fill("Analyst");
+  await page.getByRole("button",{name:"Confirm & prepare documents",exact:true}).click();
+  await expect(page).toHaveURL(/\/client$/u,{timeout:30000});
  }finally{await context.close().catch(()=>{});}
 });
