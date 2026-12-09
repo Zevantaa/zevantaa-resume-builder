@@ -104,7 +104,7 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, proposals, pro
       </>:group.entries.map(proposal=><div key={proposal.id} className="resume-review-entry layout-stack">
         <strong>{proposal.fields.jobTitle||proposal.fields.qualification||proposal.fields.name||proposal.fields.heading||"Professional summary"}{proposal.fields.employerName?" — "+proposal.fields.employerName:""}</strong>
         {proposal.id.startsWith("correction:")&&<InlineAlert variant="warning">Verify the missing or conflicting source details before selecting this entry.</InlineAlert>}
-        {proposalStates[proposal.id]==="conflict"&&<InlineAlert variant="warning">Compare this with the existing profile before adding it.</InlineAlert>}
+        {proposalStates[proposal.id]==="conflict"&&<InlineAlert variant="warning">Compare this with previously confirmed profile information before adding it.</InlineAlert>}
         {proposalStates[proposal.id]==="already-saved"&&<InlineAlert variant="information">Already saved; this entry will not be duplicated.</InlineAlert>}
         <label className="type-label"><input type="checkbox" name={"accept:"+proposal.id} checked={!!selected[proposal.id]} disabled={proposalStates[proposal.id]==="already-saved"} onChange={e=>setSelected(old=>({...old,[proposal.id]:e.target.checked}))}/> Include this entry</label>
         <div className="resume-review-fields">{Object.entries(proposal.fields).map(([key,value])=><label className="form-field" key={key}>

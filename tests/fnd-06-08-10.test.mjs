@@ -14,10 +14,10 @@ registerHooks({
       "@/features/authentication/authorization": "export async function requireApplicationRole(role){return globalThis.__intakeQa.requireRole(role)}",
       "next/cache": "export function revalidatePath(path){globalThis.__intakeQa.revalidated=path}",
       "next/server": "export function after(callback){globalThis.__intakeQa.after=callback}",
-      "@/features/document-generation/resume-processing-service": "export async function processResumeProcessingJobs(){globalThis.__intakeQa.processed=true;return {completed:0,needsInput:0,failed:0}}",
+      "@/features/document-generation/resume-processing-service": "export async function processResumeProcessingJobs(limit,profileId){globalThis.__intakeQa.processed={limit,profileId};return {completed:0,needsInput:0,failed:0}}",
     };
     if (specifier in modules) return { url: mockModule(modules[specifier]), shortCircuit: true };
-    if (specifier === "./contact-profile-service" && context.parentURL?.endsWith("client-intake-service.ts")) {
+    if (specifier === "./contact-profile-service" && (context.parentURL?.endsWith("client-intake-service.ts")||context.parentURL?.endsWith("save-client-intake-action.ts"))) {
       return { url: mockModule("export async function resolveLinkedClientProfile(){return globalThis.__intakeQa.linked()}"), shortCircuit: true };
     }
     if (specifier === "./client-intake-service" && context.parentURL?.endsWith("save-client-intake-action.ts")) {
@@ -488,4 +488,13 @@ test("intake action requires a file and accepts an upload-only save", async () =
   form.set("resume", file("resume.pdf", "application/pdf", PDF));
   assert.equal((await saveClientIntakeAction({ status: "idle" }, form)).status, "success");
   assert.equal(globalThis.__intakeQa.revalidated, "/client/profile");
+});
+
+test("upload kicks only the newly linked candidate's queue after response",async()=>{
+ setupService();
+ const result=await saveClientIntakeAction({status:"idle"},validForm());
+ assert.equal(result.status,"success");
+ assert.equal(typeof globalThis.__intakeQa.after,"function");
+ await globalThis.__intakeQa.after();
+ assert.deepEqual(globalThis.__intakeQa.processed,{limit:1,profileId:ownId});
 });

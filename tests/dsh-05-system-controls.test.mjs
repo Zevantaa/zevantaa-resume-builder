@@ -100,7 +100,7 @@ test("client action remains role-checked, rejects administrative tampering, and 
   assert.match(intakeAction, /candidateProfileId/);
   assert.match(intakeAction, /selected_package_code/);
   assert.match(intakeAction, /Automatic resume processing has started/);
-  assert.match(intakeAction, /processResumeProcessingJobs\(1\)/);
+  assert.match(intakeAction, /processResumeProcessingJobs\(1,profileId\)/);
   assert.doesNotMatch(intakeAction, /needs administrator review/);
   assert.match(source("src/features/client-portal/client-intake-form.tsx"), /disabled=\{isPending\}/);
 });

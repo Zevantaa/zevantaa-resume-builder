@@ -35,6 +35,7 @@ export function reviewedEntries(formData: FormData, proposals: ResumeReviewPropo
         (fields.issuedOn && fields.issueYear) || (fields.expiresOn && fields.expiryYear) ||
         (fields.issuedOn && fields.expiresOn && fields.expiresOn < fields.issuedOn))) return null;
     if (["skills", "languages", "projects"].includes(proposal.section) && !fields.name) return null;
+    if(proposal.section==="skills"&&fields.name.length>200)return null;
     if (proposal.section === "languages" && !languageProficiency.has(fields.proficiency)) return null;
     if (proposal.section === "additional" && !fields.heading) return null;
     if (proposal.section === "summary" && !fields.text) return null;

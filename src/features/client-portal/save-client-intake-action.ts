@@ -76,10 +76,14 @@ export async function saveClientIntakeAction(
       if (photo) await recordSecurityEvent({ eventType: "client.photo.replaced", actorUserId: actor.userId!, outcome: "success" });
     }
     if (resume) {
-      after(async () => {
-        try { const linked=await resolveLinkedClientProfile(); if(linked)await processResumeProcessingJobs(1,linked.profileId); }
-        catch { /* The durable job remains available for the scheduled worker. */ }
-      });
+      // Resolve the authorized profile before leaving the request context.
+      try {
+        const linked=await resolveLinkedClientProfile();
+        if(linked){
+          const profileId=linked.profileId;
+          after(async()=>{try{await processResumeProcessingJobs(1,profileId);}catch{/* Scheduled worker retries. */}});
+        }
+      }catch{/* Durable upload remains saved even if immediate processing cannot start. */}
     }
     revalidatePath("/client/profile");
     if (result === "saved-with-warning") {
