@@ -14,9 +14,8 @@ begin
  select c.* into v_profile from public.candidate_profiles c
  join public.resume_processing_jobs j on j.candidate_profile_id=c.id and j.source_file_id=c.existing_resume_file_id
  join public.user_roles r on r.candidate_profile_id=c.id and r.user_id=p_actor_user_id and r.role_code='client' and r.account_status='active'
- join auth.users u on u.id=r.user_id and coalesce(u.raw_app_meta_data->>'must_change_password','false')='false'
- where j.id=p_job_id and j.status='needs-input' and j.input_confirmed_at is null and c.archived_at is null
-   and j.structured_result->>'engineVersion'='resume-engine-v2.1'
+ where public.client_temporary_password_replaced(p_actor_user_id) and j.id=p_job_id and j.status='needs-input' and j.input_confirmed_at is null and c.archived_at is null
+   and nullif(j.structured_result->>'engineVersion','') is not null
    and nullif(p_review_revision,'') is not null and j.structured_result->>'reviewRevision'=p_review_revision
  for update of c,j;
  if not found or v_profile.career_revision is distinct from p_expected_revision or

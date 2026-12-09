@@ -179,7 +179,7 @@ export default async function OnboardingPage({ searchParams }: {
             Open my dashboard
           </Link>}
         </div>
-        {career && <ClientRegionalIntakeEditor onboardingMode key={career.revision}
+        {career && <ClientRegionalIntakeEditor onboardingMode packageCode={packageCode} key={career.revision}
           initial={career.profile.regionalIntake} revision={career.revision}
           education={career.profile.education} employment={career.profile.workExperience}
           sourceId={state.sourceId} photoId={state.photoId}

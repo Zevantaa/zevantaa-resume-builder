@@ -11,6 +11,7 @@ import { resolveLinkedClientProfile } from "./contact-profile-service";
 
 export type ClientResumeInputReview = {
   jobId: string;
+  profileId:string;
   sourceFileId: string;
   staleExtraction: boolean;
   reviewRevision: string;
@@ -128,7 +129,7 @@ export async function getClientResumeInputReview(): Promise<ClientResumeInputRev
     proposalStates[proposal.id] = exact ? "already-saved" : keyMatches.length ? "conflict" : "new";
   }
   return {
-    jobId: job.id, sourceFileId:profile.existing_resume_file_id, staleExtraction,
+    jobId: job.id,profileId:linked.profileId, sourceFileId:profile.existing_resume_file_id, staleExtraction,
     reviewRevision:staleExtraction?"":String(structured.reviewRevision),
     profileRevision:profile.career_revision,photoId:profile.gcc_photo_file_id??null,packageCode:profile.selected_package_code,regionalIntake:profile.regional_intake,
     coverage:staleExtraction?undefined:readReviewCoverage(structured.coverage),
