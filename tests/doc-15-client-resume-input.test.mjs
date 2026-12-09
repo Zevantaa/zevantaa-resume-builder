@@ -10,6 +10,7 @@ registerHooks({ resolve(specifier, context, nextResolve) {
     "@/lib/supabase/admin": "export function createSupabaseAdminClient(){return globalThis.__clientInputQa.db}",
     "@/features/authentication/authorization": "export async function requireApplicationRole(role){if(role!=='client')throw Error('role');return {userId:globalThis.__clientInputQa.userId}}",
     "next/cache": "export function revalidatePath(path){globalThis.__clientInputQa.revalidated=path}",
+    "next/navigation": "export function redirect(path){throw new Error('redirect:'+path)}",
   };
   if (specifier in mocks) return { url: moduleUrl(mocks[specifier]), shortCircuit: true };
   if (specifier === "./contact-profile-service" && context.parentURL?.endsWith("client-resume-input-service.ts")) {
@@ -176,8 +177,8 @@ test("different highlights in a previously saved role remain a visible conflict,
 
 test("one-click preparation is explicit and bound to the reviewed source, package and profile revision",async()=>{
  const state=setup();const form=proposalForm();form.set("prepare","yes");
- const result=await confirmClientResumeProposalsAction({ok:false,message:""},form);
- assert.equal(result.prepared,true);assert.equal(state.calls[0].args.p_prepare,true);
+ await assert.rejects(confirmClientResumeProposalsAction({ok:false,message:""},form),/redirect:\/client$/u);
+ assert.equal(state.calls[0].args.p_prepare,true);
  assert.equal(state.calls[0].args.p_source,sourceId);
  const next=setup();const stale=proposalForm();stale.set("profileRevision","4");stale.set("prepare","yes");
  assert.equal((await confirmClientResumeProposalsAction({ok:false,message:""},stale)).ok,false);assert.equal(next.calls.length,0);

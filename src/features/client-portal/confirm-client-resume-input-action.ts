@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { requireApplicationRole } from "@/features/authentication/authorization";
 import { reviewedEntries } from "@/features/document-generation/resume-review-validation";
@@ -8,7 +9,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 import { getClientResumeInputReview } from "./client-resume-input-service";
 
-export type ClientResumeInputState = { ok: boolean; message: string; prepared?:boolean };
+export type ClientResumeInputState = { ok: boolean; message: string };
 
 export async function confirmClientResumeProposalsAction(
   _previous: ClientResumeInputState, formData: FormData,
@@ -54,7 +55,8 @@ export async function confirmClientResumeProposalsAction(
     });
   }
   revalidatePath("/client", "layout");
-  return {ok:true,prepared,message:prepared?"Your profile is confirmed. Your documents are being prepared.":"Your details are saved. Complete only the remaining package preferences."};
+  if(prepared)redirect("/client");
+  return {ok:true,message:"Your details are saved. Complete only the remaining package preferences."};
 }
 
 export async function confirmCanonicalResumeProfileAction(

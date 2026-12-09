@@ -64,6 +64,6 @@ test("image-only source remains private, cannot be automatically confirmed, and 
   await page.locator("#global-market").selectOption("india");
   await page.locator("#target-title").fill("Analyst");
   await page.getByRole("button",{name:"Confirm & prepare documents",exact:true}).click();
-  await expect(page).toHaveURL(/\/client$/u,{timeout:30000});
+  try{await expect(page).toHaveURL(/\/client$/u,{timeout:30000});}catch{throw Error("Regional preparation did not navigate; headings="+JSON.stringify(await page.locator("h1,h2").allTextContents())+"; feedback="+JSON.stringify((await page.locator("[role=alert],[role=status]").allTextContents()).slice(0,5)));}
  }finally{await context.close().catch(()=>{});}
 });

@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 const moduleUrl = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
 registerHooks({ resolve(specifier, context, nextResolve) {
+  if (specifier === "next/navigation") return { url: moduleUrl("export function redirect(path){throw new Error('redirect:'+path)}"), shortCircuit: true };
   if (specifier === "next/cache") return { url: moduleUrl("export function revalidatePath(path){globalThis.__regionalAction.paths.push(path)}"), shortCircuit: true };
   if (specifier === "next/server") return { url: moduleUrl("export function after(fn){globalThis.__regionalAction.after.push(fn)}"), shortCircuit: true };
   if (specifier === "@/features/document-generation/document-regeneration-service") return {
@@ -55,8 +56,7 @@ test("regional save requires subsequent explicit generation confirmation", async
 test("onboarding preparation is requested only by the explicit combined button",async()=>{
   const form=setup();form.set("sourceId","source");form.set("photoId","");form.set("packageCode","indian-domestic");form.set("prepare","yes");
   globalThis.__regionalAction.result="prepared";
-  const result=await saveRegionalIntakeAction(previous,form);
-  assert.equal(result.prepared,true);
+  await assert.rejects(saveRegionalIntakeAction(previous,form),/redirect:\/client$/u);
   assert.equal(globalThis.__regionalAction.references.prepare,true);
   assert.equal(globalThis.__regionalAction.references.packageCode,"indian-domestic");
 });

@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireApplicationRole } from "@/features/authentication/authorization";
 import { RegionalIntakeValidationError } from "./regional-intake-validation";
 import { saveCurrentClientRegionalIntake } from "./regional-intake-service";
 
-export type RegionalActionState = { status: "idle" | "success" | "error" | "stale"; message: string; savedAt?: number; prepared?:boolean };
+export type RegionalActionState = { status: "idle" | "success" | "error" | "stale"; message: string; savedAt?: number };
 
 export async function saveRegionalIntakeAction(_previous: RegionalActionState, form: FormData): Promise<RegionalActionState> {
   const actor = await requireApplicationRole("client");
@@ -30,11 +31,13 @@ export async function saveRegionalIntakeAction(_previous: RegionalActionState, f
     if (result === "missing") return { status: "error", message: "Your linked profile is unavailable. Contact Zevantaa support." };
     revalidatePath("/client", "layout");
     revalidatePath("/admin", "layout");
-    return {status:"success",prepared:result==="prepared",message:result==="prepared"?"Your preferences are saved and your documents are being prepared.":form.get("prepare")==="yes"?"Your preferences are saved. Complete only the remaining required details before preparation.":"Regional details saved. Review your latest profile and explicitly confirm generation in onboarding.",savedAt:Date.now()};
+    if(result!=="prepared")return {status:"success",message:form.get("prepare")==="yes"?"Your preferences are saved. Complete only the remaining required details before preparation.":"Regional details saved. Review your latest profile and explicitly confirm generation in onboarding.",savedAt:Date.now()};
   } catch (error) {
     if (error instanceof RegionalIntakeValidationError || error instanceof SyntaxError) {
       return { status: "error", message: error instanceof RegionalIntakeValidationError ? error.message : "Regional details are invalid." };
     }
     return { status: "error", message: "Regional details could not be saved. Refresh and try again." };
   }
+  // Redirect outside the error handler: Next.js uses a thrown redirect signal.
+  redirect("/client");
 }

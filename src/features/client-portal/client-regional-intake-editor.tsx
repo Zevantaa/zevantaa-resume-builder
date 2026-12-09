@@ -50,7 +50,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
     targetMarket === "canada" || targetMarket === "uk" || targetMarket === "australia" ||
     Boolean(draft.global?.workAuthorization);
   const [state, action, pending] = useActionState(saveRegionalIntakeAction, initialState);
-  useEffect(() => {if(state.status==="success"){if(state.prepared)router.replace("/client");else router.refresh();}},[router,state.status,state.savedAt,state.prepared]);
+  useEffect(() => { if(state.status==="success")router.refresh(); },[router,state.status,state.savedAt]);
   const setGlobal = (change: Partial<NonNullable<RegionalIntake["global"]>>) =>
     setDraft((current) => ({ ...current, global: { ...current.global, ...change } }));
   const setGcc = (change: Partial<NonNullable<RegionalIntake["gcc"]>>) =>
@@ -170,7 +170,8 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
       <GermanyIntakeFields value={draft.germany} onChange={germany => setDraft(current => ({ ...current, germany }))}
         employment={employment} photoId={photoId} asOfMonth={asOfMonth} /></>}
     {onboardingMode&&<p className="type-supporting">By confirming, you verify your saved career information and these preferences and authorize Zevantaa to prepare your package when all required details are ready.</p>}
-    <button className="type-button dashboard-primary-link" disabled={pending} type="submit" name="prepare" value={onboardingMode?"yes":"no"}>
+    {onboardingMode&&<input type="hidden" name="prepare" value="yes"/>}
+    <button className="type-button dashboard-primary-link" disabled={pending} type="submit">
       {pending?"Saving…":onboardingMode?"Confirm & prepare documents":"Confirm verified regional details"}
     </button>
   </form>;

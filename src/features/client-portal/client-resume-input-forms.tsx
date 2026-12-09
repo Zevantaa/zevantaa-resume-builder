@@ -65,7 +65,7 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, snapshot, prop
     setMergeSelection({});setMergeMode(false);
     setMergeNotice("Selected phrases combined into one included skill. The other fragments have been excluded.");
   };
-  useEffect(() => { if(state.ok){if(state.prepared)router.replace("/client");else router.refresh();} }, [router,state.ok,state.prepared]);
+  useEffect(() => { if(state.ok)router.refresh(); }, [router,state.ok]);
   return <form action={action} className="dashboard-section">
     <input type="hidden" name="jobId" value={jobId} />
     <input type="hidden" name="reviewRevision" value={reviewRevision}/>
@@ -170,7 +170,8 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, snapshot, prop
       {coverage?.unresolvedLines? <input type="hidden" name="confirmCoverage" value="yes"/>:null}
       <p className="type-supporting">By continuing, you confirm the included information is accurate and choose to omit anything excluded or unresolved.</p>
       {preference&&<div className="quick-review-intro"><div><strong>Saved document preferences</strong><p className="type-supporting">Target market: {preference.market} · Target role: {preference.title}</p><p className="type-supporting">Your package is ready. Confirming also authorizes preparation of your documents with these saved preferences.</p><a className="dashboard-text-link" href="/client/regional-intake">Edit preferences first</a></div></div>}
-      <button className="auth-submit type-button" type="submit" name="prepare" value={preference?"yes":"no"} disabled={pending||includedCount===0}>{pending?"Saving your details…":preference?"Confirm & prepare documents":"Confirm & continue"}</button>
+      <input type="hidden" name="prepare" value={preference?"yes":"no"}/>
+      <button className="auth-submit type-button" type="submit" disabled={pending||includedCount===0}>{pending?"Saving your details…":preference?"Confirm & prepare documents":"Confirm & continue"}</button>
     </div>
   </form>;
 }
