@@ -1,5 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getClientOnboarding } from "./onboarding-service";
 import { revalidatePath } from "next/cache";
 import { requireApplicationRole } from "@/features/authentication/authorization";
 import { REGIONAL_GROUPS, type RegionalGroup } from "./regional-deferral";
@@ -28,11 +30,21 @@ export async function deferRegionalGroupAction(form: FormData): Promise<void> {
   if (process.env.NODE_ENV === "production") {
     await (await import("@/lib/security/rate-limit")).enforceRateLimit("career-save",actor.userId,40);
   }
+  const state = await getClientOnboarding();
+  if (state.revision !== Number(revision) || state.sourceId !== sourceId || state.packageCode !== packageCode ||
+      !["regional","deferred","complete"].includes(state.stage)) redirect("/client/onboarding?result=changed");
   const saved = await saveRegionalDeferral({
     group: group as RegionalGroup | "all", revision: Number(revision), sourceId,
     packageCode, defer: defer === "yes",
   });
   if (!saved) redirect("/client/onboarding?result=changed");
+  if (group === "all" && defer === "yes") {
+    const {data,error} = await createSupabaseAdminClient().rpc("confirm_client_onboarding", {
+      p_profile_id:state.profileId,p_actor_id:actor.userId,p_revision:state.revision,
+      p_source:state.sourceId,p_photo:state.photoId,p_package:state.packageCode,
+    });
+    if(error || data !== true) redirect("/client/onboarding?result=changed");
+  }
   revalidatePath("/client","layout");
   redirect(group === "all" && defer === "yes" ? "/client" : "/client/onboarding");
 }

@@ -9,7 +9,7 @@ function credentials(){
   return Object.fromEntries(readFileSync("output/local-e2e-credentials.env","utf8")
     .trim().split("\n").map(line=>{const i=line.indexOf("=");return [line.slice(0,i),line.slice(i+1)];}));
 }
-test("regional group and full skip provide dashboard access but never claim document readiness",async({browser})=>{
+test("regional group and full skip allow document preparation with a dashboard reminder",async({browser})=>{
   const user=credentials();
   expect(user.deferredEmail).toMatch(/^zevantaa-e2e-deferred-/u);
   const context=await browser.newContext();
@@ -39,7 +39,7 @@ test("regional group and full skip provide dashboard access but never claim docu
     // A partially skipped intake remains incomplete: no navigational bypass.
     await page.goto(APP+"/client/documents");
     await expect(page).toHaveURL(/\/client\/onboarding/u);
-    await page.getByRole("button",{name:"Skip regional details for now"}).click();
+    await page.getByRole("button",{name:"Skip & prepare my documents"}).click();
     await expect(page).toHaveURL(APP+"/client",{timeout:30000});
     await expect(page.getByRole("heading",{name:"Skipped for now — complete for better results"})).toBeVisible();
     await expect(page.getByText("Target job market",{exact:true})).toBeVisible();
@@ -51,9 +51,9 @@ test("regional group and full skip provide dashboard access but never claim docu
     await page.goto(APP+"/client/onboarding");
     await page.getByRole("button",{name:"Resume regional questions"}).click();
     await expect(page).toHaveURL(/\/client\/onboarding/u);
-    // Clearing the individual skip also restores the regular onboarding gate.
+    // Clearing a skip does not revoke an already authorized document preparation.
     await page.getByRole("button",{name:"Mark for completion"}).click();
     await page.goto(APP+"/client");
-    await expect(page).toHaveURL(/\/client\/onboarding/u);
+    await expect(page).toHaveURL(APP+"/client");
   }finally{await context.close().catch(()=>{});}
 });

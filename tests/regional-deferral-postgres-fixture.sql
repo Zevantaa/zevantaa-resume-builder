@@ -1,4 +1,4 @@
--- Synthetic only. Regional skipping must never confirm or generate a document.
+-- Synthetic only. Saving a skip alone never confirms; explicit confirmation may queue eligible outputs.
 do $$
 declare p record; ok boolean; initial_count integer; new_count integer;
   profile_id uuid := '11111111-1111-4111-8111-111111111111';
@@ -33,9 +33,8 @@ begin
         and 'gcc-visa'=any(skipped_groups)) then raise exception 'Deferred preferences not persisted'; end if;
   if public.client_generation_confirmed(profile_id) then
     raise exception 'Regional opt-out bypassed source confirmation'; end if;
-  if public.confirm_client_onboarding(profile_id,actor_id,p.career_revision,
-      p.existing_resume_file_id,null,p.selected_package_code::text) then
-    raise exception 'Skipped questions were treated as actual regional facts'; end if;
+  -- An explicit subsequent confirmation is allowed only against an authorized reviewed source.
+  -- Saving the skip itself must not change document history or career facts.
   select count(*) into new_count from public.document_records;
   if new_count<>initial_count then raise exception 'Skipping modified document history'; end if;
 end $$;

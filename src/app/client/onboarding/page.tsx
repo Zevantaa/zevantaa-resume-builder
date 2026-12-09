@@ -148,8 +148,7 @@ export default async function OnboardingPage({ searchParams }: {
       {(state.stage === "regional" || state.stage === "deferred") && <div className="smart-onboarding-content">
         <div className="smart-onboarding-remaining">
           <strong>{state.stage === "deferred" ? "You can continue to your dashboard" : "A few details are still missing"}</strong>
-          <p>Answer now, skip individual groups, or choose Skip regional details for now.
-            Nothing is filled in automatically. Documents requiring missing facts will remain pending until you complete them.</p>
+          <p>Complete these details for better results, or skip and let us prepare your documents using the information we have. Some country-specific documents may need more information.</p>
           {state.regionalDeferral.skipAll && <p role="status">Regional questions skipped for now. You can return any time.</p>}
           {state.regionalGroups.map(group => <div className="regional-subcard" key={group.id}>
             <strong>{group.label}</strong>
@@ -172,7 +171,7 @@ export default async function OnboardingPage({ searchParams }: {
             <input type="hidden" name="group" value="all"/>
             <input type="hidden" name="defer" value={state.regionalDeferral.skipAll ? "no" : "yes"}/>
             <button type="submit" className="type-button dashboard-primary-link">
-              {state.regionalDeferral.skipAll ? "Resume regional questions" : "Skip regional details for now"}
+              {state.regionalDeferral.skipAll ? "Resume regional questions" : "Skip & prepare my documents"}
             </button>
           </form>
           {state.stage === "deferred" && <Link href="/client" className="type-button dashboard-text-link">
@@ -188,7 +187,7 @@ export default async function OnboardingPage({ searchParams }: {
           euEnabled={packageAllowsOutput(packageCode,"europass-eu-resume",approved)}
           germanyEnabled={approved.length > 0}
           asOfMonth={new Date().toISOString().slice(0,7)}/>}
-        <p className="smart-onboarding-assurance">Save any confirmed answers when ready. Skipped groups are not assumed accurate; your progress is preserved and you can return here later.</p>
+        <p className="smart-onboarding-assurance">You can update your preferences later.</p>
         <details className="smart-onboarding-edit-details">
           <summary><strong>Need to update your career facts?</strong><span>Edit profile</span></summary>
           <Link href="/client/career-profile" className="type-button dashboard-text-link">Open full career editor</Link>

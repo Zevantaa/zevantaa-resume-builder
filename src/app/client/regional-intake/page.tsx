@@ -14,8 +14,8 @@ export default async function ClientRegionalIntakePage() {
   const approvals = await loadApprovedPackageCodes(snapshot?.profile.selectedPackage);
   const onboarding = snapshot ? await getClientOnboarding() : null;
   return <div className="dashboard-page layout-container-readable layout-stack">
-    <PageHeader eyebrow="Client portal" title="Regional targets and verified details"
-      description="Confirm optional facts for your existing package outputs. Unknown facts may remain blank; no visa, qualification, or metric is inferred." />
+    <PageHeader eyebrow="Client portal" title="Country preferences"
+      description="Add details to improve your resume. Leave anything you do not know blank." />
     {snapshot ? <ClientRegionalIntakeEditor key={snapshot.revision} initial={snapshot.profile.regionalIntake}
       revision={snapshot.revision} education={snapshot.profile.education}
       globalEnabled={packageAllowsOutput(snapshot.profile.selectedPackage, "global-ats-resume", approvals)}
