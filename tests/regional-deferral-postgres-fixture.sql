@@ -11,7 +11,7 @@ begin
   -- Source and package remain intact; regional data is intentionally missing.
   update public.candidate_profiles set regional_intake='{"version":1}'::jsonb,
     career_revision=career_revision+1 where id=profile_id;
-  select career_revision,existing_resume_file_id,selected_package_code into p
+  select career_revision,existing_resume_file_id,gcc_photo_file_id,selected_package_code into p
     from public.candidate_profiles where id=profile_id;
   if public.save_client_regional_deferral(profile_id,'44444444-4444-4444-8444-444444444444',
       p.career_revision,p.existing_resume_file_id,p.selected_package_code::text,'all',true)
@@ -35,8 +35,11 @@ begin
     raise exception 'Regional opt-out bypassed source confirmation'; end if;
   -- An explicit subsequent confirmation must allow eligible outputs without inventing facts.
   if not public.confirm_client_onboarding(profile_id,actor_id,p.career_revision,
-      p.existing_resume_file_id,null,p.selected_package_code::text) then
+      p.existing_resume_file_id,p.gcc_photo_file_id,p.selected_package_code::text) then
     raise exception 'Explicit skip confirmation rejected'; end if;
+  if public.confirm_client_onboarding(profile_id,actor_id,p.career_revision-1,
+      p.existing_resume_file_id,p.gcc_photo_file_id,p.selected_package_code::text) then
+    raise exception 'Stale confirmation accepted after skip'; end if;
   if not public.client_generation_confirmed(profile_id) then
     raise exception 'Generation was not authorized'; end if;
   if (select regional_intake from public.candidate_profiles where id=profile_id) <> '{"version":1}'::jsonb then
