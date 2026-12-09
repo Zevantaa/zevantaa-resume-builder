@@ -6,6 +6,9 @@ import WordExtractor from "word-extractor";
 import { hasSupportedFileSignature, RESUME_LIMIT_BYTES } from "@/features/client-portal/intake-file-validation";
 import type { ResumeExtractionFailureReason, ResumeExtractionResult, ResumeExtractor } from "@/types/resume-extraction";
 
+import { structuredWordText } from "./resume-word-structure";
+import { docxHeaderLines, mergeDocxHeaders } from "./resume-docx-headers";
+import { reconstructPdfPage } from "./resume-layout";
 import { normalizeExtractedText } from "./normalize-extracted-text";
 
 const FORMATS = {
@@ -94,22 +97,7 @@ async function extractPdf(bytes: Uint8Array): Promise<{ rawText: string; pageCou
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
-      const lines: string[] = [];
-      let line = "";
-      let previousY: number | undefined;
-      for (const item of content.items) {
-        if (!("str" in item) || !item.str) continue;
-        const y = item.transform[5];
-        if (line && previousY !== undefined && Math.abs(y - previousY) > 2) {
-          lines.push(line);
-          line = "";
-        }
-        line += line && !/\s$/.test(line) && !/^\s/.test(item.str) ? ` ${item.str}` : item.str;
-        previousY = y;
-        if (item.hasEOL) { lines.push(line); line = ""; previousY = undefined; }
-      }
-      if (line) lines.push(line);
-      const pageText = lines.join("\n");
+      const pageText = reconstructPdfPage(content.items.filter(item => "str" in item));
       if (meaningfulLength(pageText) < MIN_MEANINGFUL_CHARACTERS) lowTextPages.push(pageNumber);
       pages.push(pageText);
       totalLength += pageText.length + 1;
@@ -153,14 +141,14 @@ export async function extractResumeTextFromBytes(source: ResumeSourceBytes): Pro
     if (extension === "doc") {
       rawText = (await new WordExtractor().extract(Buffer.from(source.bytes))).getBody();
     } else if (extension === "docx") {
-      const result = await mammoth.extractRawText({ buffer: Buffer.from(source.bytes) });
-      rawText = result.value;
+      const result = await mammoth.convertToHtml({ buffer: Buffer.from(source.bytes) }, { convertImage: mammoth.images.imgElement(async () => ({ src: "" })) });
+      rawText = mergeDocxHeaders(structuredWordText(result.value), docxHeaderLines(source.bytes));
       if (result.messages.length) warnings.push({ code: "conversion-warning", message: "Some DOCX content may need manual review." });
     } else {
       const result = await extractPdf(source.bytes);
       rawText = result.rawText;
       pageCount = result.pageCount;
-      if (result.lowTextPages.length) warnings.push({ code: "low-text-page", message: "One or more PDF pages have little extractable text." });
+      if (result.lowTextPages.length) warnings.push({ code: "low-text-page", message: `PDF page(s) ${result.lowTextPages.join(", ")} have little extractable text; compare these pages with the original or supply a text-based version.` });
     }
     if (rawText.length > MAX_EXTRACTED_CHARACTERS) {
       return extractionFailure(source.sourceFileId, source.sourceMimeType, extension, "extraction-limit", "unsupported", extractor);

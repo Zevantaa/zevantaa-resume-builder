@@ -1,8 +1,13 @@
+import { RESUME_ENGINE_VERSION } from "./resume-engine-version.ts";
+import { summarizeReviewCoverage, type ResumeReviewCoverage } from "./resume-review-coverage.ts";
+import { buildReviewProposals } from "./resume-correction-proposals.ts";
 import { createHash } from "node:crypto";
 
 import type { ResumeExtractionResult } from "@/types/resume-extraction";
 
 import { parseResumeReview, type ResumeReviewProposal } from "./resume-review-parser";
+import type { EmploymentEvidence } from "./resume-employment-assembly.mjs";
+import type { ResumeSourceFact } from "./resume-source-facts.ts";
 
 export type ResumeProcessingFindingCode =
   | "source-temporarily-unavailable"
@@ -31,10 +36,14 @@ export type ResumeProcessingAssessment =
       findings: ResumeProcessingFinding[];
       structuredResult: {
         schemaVersion: 1;
+        engineVersion: string;
         sourceFileId: string | null;
         pageCount: number | null;
         autoAcceptable: boolean;
         proposals: ResumeReviewProposal[];
+        reviewOnlyEmployment?: EmploymentEvidence[];
+        sourceFacts?: ResumeSourceFact[];
+        coverage?: ResumeReviewCoverage;
         parserWarnings: string[];
         extractionWarnings: ResumeExtractionResult["warnings"];
       };
@@ -68,7 +77,9 @@ export function assessResumeExtraction(extraction: ResumeExtractionResult): Resu
       code: replace ? "source-needs-replacement" : "source-unreadable",
       message: replace
         ? "Upload an unlocked DOC, DOCX, or text-based PDF that meets the file limits."
-        : "The resume could not be read reliably. Upload a text-based file or enter the missing career details.",
+        : extraction.status === "insufficient-text" && extraction.sourceExtension === "pdf"
+          ? "This PDF has insufficient readable text and may be a scan. Upload the original text-based PDF or DOCX, or enter the career details manually. No details were inferred from image-only pages."
+          : "The resume could not be read reliably. Upload a text-based file or enter the missing career details.",
     }];
     return {
       outcome: "needs-input",
@@ -77,6 +88,7 @@ export function assessResumeExtraction(extraction: ResumeExtractionResult): Resu
       findings,
       structuredResult: {
         schemaVersion: 1,
+        engineVersion:RESUME_ENGINE_VERSION,
         sourceFileId: extraction.sourceFileId,
         pageCount: extraction.pageCount,
         autoAcceptable: false,
@@ -88,9 +100,11 @@ export function assessResumeExtraction(extraction: ResumeExtractionResult): Resu
   }
 
   const draft = parseResumeReview(extraction.normalizedText);
+  const reviewProposals = buildReviewProposals(draft);
+  const coverage=summarizeReviewCoverage(draft);
   const findings: ResumeProcessingFinding[] = [];
   const criticalWarnings = draft.warnings.filter((warning) => !nonCriticalAbsence.test(warning));
-  if (criticalWarnings.length || extraction.warnings.length) {
+  if (criticalWarnings.length || extraction.warnings.length || (coverage?.unresolvedLines??0)>0) {
     findings.push({
       code: "ambiguous-career-facts",
       message: "Some source content could not be mapped unambiguously. Review only the highlighted details.",
@@ -119,12 +133,16 @@ export function assessResumeExtraction(extraction: ResumeExtractionResult): Resu
     findings,
     structuredResult: {
       schemaVersion: 1,
+      engineVersion:RESUME_ENGINE_VERSION,
       sourceFileId: extraction.sourceFileId,
       pageCount: extraction.pageCount,
       // This records parser confidence only. Explicit client confirmation is
       // still the publication boundary for every newly uploaded source.
       autoAcceptable,
-      proposals: draft.proposals,
+      proposals: reviewProposals,
+      ...(coverage?{coverage}:{}),
+      ...(draft.reviewOnlyEmployment?.length ? {reviewOnlyEmployment:draft.reviewOnlyEmployment} : {}),
+      ...(draft.sourceFacts?.length ? {sourceFacts:draft.sourceFacts.slice(0,200)} : {}),
       parserWarnings: draft.warnings,
       extractionWarnings: extraction.warnings,
     },

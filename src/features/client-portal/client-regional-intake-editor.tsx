@@ -35,11 +35,11 @@ function Text({ id, label, value, onChange, max = 200 }: {
 const lines = (values?: string[]) => values?.join("\n") ?? "";
 const splitLines = (value: string) => value.split(/\r?\n/u).map((item) => item.trim()).filter(Boolean);
 
-export function ClientRegionalIntakeEditor({ initial, revision, education, gccEnabled, euEnabled, globalEnabled = true, germanyEnabled = false, employment = [], sourceId = null, photoId = null, asOfMonth = "", onboardingMode = false }: {
+export function ClientRegionalIntakeEditor({ initial, revision, education, gccEnabled, euEnabled, globalEnabled = true, germanyEnabled = false, employment = [], sourceId = null, photoId = null, asOfMonth = "", onboardingMode = false, packageCode }: {
   initial?: RegionalIntake; revision: number; education: EducationEntry[];
   gccEnabled: boolean; euEnabled: boolean;
   globalEnabled?: boolean;
-  germanyEnabled?: boolean; employment?: WorkExperienceEntry[]; sourceId?: string | null; photoId?: string | null; asOfMonth?: string; onboardingMode?: boolean;
+  germanyEnabled?: boolean; employment?: WorkExperienceEntry[]; sourceId?: string | null; photoId?: string | null; asOfMonth?: string; onboardingMode?: boolean; packageCode?:string;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<RegionalIntake>(() => initial?.germany?.photograph && initial.germany.photograph.fileId !== photoId
@@ -50,7 +50,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
     targetMarket === "canada" || targetMarket === "uk" || targetMarket === "australia" ||
     Boolean(draft.global?.workAuthorization);
   const [state, action, pending] = useActionState(saveRegionalIntakeAction, initialState);
-  useEffect(() => { if (state.status === "success") router.refresh(); }, [router, state.status, state.savedAt]);
+  useEffect(() => { if(state.status==="success")router.refresh(); },[router,state.status,state.savedAt]);
   const setGlobal = (change: Partial<NonNullable<RegionalIntake["global"]>>) =>
     setDraft((current) => ({ ...current, global: { ...current.global, ...change } }));
   const setGcc = (change: Partial<NonNullable<RegionalIntake["gcc"]>>) =>
@@ -67,6 +67,8 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
   return <form action={action} className="layout-stack regional-intake-form">
     <input name="revision" type="hidden" value={revision} />
     <input name="regionalData" type="hidden" value={JSON.stringify(draft)} />
+    {(onboardingMode||germanyEnabled)&&<><input type="hidden" name="sourceId" value={sourceId??""}/><input type="hidden" name="photoId" value={photoId??""}/></>}
+    {onboardingMode&&<input type="hidden" name="packageCode" value={packageCode??""}/> }
     {state.message && <InlineAlert variant={state.status === "success" ? "success" : "error"}>{state.message}</InlineAlert>}
     {globalEnabled && <section className="regional-intake-card" aria-labelledby="global-heading">
       <h2 id="global-heading">Global ATS target</h2>
@@ -164,11 +166,13 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
           </div>;
         })}</details>}
     </section>}
-    {germanyEnabled && <><input type="hidden" name="sourceId" value={sourceId ?? ""} /><input type="hidden" name="photoId" value={photoId ?? ""} />
+    {germanyEnabled && <>
       <GermanyIntakeFields value={draft.germany} onChange={germany => setDraft(current => ({ ...current, germany }))}
         employment={employment} photoId={photoId} asOfMonth={asOfMonth} /></>}
+    {onboardingMode&&<p className="type-supporting">By confirming, you verify your saved career information and these preferences and authorize Zevantaa to prepare your package when all required details are ready.</p>}
+    {onboardingMode&&<input type="hidden" name="prepare" value="yes"/>}
     <button className="type-button dashboard-primary-link" disabled={pending} type="submit">
-      {pending ? "Saving…" : "Confirm verified regional details"}
+      {pending?"Saving…":onboardingMode?"Confirm & prepare documents":"Confirm verified regional details"}
     </button>
   </form>;
 }

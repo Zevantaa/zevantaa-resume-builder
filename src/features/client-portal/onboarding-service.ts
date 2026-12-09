@@ -73,7 +73,7 @@ export const getClientOnboarding = cache(async () => {
   const confirmed = p.onboarding_confirmed_revision === p.career_revision &&
     p.onboarding_confirmed_source === p.existing_resume_file_id &&
     p.onboarding_confirmed_photo === p.gcc_photo_file_id && p.onboarding_confirmed_package === p.selected_package_code;
-  return { profileId: linked.profileId, revision: p.career_revision as number, regionalMissing,
+  return { profileId: linked.profileId, revision: p.career_revision as number, regionalMissing, approvedPackageCodes:approvals,
     regionalGroups, regionalDeferral, performanceTips,
     sourceId: p.existing_resume_file_id as string | null, photoId: p.gcc_photo_file_id as string | null, packageCode: p.selected_package_code as string,
     stage: onboardingStage({ source: Boolean(p.existing_resume_file_id), sourceConfirmed,

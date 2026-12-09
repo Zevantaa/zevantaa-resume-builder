@@ -7,7 +7,7 @@ registerHooks({ resolve(specifier, context, next) {
   if (specifier === '@/lib/supabase/admin') return { url: moduleUrl('export function createSupabaseAdminClient(){return globalThis.atsDb}'), shortCircuit: true };
   if (specifier === 'pdfjs-dist/legacy/build/pdf.mjs') return { url: moduleUrl('export function getDocument(){if(globalThis.pdfFixture)return globalThis.pdfFixture();throw globalThis.pdfFailure}'), shortCircuit: true };
   if (specifier.startsWith('@/')) return next(new URL(`../src/${specifier.slice(2)}.ts`, import.meta.url).href, context);
-  if (specifier.startsWith('./') && context.parentURL?.endsWith('.ts') && !specifier.endsWith('.ts')) return next(`${specifier}.ts`, context);
+  if (specifier.startsWith('./') && context.parentURL?.endsWith('.ts') && !/\.[cm]?[jt]s$/.test(specifier)) return next(`${specifier}.ts`, context);
   return next(specifier, context);
 } });
 const { extractResumeTextFromBytes, ExtractionInfrastructureError } = await import('../src/features/document-generation/extract-resume-text.ts');
@@ -52,7 +52,7 @@ test('service sends sanitized runtime failure and lease to retry RPC, never comp
 test('German leased assessments use the versioned scorer and preserve the actual measured score', async () => {
   const { assessGermanResumeDocument } = await import('../src/features/document-generation/document-ats-score-de.ts');
   const text='Mara Beispiel\nEmail: fictional@example.invalid\nPhone: +49 000 000000\nKurzprofil\nAnalyst mit Erfahrung.\nBerufserfahrung\n01/2020 – 12/2025\nLeitete Projekte.\nAusbildung\nInformatik Hochschule\nKenntnisse\nExcel Python Analyse\nSprachkenntnisse\nDeutsch C1';
-  globalThis.pdfFixture=()=>({promise:Promise.resolve({numPages:1,getPage:async()=>({getTextContent:async()=>({items:text.split('\n').map((str,i)=>({str,transform:[1,0,0,1,40,800-i*12],hasEOL:true}))})})}),destroy:async()=>{}});
+  globalThis.pdfFixture=()=>({promise:Promise.resolve({numPages:1,getPage:async()=>({getTextContent:async()=>({items:text.split('\n').map((str,i)=>({str,transform:[1,0,0,1,40,800-i*12],width:str.length*5,height:10,hasEOL:true}))})})}),destroy:async()=>{}});
   let claimed=false;const calls=[];
   globalThis.atsDb={rpc:async(name,args)=>{
     calls.push([name,args]);

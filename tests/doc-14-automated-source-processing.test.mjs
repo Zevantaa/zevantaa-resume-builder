@@ -192,3 +192,37 @@ test("legacy automatic acceptance remains private while the release path no long
   assert.match(releaseSql, /r\.source_file_id = v_profile\.existing_resume_file_id/i);
   assert.match(releaseSql, /review_mode in \('client-confirmed', 'admin-confirmed'\)/i);
 });
+
+test("Conflicting dates and missing credential institutions are editable but not automatic facts",async()=>{
+ const { reviewedEntries }=await import("../src/features/document-generation/resume-review-validation.ts");
+ const source=extraction("Work Experience\nEngineer | Example Company | 2024 – 2020\n• Built reports.\nEducation\nBSc Computing | 2019\nCertifications\nSafety training");
+ const result=assessResumeExtraction(source);
+ assert.equal(result.structuredResult.autoAcceptable,false);
+ const proposals=result.structuredResult.proposals.filter(p=>p.id.startsWith("correction:"));
+ assert.equal(proposals.length,3);
+ const job=proposals.find(p=>p.section==="employment"),education=proposals.find(p=>p.section==="education"),cert=proposals.find(p=>p.section==="certifications");
+ assert.equal(job.fields.startDate,"2024");assert.equal(job.fields.endDate,"2020");
+ assert.equal(education.fields.institutionName,"");assert.equal(cert.fields.issuingOrganization,"");
+ const form=new FormData();
+ for(const p of proposals){
+  form.set("accept:"+p.id,"on");
+  for(const [key,value] of Object.entries(p.fields))form.set("field:"+p.id+":"+key,value);
+ }
+ assert.equal(reviewedEntries(form,proposals),null);
+ form.set("field:"+job.id+":endDate","2025");
+ form.set("field:"+education.id+":institutionName","Fictional University");
+ form.set("field:"+cert.id+":issuingOrganization","Fictional Board");
+ const approved=reviewedEntries(form,proposals);
+ assert.equal(approved.length,3);
+ assert.equal(approved[0].fields.startDate,"2024");
+ assert.equal(approved[0].fields.highlights,"Built reports.");
+ assert.deepEqual(approved.map(p=>p.sourceLines),proposals.map(p=>p.sourceLines));
+});
+
+test("unmapped source lines are visible as counts and require explicit review without storing source text",()=>{
+ const result=assessResumeExtraction(extraction("Unclassified private introduction\nExperience\nAnalyst | Example Company | 2020 – 2024"));
+ assert.equal(result.structuredResult.autoAcceptable,false);
+ assert.deepEqual(result.structuredResult.coverage.unresolvedSample,[1]);
+ assert.equal(result.structuredResult.coverage.unresolvedLines,1);
+ assert.ok(!JSON.stringify(result.structuredResult).includes("Unclassified private introduction"));
+});

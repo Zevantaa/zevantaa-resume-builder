@@ -42,13 +42,16 @@ export interface OrderedProfileItem {
   sortOrder: number;
 }
 
+/** Employment dates retain source precision: YYYY or YYYY-MM. */
+export type EmploymentDate = string;
+
 export interface WorkExperienceEntry extends OrderedProfileItem {
   employerName: string;
   jobTitle: string;
-  startDate?: YearMonth;
+  startDate?: EmploymentDate;
   employmentType?: "full-time" | "part-time" | "contract" | "internship" | "freelance" | "other";
   currentRole: boolean;
-  endDate?: YearMonth;
+  endDate?: EmploymentDate;
   location?: string;
   /** Candidate-supplied role narrative and responsibilities. */
   description?: string;

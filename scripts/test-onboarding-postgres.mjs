@@ -65,6 +65,12 @@ for (const file of readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql
   sql(readFileSync(`supabase/migrations/${file}`,'utf8'));
   console.log(`APPLIED isolated fixture: ${file}`);
 }
+// Rehearse the pending date migration after all existing migrations; never connect to a hosted project.
+const precisionTemplate=readFileSync('scripts/sql/resume-employment-date-precision.sql','utf8');
+const generatedPrecision=readdirSync('supabase/migrations').filter(f=>f.endsWith('_resume_employment_date_precision.sql'));
+assert.deepEqual(generatedPrecision,['20261209064654_resume_employment_date_precision.sql'],'Registered employment date migration missing or duplicated');
+assert.equal(readFileSync('supabase/migrations/'+generatedPrecision[0],'utf8'),precisionTemplate,'Registered migration differs from reviewed SQL');
+console.log('PASS isolated date-precision migration compilation');
 console.log(sql(`select count(*) as confirmation_functions from pg_proc where proname in ('client_generation_confirmed','confirm_client_onboarding');
 select public.client_generation_confirmed('11111111-1111-4111-8111-111111111111') as unknown_profile_denied;
 select public.confirm_client_onboarding('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222',0,null,null,'indian-domestic') as unknown_actor_denied;
@@ -159,3 +165,12 @@ console.log('PASS Admin directory: private RPC authorization, filtered SQL pagin
 
 sql(readFileSync('tests/template-studio-latest-states-postgres-fixture.sql','utf8'));
 console.log('PASS Template Studio: one private latest-activation lookup with role guards');
+
+const fastReviewTemplate=readFileSync('scripts/sql/prepared-resume-review.sql','utf8');
+const registeredFastReview=readdirSync('supabase/migrations').filter(f=>f.endsWith('_prepared_resume_review.sql'));
+assert.deepEqual(registeredFastReview,['20261209121546_prepared_resume_review.sql'],'Registered prepared review migration missing or duplicated');
+assert.equal(readFileSync('supabase/migrations/'+registeredFastReview[0],'utf8'),fastReviewTemplate);
+sql(readFileSync('tests/prepared-resume-review-postgres-fixture.sql','utf8'));
+console.log('PASS prepared review: single-transaction ready domestic confirmation, stale snapshot and cross-account denial');
+sql(readFileSync('tests/resume-employment-postgres-fixture.sql','utf8'));
+console.log('PASS year-only employment: linked-client RPC, rollback, exact date persistence, mixed precision, permissions and source provenance');

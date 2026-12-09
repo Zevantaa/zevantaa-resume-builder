@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { randomUUID, createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { pdfFixture } from "./fixtures/extraction-fixtures.mjs";
 
 assert.equal(process.env.ZEVANTAA_LOCAL_E2E, "1");
 assert.ok(!process.env.SUPABASE_ACCESS_TOKEN && !process.env.SUPABASE_DB_PASSWORD,
@@ -108,7 +109,7 @@ assert.ifError((await db.from("client_onboarding_invitations").insert({
 })).error);
 assert.ifError((await db.from("profile_work_experiences").insert({
   candidate_profile_id:deliveryId,sort_order:0,employer_name:"Example Fictional Company",
-  job_title:"Operations Analyst",start_date:"2023-01",is_current_role:true,
+  job_title:"Operations Analyst",start_date:"2023",is_current_role:true,
   description:"Owned fictional process reporting, quality improvements and project coordination.",
   highlights:["Designed documented workflows","Produced weekly operational reporting"],
 })).error);
@@ -224,6 +225,68 @@ assert.ifError(deferredJobCount.error);
 assert.equal(deferredJobCount.count,0,"Regional skip fixture must not pre-enqueue documents");
 console.log("PASS: regional-deferral fixture has a reviewed source and no confirmed outputs");
 
+
+// Separate real local Auth fixture for scan recovery. A real image-only PDF is
+// stored under the same private object convention as actual intake uploads.
+const scanProfileId=randomUUID(),scanSourceId=randomUUID();
+const scanEmail=`zevantaa-e2e-scan-${suffix}@example.invalid`,scanPassword=`ZevantaaScan-${randomUUID()}`;
+const scanAccount=await db.auth.admin.createUser({email:scanEmail,password:scanPassword,email_confirm:true,app_metadata:{must_change_password:false}});
+assert.ifError(scanAccount.error);
+const scanUserId=scanAccount.data.user?.id;assert.ok(scanUserId);
+assert.ifError((await db.from("candidate_profiles").insert({
+ id:scanProfileId,full_name:"Fictional Scan Candidate",primary_email:scanEmail,mobile_number:"+910000000003",current_location:"Fictional City",
+ relocation_preference:"not-specified",selected_package_code:packageCode,target_markets:["indian-domestic"],regional_intake:{version:1},
+})).error);
+assert.ifError((await db.from("user_roles").insert({user_id:scanUserId,role_code:"client",candidate_profile_id:scanProfileId,account_status:"active"})).error);
+assert.ifError((await db.from("client_onboarding_invitations").insert({
+  candidate_profile_id:scanProfileId,auth_user_id:scanUserId,email:scanEmail,account_status:"active",delivery_status:"not-sent",
+  attempt_count:0,created_by_user_id:adminId,
+})).error);
+const scanBytes=pdfFixture([""],{imageOnly:true});
+const scanKey=`${scanProfileId}/source-resume/${scanSourceId}.pdf`;
+assert.ifError((await db.storage.from("candidate-intake-private").upload(scanKey,scanBytes,{contentType:"application/pdf",upsert:false})).error);
+assert.ifError((await db.from("file_records").insert({
+ id:scanSourceId,candidate_profile_id:scanProfileId,purpose:"source-resume",original_file_name:"fictional-scan.pdf",stored_file_name:scanSourceId+".pdf",
+ mime_type:"application/pdf",file_extension:"pdf",size_bytes:scanBytes.length,content_sha256:createHash("sha256").update(scanBytes).digest("hex"),
+ storage_bucket_name:"candidate-intake-private",storage_object_key:scanKey,access_level:"private",status:"available",version_number:1,uploaded_at:new Date().toISOString(),
+})).error);
+assert.ifError((await db.from("candidate_profiles").update({existing_resume_file_id:scanSourceId}).eq("id",scanProfileId)).error);
+// Explicit needs-input state mirrors the real extraction test for image-only PDFs.
+// The binary extraction and assessment transitions are covered by worker tests.
+assert.ifError((await db.from("resume_processing_jobs").update({status:"needs-input",completed_at:new Date().toISOString(),extractor:"pdfjs-dist",
+ structured_result:{schemaVersion:1,engineVersion:"resume-engine-v2.2",reviewRevision:randomUUID(),sourceFileId:scanSourceId,pageCount:1,autoAcceptable:false,proposals:[],parserWarnings:[],extractionWarnings:[{code:"low-text-page",message:"Page 1 has little extractable text."}]},
+ readiness_findings:[{code:"source-unreadable",message:"This PDF has insufficient readable text and may be a scan. Enter the career details manually."}],
+}).eq("candidate_profile_id",scanProfileId).eq("source_file_id",scanSourceId)).error);
+const scanProfileCheck=await db.from("candidate_profiles").select("existing_resume_file_id").eq("id",scanProfileId).single();
+assert.ifError(scanProfileCheck.error);assert.equal(scanProfileCheck.data.existing_resume_file_id,scanSourceId);
+const scanJobCheck=await db.from("resume_processing_jobs").select("status,structured_result,input_confirmed_at").eq("candidate_profile_id",scanProfileId).eq("source_file_id",scanSourceId).single();
+assert.ifError(scanJobCheck.error);assert.equal(scanJobCheck.data.status,"needs-input");assert.equal(scanJobCheck.data.input_confirmed_at,null);
+assert.equal(scanJobCheck.data.structured_result.sourceFileId,scanSourceId);
+console.log("PASS: private image-only PDF recovery fixture created and its exact pending review state verified");
+
+
+// Fictional readable review: exercise the opt-out UX with a stored extraction.
+const quickProfileId=randomUUID(),quickSourceId=randomUUID();
+const quickEmail="zevantaa-e2e-quick-"+suffix+"@example.invalid",quickPassword="ZevantaaQuick-"+randomUUID();
+const quickAccount=await db.auth.admin.createUser({email:quickEmail,password:quickPassword,email_confirm:true,app_metadata:{must_change_password:false}});
+assert.ifError(quickAccount.error);const quickUserId=quickAccount.data.user?.id;assert.ok(quickUserId);
+assert.ifError((await db.from("candidate_profiles").insert({id:quickProfileId,full_name:"Fictional Quick Candidate",primary_email:quickEmail,mobile_number:"+910000000004",current_location:"Fictional City",relocation_preference:"not-specified",selected_package_code:packageCode,target_markets:["indian-domestic"],regional_intake:{version:1,global:{market:"india",targetJobTitle:"Analyst"}}})).error);
+assert.ifError((await db.from("user_roles").insert({user_id:quickUserId,role_code:"client",candidate_profile_id:quickProfileId,account_status:"active"})).error);
+assert.ifError((await db.from("client_onboarding_invitations").insert({candidate_profile_id:quickProfileId,auth_user_id:quickUserId,email:quickEmail,account_status:"active",delivery_status:"not-sent",attempt_count:0,created_by_user_id:adminId})).error);
+const quickBytes=pdfFixture(["Fictional Quick Candidate","Experience","Analyst | Example Company | 2020 - 2024","Prepared reports.","Skills","Financial Reporting","SQL","Data Analysis"]);
+const quickKey=quickProfileId+"/source-resume/"+quickSourceId+".pdf";
+assert.ifError((await db.storage.from("candidate-intake-private").upload(quickKey,quickBytes,{contentType:"application/pdf",upsert:false})).error);
+assert.ifError((await db.from("file_records").insert({id:quickSourceId,candidate_profile_id:quickProfileId,purpose:"source-resume",original_file_name:"fictional-quick.pdf",stored_file_name:quickSourceId+".pdf",mime_type:"application/pdf",file_extension:"pdf",size_bytes:quickBytes.length,content_sha256:createHash("sha256").update(quickBytes).digest("hex"),storage_bucket_name:"candidate-intake-private",storage_object_key:quickKey,access_level:"private",status:"available",version_number:1,uploaded_at:new Date().toISOString()})).error);
+assert.ifError((await db.from("candidate_profiles").update({existing_resume_file_id:quickSourceId}).eq("id",quickProfileId)).error);
+const quickRevision=randomUUID();
+const quickProposals=[
+ {id:"employment:0:"+quickRevision,section:"employment",sourceLines:[3,4],fields:{jobTitle:"Analyst",employerName:"Example Company",location:"",startDate:"2020",endDate:"2024",isCurrentRole:"false",description:"",highlights:"Prepared reports."}},
+ ...["Financial Reporting","SQL","Data Analysis"].map((name,i)=>({id:"skills:"+(i+1)+":"+quickRevision,section:"skills",sourceLines:[6+i],fields:{name}}))
+];
+const quickJob=await db.from("resume_processing_jobs").update({status:"needs-input",completed_at:new Date().toISOString(),extractor:"pdfjs-dist",normalized_text_sha256:"d".repeat(64),structured_result:{schemaVersion:1,engineVersion:"resume-engine-v2.2",reviewRevision:quickRevision,sourceFileId:quickSourceId,pageCount:1,autoAcceptable:true,proposals:quickProposals,parserWarnings:[],extractionWarnings:[]},readiness_findings:[{code:"client-confirmation-required",message:"Review prepared facts."}]}).eq("candidate_profile_id",quickProfileId).eq("source_file_id",quickSourceId).select("id,status").single();
+assert.ifError(quickJob.error);assert.equal(quickJob.data.status,"needs-input");
+console.log("PASS: fictional quick-review fixture prepared");
+
 mkdirSync("output",{recursive:true});
 writeFileSync("output/local-e2e-credentials.env", [
   `email=${email}`,`temporary=${tempPassword}`,`permanent=${newPassword}`,
@@ -232,5 +295,7 @@ writeFileSync("output/local-e2e-credentials.env", [
   `deliveryUserId=${deliveryUserId}`,`deliveryProfileId=${deliveryId}`,
   `deliveryEmail=${deliveryEmail}`,`deliveryPassword=${deliveryPassword}`,
   `deferredEmail=${deferredEmail}`,`deferredPassword=${deferredPassword}`,
+  `quickEmail=${quickEmail}`,`quickPassword=${quickPassword}`,`quickProfileId=${quickProfileId}`,
+  `scanEmail=${scanEmail}`,`scanPassword=${scanPassword}`,`scanSourceId=${scanSourceId}`,`scanSha256=${createHash("sha256").update(scanBytes).digest("hex")}`,`deferredSourceId=${deferredSourceId}`,
 ].join("\n"),{mode:0o600});
 console.log("PASS: synthetic client profile, linked Auth user and temporary password flag created locally");

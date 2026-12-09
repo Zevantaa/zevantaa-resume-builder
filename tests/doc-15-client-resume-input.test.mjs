@@ -10,6 +10,7 @@ registerHooks({ resolve(specifier, context, nextResolve) {
     "@/lib/supabase/admin": "export function createSupabaseAdminClient(){return globalThis.__clientInputQa.db}",
     "@/features/authentication/authorization": "export async function requireApplicationRole(role){if(role!=='client')throw Error('role');return {userId:globalThis.__clientInputQa.userId}}",
     "next/cache": "export function revalidatePath(path){globalThis.__clientInputQa.revalidated=path}",
+    "next/navigation": "export function redirect(path){throw new Error('redirect:'+path)}",
   };
   if (specifier in mocks) return { url: moduleUrl(mocks[specifier]), shortCircuit: true };
   if (specifier === "./contact-profile-service" && context.parentURL?.endsWith("client-resume-input-service.ts")) {
@@ -35,31 +36,34 @@ const proposal = {
 
 function setup() {
   const state = {
-    userId, linked: { profileId, userId }, calls: [], revalidated: null,
+    userId, linked: { profileId, userId }, calls: [], reads:[], revalidated: null,
     rows: {
       candidate_profiles: [{ id: profileId, existing_resume_file_id: sourceId, archived_at: null,
         full_name: "Fictional Candidate", primary_email: "fictional@example.test",
         mobile_number: "+91 90000 00000", whatsapp_number: null,
         linkedin_url: "https://www.linkedin.com/in/fictional-candidate",
-        current_location: "Pune, India", relocation_preference: "open", professional_summary: null }],
+        current_location: "Pune, India", relocation_preference: "open", professional_summary: null,
+        career_revision:5,gcc_photo_file_id:null,selected_package_code:"indian-domestic",regional_intake:{version:1},
+        profile_work_experiences:[],profile_education_entries:[],profile_skills:[],profile_certifications:[],profile_languages:[],profile_projects:[],additional_profile_sections:[] }],
       resume_processing_jobs: [{ id: jobId, candidate_profile_id: profileId, source_file_id: sourceId,
-        status: "needs-input", structured_result: { proposals: [proposal] },
+        status: "needs-input", structured_result: { engineVersion:"resume-engine-v2.2",reviewRevision:"fixture-review",proposals: [proposal] },
         readiness_findings: [{ code: "ambiguous-career-facts", message: "Review highlighted details." }] }],
     },
   };
   state.db = {
     from(name) {
+      state.reads.push(name);
       const filters = [];
       return {
         select() { return this; },
         eq(key, value) { filters.push((row) => row[key] === value); return this; },
-        is(key, value) { filters.push((row) => row[key] === value); return this; },
+        is(key, value) { if(!key.includes("."))filters.push((row) => row[key] === value); return this; },
         maybeSingle: async () => ({ data: (state.rows[name] ?? []).find((row) => filters.every((filter) => filter(row))) ?? null, error: null }),
       };
     },
     rpc: async (name, args) => {
       state.calls.push({ name, args });
-      return { data: name === "confirm_client_canonical_resume_input" ? true : "55555555-5555-4555-8555-555555555555", error: null };
+      return {data:name==="confirm_client_canonical_resume_input"?true:{reviewId:"55555555-5555-4555-8555-555555555555",prepared:args.p_prepare===true},error:null};
     },
   };
   globalThis.__clientInputQa = state;
@@ -73,6 +77,8 @@ const { confirmClientResumeProposalsAction, confirmCanonicalResumeProfileAction 
 function proposalForm(overrides = {}) {
   const form = new FormData();
   form.set("jobId", overrides.jobId ?? jobId);
+  form.set("reviewRevision","fixture-review");
+  form.set("profileRevision","5");form.set("sourceId",sourceId);form.set("photoId","");form.set("packageCode","indian-domestic");
   form.set("confirmReview", "yes");
   form.set("profile:fullName", "Fictional Candidate");
   form.set("profile:mobileNumber", "+91 90000 00000");
@@ -98,7 +104,8 @@ test("client confirmation submits only stored proposal identities through the at
   const result = await confirmClientResumeProposalsAction({ ok: false, message: "" }, proposalForm());
   assert.equal(result.ok, true);
   const call = state.calls[0];
-  assert.equal(call.name, "confirm_client_resume_processing_input_v2");
+  assert.equal(call.name, "confirm_prepared_resume_review");
+  assert.equal(call.args.p_expected_revision,5);assert.equal(call.args.p_prepare,false);
   assert.equal(call.args.p_job_id, jobId);
   assert.equal(call.args.p_actor_user_id, userId);
   assert.equal(call.args.p_approved[0].id, proposal.id);
@@ -121,6 +128,7 @@ test("explicit canonical-profile confirmation uses its dedicated readiness RPC",
   const state = setup();
   const form = new FormData();
   form.set("jobId", jobId);
+  form.set("reviewRevision","fixture-review");
   form.set("confirmCanonical", "yes");
   assert.equal((await confirmCanonicalResumeProfileAction({ ok: false, message: "" }, form)).ok, true);
   assert.equal(state.calls[0].name, "confirm_client_canonical_resume_input");
@@ -139,4 +147,39 @@ test("migration binds input to active client, current source and stored proposal
   assert.match(sql, /input_confirmed_by_user_id = p_actor_user_id/i);
   assert.match(sql, /perform public\.enqueue_entitled_document_outputs/i);
   assert.match(sql, /revoke all on function public\.confirm_client_resume_processing_input[\s\S]*from public, anon, authenticated/i);
+});
+
+test("outdated extraction is hidden and cannot be approved even by a previously opened form",async()=>{
+ const state=setup();delete state.rows.resume_processing_jobs[0].structured_result.engineVersion;
+ const review=await getClientResumeInputReview();
+ assert.equal(review.staleExtraction,true);assert.deepEqual(review.proposals,[]);
+ assert.equal((await confirmClientResumeProposalsAction({ok:false,message:""},proposalForm())).ok,false);
+ assert.equal(state.calls.length,0);
+});
+test("stale review revision is refused after reprocessing",async()=>{
+ const state=setup();state.rows.resume_processing_jobs[0].structured_result.reviewRevision="new-revision";
+ assert.equal((await confirmClientResumeProposalsAction({ok:false,message:""},proposalForm())).ok,false);
+ assert.equal(state.calls.length,0);
+});
+
+test("prepared review uses one embedded profile read and one current-source job read",async()=>{
+ const state=setup();
+ const review=await getClientResumeInputReview();
+ assert.equal(review.profileRevision,5);
+ assert.deepEqual(state.reads,["candidate_profiles","resume_processing_jobs"]);
+});
+test("different highlights in a previously saved role remain a visible conflict, not a silent duplicate",async()=>{
+ const state=setup();
+ state.rows.candidate_profiles[0].profile_work_experiences.push({job_title:proposal.fields.jobTitle,employer_name:proposal.fields.employerName,location:"Pune",start_date:"2020-01",end_date:null,is_current_role:true,description:proposal.fields.description,highlights:["Earlier verified detail"]});
+ const review=await getClientResumeInputReview();
+ assert.equal(review.proposalStates[proposal.id],"conflict");
+});
+
+test("one-click preparation is explicit and bound to the reviewed source, package and profile revision",async()=>{
+ const state=setup();const form=proposalForm();form.set("prepare","yes");
+ await assert.rejects(confirmClientResumeProposalsAction({ok:false,message:""},form),/redirect:\/client$/u);
+ assert.equal(state.calls[0].args.p_prepare,true);
+ assert.equal(state.calls[0].args.p_source,sourceId);
+ const next=setup();const stale=proposalForm();stale.set("profileRevision","4");stale.set("prepare","yes");
+ assert.equal((await confirmClientResumeProposalsAction({ok:false,message:""},stale)).ok,false);assert.equal(next.calls.length,0);
 });

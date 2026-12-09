@@ -6,7 +6,7 @@ export type AdditionalDraftSection = { key: string; title: string; items: Career
 export type CareerDraft = { professionalSummary: string; additionalSections: AdditionalDraftSection[] } &
   Record<CareerSection, CareerRow[]>;
 
-export type CareerField = { name: string; label: string; kind?: "textarea" | "lines" | "month" | "year" | "day" | "url" | "checkbox" | "proficiency" | "select"; options?: readonly { value: string; label: string }[]; required?: boolean; max?: number };
+export type CareerField = { name: string; label: string; kind?: "textarea" | "lines" | "month" | "year" | "employment-date" | "day" | "url" | "checkbox" | "proficiency" | "select"; options?: readonly { value: string; label: string }[]; required?: boolean; max?: number };
 
 export const CAREER_FIELDS: Record<CareerSection, { title: string; fields: CareerField[] }> = {
   workExperience: { title: "Work Experience", fields: [
@@ -17,8 +17,8 @@ export const CAREER_FIELDS: Record<CareerSection, { title: string; fields: Caree
       { value: "contract", label: "Contract" }, { value: "internship", label: "Internship" },
       { value: "freelance", label: "Freelance" }, { value: "other", label: "Other" },
     ] },
-    { name: "startDate", label: "Start month (optional)", kind: "month" },
-    { name: "endDate", label: "End month", kind: "month" },
+    { name: "startDate", label: "Start date (YYYY or YYYY-MM, optional)", kind: "employment-date", max: 7 },
+    { name: "endDate", label: "End date (YYYY or YYYY-MM)", kind: "employment-date", max: 7 },
     { name: "currentRole", label: "Current role", kind: "checkbox" },
     { name: "location", label: "Role location", max: 200 },
     { name: "description", label: "Responsibilities", kind: "textarea", max: 4000 },

@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 const moduleUrl = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
 registerHooks({ resolve(specifier, context, nextResolve) {
+  if (specifier === "next/navigation") return { url: moduleUrl("export function redirect(path){throw new Error('redirect:'+path)}"), shortCircuit: true };
   if (specifier === "next/cache") return { url: moduleUrl("export function revalidatePath(path){globalThis.__regionalAction.paths.push(path)}"), shortCircuit: true };
   if (specifier === "next/server") return { url: moduleUrl("export function after(fn){globalThis.__regionalAction.after.push(fn)}"), shortCircuit: true };
   if (specifier === "@/features/document-generation/document-regeneration-service") return {
@@ -13,7 +14,7 @@ registerHooks({ resolve(specifier, context, nextResolve) {
   if (specifier === "./contact-profile-service" && context.parentURL?.endsWith("save-regional-intake-action.ts")) return {
     url: moduleUrl("export async function resolveLinkedClientProfile(){return {profileId:'test-profile'}}"), shortCircuit: true };
   if (specifier === "./regional-intake-service" && context.parentURL?.endsWith("save-regional-intake-action.ts")) return {
-    url: moduleUrl("export async function saveCurrentClientRegionalIntake(value,revision){globalThis.__regionalAction.saved.push({value,revision});return globalThis.__regionalAction.result}"), shortCircuit: true };
+    url: moduleUrl("export async function saveCurrentClientRegionalIntake(value,revision,references){globalThis.__regionalAction.saved.push({value,revision});globalThis.__regionalAction.references=references;return globalThis.__regionalAction.result}"), shortCircuit: true };
   if (specifier.startsWith("@/types/")) return nextResolve(new URL(`../src/types/${specifier.slice(8)}.ts`, import.meta.url).href, context);
   if ((specifier.startsWith("./") || specifier.startsWith("../")) && context.parentURL?.endsWith(".ts") && !/\.[cm]?[jt]s$/.test(specifier))
     return nextResolve(`${specifier}.ts`, context);
@@ -50,4 +51,12 @@ test("regional save requires subsequent explicit generation confirmation", async
   const stale = setup(); globalThis.__regionalAction.result = "stale";
   assert.equal((await saveRegionalIntakeAction(previous, stale)).status, "stale");
   assert.equal(globalThis.__regionalAction.after.length, 0);
+});
+
+test("onboarding preparation is requested only by the explicit combined button",async()=>{
+  const form=setup();form.set("sourceId","source");form.set("photoId","");form.set("packageCode","indian-domestic");form.set("prepare","yes");
+  globalThis.__regionalAction.result="prepared";
+  await assert.rejects(saveRegionalIntakeAction(previous,form),/redirect:\/client$/u);
+  assert.equal(globalThis.__regionalAction.references.prepare,true);
+  assert.equal(globalThis.__regionalAction.references.packageCode,"indian-domestic");
 });

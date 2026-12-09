@@ -1,3 +1,4 @@
+import { isEmploymentDate, employmentPeriodOrdered } from "./employment-date.ts";
 import type { ResumeReviewProposal } from "./resume-review-parser";
 
 const fieldsBySection: Record<ResumeReviewProposal["section"], readonly string[]> = {
@@ -21,9 +22,9 @@ export function reviewedEntries(formData: FormData, proposals: ResumeReviewPropo
       fields[key] = value.trim();
     }
     if (Object.values(fields).some((value) => /[\u0000-\u0008\u000e-\u001f]/.test(value))) return null;
-    if (proposal.section === "employment" && (!fields.jobTitle || !fields.employerName || !month.test(fields.startDate) ||
-        (fields.endDate && !month.test(fields.endDate)) || !["true", "false"].includes(fields.isCurrentRole) ||
-        (fields.isCurrentRole === "true" && fields.endDate) || (fields.endDate && fields.endDate < fields.startDate))) return null;
+    if (proposal.section === "employment" && (!fields.jobTitle || !fields.employerName || !isEmploymentDate(fields.startDate) ||
+        (fields.endDate && !isEmploymentDate(fields.endDate)) || !["true", "false"].includes(fields.isCurrentRole) ||
+        (fields.isCurrentRole === "true" && fields.endDate) || !employmentPeriodOrdered(fields.startDate, fields.endDate))) return null;
     if (proposal.section === "education" && (!fields.qualification || !fields.institutionName ||
         (fields.startDate && !month.test(fields.startDate)) || (fields.endDate && !month.test(fields.endDate)) ||
         (fields.completionYear && !year.test(fields.completionYear)) || (fields.completionYear && fields.endDate) ||
@@ -34,6 +35,7 @@ export function reviewedEntries(formData: FormData, proposals: ResumeReviewPropo
         (fields.issuedOn && fields.issueYear) || (fields.expiresOn && fields.expiryYear) ||
         (fields.issuedOn && fields.expiresOn && fields.expiresOn < fields.issuedOn))) return null;
     if (["skills", "languages", "projects"].includes(proposal.section) && !fields.name) return null;
+    if(proposal.section==="skills"&&fields.name.length>200)return null;
     if (proposal.section === "languages" && !languageProficiency.has(fields.proficiency)) return null;
     if (proposal.section === "additional" && !fields.heading) return null;
     if (proposal.section === "summary" && !fields.text) return null;

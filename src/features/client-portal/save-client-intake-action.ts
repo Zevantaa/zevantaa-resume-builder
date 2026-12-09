@@ -5,6 +5,7 @@ import { processResumeProcessingJobs } from "@/features/document-generation/resu
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 
+import { resolveLinkedClientProfile } from "./contact-profile-service";
 import { saveClientIntake } from "./client-intake-service";
 import type { IntakeActionState } from "./client-intake-types";
 import { IntakeFileValidationError, validateIntakeFileMetadata } from "./intake-file-validation";
@@ -75,10 +76,14 @@ export async function saveClientIntakeAction(
       if (photo) await recordSecurityEvent({ eventType: "client.photo.replaced", actorUserId: actor.userId!, outcome: "success" });
     }
     if (resume) {
-      after(async () => {
-        try { await processResumeProcessingJobs(1); }
-        catch { /* The durable job remains available for the scheduled worker. */ }
-      });
+      // Resolve the authorized profile before leaving the request context.
+      try {
+        const linked=await resolveLinkedClientProfile();
+        if(linked){
+          const profileId=linked.profileId;
+          after(async()=>{try{await processResumeProcessingJobs(1,profileId);}catch{/* Scheduled worker retries. */}});
+        }
+      }catch{/* Durable upload remains saved even if immediate processing cannot start. */}
     }
     revalidatePath("/client/profile");
     if (result === "saved-with-warning") {

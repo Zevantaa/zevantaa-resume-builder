@@ -25,14 +25,15 @@ test("isolated admin can preview, save, stage and roll back a Global ATS Studio 
     await page.locator('button[type="submit"]').click();
     await expect(page).toHaveURL(/\/admin(?:\/|$)/u,{timeout:30000});
     await page.goto(APP+"/admin/templates");
-    await expect(page.getByRole("heading",{name:"Document template versions"})).toBeVisible();
-    await expect(page.getByRole("heading",{name:"Global ATS template selection and rollback"})).toBeVisible();
-    await page.getByRole("button",{name:"Preview fictional PDF"}).click();
+    await expect(page.getByRole("heading",{name:"Template Studio",exact:true})).toBeVisible();
+    await page.locator('a[href*="format=global-ats-resume"]').click();
+    await expect(page.getByRole("heading",{name:"Customize your design"})).toBeVisible();
+    await page.getByRole("button",{name:"Preview sample PDF"}).click();
     try {
       await expect(page.getByText(/Fictional PDF preview validated/)).toBeVisible({timeout:30000});
     } catch {
       const feedback=await page.locator('[role="alert"],[role="status"]').allTextContents();
-      const buttonText=await page.getByRole("button",{name:/Preview fictional PDF|Validating fictional PDF/}).allTextContents();
+      const buttonText=await page.getByRole("button",{name:/Preview sample PDF|Validating fictional PDF/}).allTextContents();
       throw new Error("Fictional Studio preview did not validate. Sanitized UI feedback="+
         JSON.stringify(feedback.map(value=>value.slice(0,240)))+
         " button labels="+JSON.stringify(buttonText));
@@ -40,7 +41,9 @@ test("isolated admin can preview, save, stage and roll back a Global ATS Studio 
     await page.getByRole("button",{name:"Save template draft"}).click();
     await expect(page.getByText(/Immutable design draft saved/)).toBeVisible({timeout:30000});
     await page.reload();
-    await page.getByRole("button",{name:"Select validated version"}).click();
+    await page.getByText("Publish or restore a saved design",{exact:true}).click();
+    await expect(page.getByRole("heading",{name:"Global ATS template selection and rollback"})).toBeVisible();
+    await page.getByRole("button",{name:"Select validated version",exact:true}).first().click();
     await expect(page.getByRole("button",{name:"Selected version"})).toBeVisible({timeout:30000});
     await page.getByRole("button",{name:"Restore built-in Global ATS template"}).click();
     await expect(page.getByRole("button",{name:"Select validated version"})).toBeVisible({timeout:30000});
@@ -48,11 +51,12 @@ test("isolated admin can preview, save, stage and roll back a Global ATS Studio 
     // Complete second-family workflow without switching to advanced JSON.
     await page.locator("#studio-visual-family").selectOption("gcc-resume");
     await page.locator("#studio-visual-title").fill("GCC Regional QA Template");
-    await page.getByRole("button",{name:"Preview fictional PDF"}).click();
+    await page.getByRole("button",{name:"Preview sample PDF"}).click();
     await expect(page.getByText(/Fictional PDF preview validated/)).toBeVisible({timeout:30000});
     await page.getByRole("button",{name:"Save template draft"}).click();
     await expect(page.getByText(/Immutable design draft saved/)).toBeVisible({timeout:30000});
     await page.reload();
+    await page.getByText("Publish or restore a saved design",{exact:true}).click();
     const regional=page.locator('section[aria-labelledby="studio-family-heading"] article')
       .filter({has:page.getByRole("heading",{name:"GCC / Middle East Resume"})});
     await expect(regional).toBeVisible();
@@ -68,6 +72,7 @@ test("isolated admin can preview, save, stage and roll back a Global ATS Studio 
         responseText.slice(reason,reason+220).replace(/(?:[a-z0-9_+.-]+)@(?:[a-z0-9.-]+)/giu,"[fixture-email]"));
     }
     await page.reload();
+    await page.getByText("Publish or restore a saved design",{exact:true}).click();
     const selectedRegion=page.locator('section[aria-labelledby="studio-family-heading"] article')
       .filter({has:page.getByRole("heading",{name:"GCC / Middle East Resume"})});
     await expect(selectedRegion.getByRole("button",{name:"Selected"})).toBeVisible({timeout:30000});
@@ -77,6 +82,7 @@ test("isolated admin can preview, save, stage and roll back a Global ATS Studio 
     await selectedRegion.getByRole("button",{name:"Restore built-in template"}).click();
     await restoreResponse;
     await page.reload();
+    await page.getByText("Publish or restore a saved design",{exact:true}).click();
     await expect(page.locator('section[aria-labelledby="studio-family-heading"] article')
       .filter({has:page.getByRole("heading",{name:"GCC / Middle East Resume"})})
       .getByRole("button",{name:"Select validated version"})).toBeVisible({timeout:30000});

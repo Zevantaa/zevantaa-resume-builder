@@ -1,11 +1,12 @@
 import "server-only";
+import { createHash } from "node:crypto";
 
 import { resolveLinkedClientProfile } from "@/features/client-portal/contact-profile-service";
-import { RESUME_LIMIT_BYTES } from "@/features/client-portal/intake-file-validation";
+import { RESUME_LIMIT_BYTES, hasSupportedFileSignature } from "@/features/client-portal/intake-file-validation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { ResumeExtractionResult } from "@/types/resume-extraction";
 
-import { extractionFailure, extractResumeTextFromBytes } from "./extract-resume-text";
+import { extractionFailure, extractResumeTextFromBytes, type ResumeSourceBytes } from "./extract-resume-text";
 
 const PRIVATE_BUCKET = "candidate-intake-private";
 
@@ -22,7 +23,24 @@ export async function extractCurrentClientSourceResume(): Promise<ResumeExtracti
 
 /** Internal only: the profile ID must first be resolved by an authorized server path. */
 export async function extractProfileSourceResume(profileId: string): Promise<ResumeExtractionResult> {
+  const source = await readProfileSourceResume(profileId);
+  return "bytes" in source ? extractResumeTextFromBytes(source) : source;
+}
 
+/** Download only the authenticated client's current original, not a caller-selected object. */
+export async function downloadCurrentClientSourceResume(expectedFileId: string): Promise<ResumeSourceBytes | null> {
+  const linked = await resolveLinkedClientProfile();
+  if (!linked || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/iu.test(expectedFileId)) return null;
+  const source=await readProfileSourceResume(linked.profileId,expectedFileId);
+  if (!("bytes" in source)) return null;
+  const mime: Record<string,string> = {pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"};
+  if (!Object.hasOwn(mime,source.sourceExtension) || mime[source.sourceExtension]!==source.sourceMimeType ||
+      !hasSupportedFileSignature(source.bytes,source.sourceExtension)) return null;
+  return source;
+}
+
+/** Shared authorized byte loader. Never returns a signed/public URL. */
+async function readProfileSourceResume(profileId: string, expectedFileId?: string): Promise<ResumeSourceBytes | ResumeExtractionResult> {
   const supabase = createSupabaseAdminClient();
   const { data: profile, error: profileError } = await supabase
     .from("candidate_profiles")
@@ -35,9 +53,10 @@ export async function extractProfileSourceResume(profileId: string): Promise<Res
   }
 
   const fileId = profile.existing_resume_file_id;
+  if(expectedFileId && expectedFileId!==fileId) return extractionFailure(null,null,null,"source-unavailable");
   const { data: file, error: fileError } = await supabase
     .from("file_records")
-    .select("id, candidate_profile_id, purpose, status, access_level, mime_type, file_extension, size_bytes, stored_file_name, storage_bucket_name, storage_object_key")
+    .select("id, candidate_profile_id, purpose, status, access_level, mime_type, file_extension, size_bytes, stored_file_name, storage_bucket_name, storage_object_key, content_sha256")
     .eq("id", fileId)
     .eq("candidate_profile_id", profileId)
     .eq("purpose", "source-resume")
@@ -69,13 +88,16 @@ export async function extractProfileSourceResume(profileId: string): Promise<Res
     return extractionFailure(fileId, file.mime_type, file.file_extension, "source-unavailable");
   }
   const bytes = new Uint8Array(await object.arrayBuffer());
-  if (bytes.length !== file.size_bytes) {
+  if (bytes.length !== file.size_bytes || (file.content_sha256 != null && createHash("sha256").update(bytes).digest("hex")!==file.content_sha256)) {
     return extractionFailure(fileId, file.mime_type, file.file_extension, "invalid-file");
   }
-  return extractResumeTextFromBytes({
+  // A replacement during download makes the result stale. Re-read the current pointer.
+  const current=await supabase.from("candidate_profiles").select("existing_resume_file_id").eq("id",profileId).is("archived_at",null).maybeSingle();
+  if(current.error||current.data?.existing_resume_file_id!==fileId)return extractionFailure(fileId,file.mime_type,file.file_extension,"source-unavailable");
+  return {
     sourceFileId: fileId,
     sourceMimeType: file.mime_type,
     sourceExtension: file.file_extension,
     bytes,
-  });
+  };
 }

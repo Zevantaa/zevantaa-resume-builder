@@ -2578,3 +2578,30 @@ form[aria-busy="true"] .auth-submit::after {
 .final-shell .final-nav-icon{border:0;border-radius:0;width:1.4rem;height:1.4rem;color:#b8c8dd;}
 .final-shell .dashboard-navigation-link[aria-current=page] .final-nav-icon{color:#00d26a;}
 .final-shell .dashboard-navigation-link:hover .final-nav-icon{color:white;}
+
+/* Resume review by exception: compact readable cards, editing only on demand. */
+.quick-review-intro { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding:1rem; border:1px solid var(--border); border-radius:var(--card-radius); background:var(--surface); }
+.quick-review-intro p { margin:.25rem 0 0; }
+.quick-review-counts { display:flex; flex-wrap:wrap; gap:.6rem; font-size:.85rem; }
+.quick-review-counts strong { color:var(--accent); }
+.quick-review-contact summary small { display:block; margin-top:.3rem; font-weight:400; overflow-wrap:anywhere; }
+.quick-review-group { gap:.6rem; }
+.quick-review-group-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; }
+.quick-review-group-bar .client-outcome-actions { gap:.6rem; }
+.quick-review-item { display:grid; min-width:0; gap:.35rem; padding:.75rem .9rem; border:1px solid var(--border); border-radius:.65rem; }
+.quick-review-item[data-included="false"] { border-style:dashed; background:var(--surface); }
+.quick-review-item-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:.6rem; }
+.quick-review-item-heading strong { overflow-wrap:anywhere; }
+.quick-review-item-heading p { margin:.2rem 0 0; }
+.quick-review-item-heading button { flex-shrink:0; }
+.quick-review-item small { font-size:.75rem; }
+.quick-review-item details summary { cursor:pointer; font-size:.85rem; color:var(--accent); }
+.quick-review-edit .resume-review-fields { margin-top:.6rem; }
+.quick-review-preview-text { white-space:pre-line; margin:.2rem 0; overflow-wrap:anywhere; }
+.quick-review-highlights { margin:.25rem 0; padding-inline-start:1.3rem; }
+.quick-review-highlights li { margin:.15rem 0; }
+.quick-review-skill-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:.5rem; }
+.quick-review-attention { margin:.15rem 0; font-weight:550; }
+.quick-review-finish { display:grid; gap:.5rem; padding:1rem; border:1px solid var(--border); border-radius:var(--card-radius); }
+.quick-review-finish p { margin:0; }
+.quick-review-finish button { width:100%; }
