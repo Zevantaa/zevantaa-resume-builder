@@ -52,7 +52,7 @@ test('service sends sanitized runtime failure and lease to retry RPC, never comp
 test('German leased assessments use the versioned scorer and preserve the actual measured score', async () => {
   const { assessGermanResumeDocument } = await import('../src/features/document-generation/document-ats-score-de.ts');
   const text='Mara Beispiel\nEmail: fictional@example.invalid\nPhone: +49 000 000000\nKurzprofil\nAnalyst mit Erfahrung.\nBerufserfahrung\n01/2020 – 12/2025\nLeitete Projekte.\nAusbildung\nInformatik Hochschule\nKenntnisse\nExcel Python Analyse\nSprachkenntnisse\nDeutsch C1';
-  globalThis.pdfFixture=()=>({promise:Promise.resolve({numPages:1,getPage:async()=>({getTextContent:async()=>({items:text.split('\n').map((str,i)=>({str,transform:[1,0,0,1,40,800-i*12],hasEOL:true}))})})}),destroy:async()=>{}});
+  globalThis.pdfFixture=()=>({promise:Promise.resolve({numPages:1,getPage:async()=>({getTextContent:async()=>({items:text.split('\n').map((str,i)=>({str,transform:[1,0,0,1,40,800-i*12],width:str.length*5,height:10,hasEOL:true}))})})}),destroy:async()=>{}});
   let claimed=false;const calls=[];
   globalThis.atsDb={rpc:async(name,args)=>{
     calls.push([name,args]);
