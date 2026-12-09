@@ -238,6 +238,10 @@ assert.ifError((await db.from("candidate_profiles").insert({
  relocation_preference:"not-specified",selected_package_code:packageCode,target_markets:["indian-domestic"],regional_intake:{version:1},
 })).error);
 assert.ifError((await db.from("user_roles").insert({user_id:scanUserId,role_code:"client",candidate_profile_id:scanProfileId,account_status:"active"})).error);
+assert.ifError((await db.from("client_onboarding_invitations").insert({
+  candidate_profile_id:scanProfileId,auth_user_id:scanUserId,email:scanEmail,account_status:"active",delivery_status:"not-sent",
+  attempt_count:0,created_by_user_id:adminId,
+})).error);
 const scanBytes=pdfFixture([""],{imageOnly:true});
 const scanKey=`${scanProfileId}/source-resume/${scanSourceId}.pdf`;
 assert.ifError((await db.storage.from("candidate-intake-private").upload(scanKey,scanBytes,{contentType:"application/pdf",upsert:false})).error);
@@ -253,7 +257,12 @@ assert.ifError((await db.from("resume_processing_jobs").update({status:"needs-in
  structured_result:{schemaVersion:1,sourceFileId:scanSourceId,pageCount:1,autoAcceptable:false,proposals:[],parserWarnings:[],extractionWarnings:[{code:"low-text-page",message:"Page 1 has little extractable text."}]},
  readiness_findings:[{code:"source-unreadable",message:"This PDF has insufficient readable text and may be a scan. Enter the career details manually."}],
 }).eq("candidate_profile_id",scanProfileId).eq("source_file_id",scanSourceId)).error);
-console.log("PASS: private image-only PDF recovery fixture created");
+const scanProfileCheck=await db.from("candidate_profiles").select("existing_resume_file_id").eq("id",scanProfileId).single();
+assert.ifError(scanProfileCheck.error);assert.equal(scanProfileCheck.data.existing_resume_file_id,scanSourceId);
+const scanJobCheck=await db.from("resume_processing_jobs").select("status,structured_result,input_confirmed_at").eq("candidate_profile_id",scanProfileId).eq("source_file_id",scanSourceId).single();
+assert.ifError(scanJobCheck.error);assert.equal(scanJobCheck.data.status,"needs-input");assert.equal(scanJobCheck.data.input_confirmed_at,null);
+assert.equal(scanJobCheck.data.structured_result.sourceFileId,scanSourceId);
+console.log("PASS: private image-only PDF recovery fixture created and its exact pending review state verified");
 
 mkdirSync("output",{recursive:true});
 writeFileSync("output/local-e2e-credentials.env", [

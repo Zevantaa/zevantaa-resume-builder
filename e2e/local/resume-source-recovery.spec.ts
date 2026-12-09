@@ -20,7 +20,8 @@ test("image-only source remains private, cannot be automatically confirmed, and 
   await page.locator('input[name="password"]').fill(f.scanPassword);
   await page.locator('button[type="submit"]').click();
   await expect(page).toHaveURL(/\/client\/onboarding/u,{timeout:30000});
-  await expect(page.getByRole("heading",{name:"Let's check your career details"})).toBeVisible();
+  await page.goto(APP+"/client/onboarding",{waitUntil:"domcontentloaded"});
+  try { await expect(page.getByRole("heading",{name:"Let's check your career details"})).toBeVisible({timeout:30000}); } catch { throw Error("Scan review route: "+new URL(page.url()).pathname+"; headings="+JSON.stringify(await page.locator("h1,h2,h3").allTextContents())+"; status="+JSON.stringify((await page.locator("[role=alert],[role=status]").allTextContents()).slice(0,4))); }
   await expect(page.getByText(/insufficient readable text/)).toBeVisible();
   const downloadLink=page.getByRole("link",{name:"Download original resume"});
   await expect(downloadLink).toHaveAttribute("href",new URL(url).pathname+new URL(url).search);
@@ -34,7 +35,7 @@ test("image-only source remains private, cannot be automatically confirmed, and 
   await page.getByLabel("I reviewed my saved career profile and confirm its employment, education, or project facts are complete and accurate.").check();
   await page.getByRole("button",{name:"Confirm saved career profile"}).click();
   await expect(page.getByText(/saved profile is not ready/)).toBeVisible();
-  await page.getByText("Need to correct or add information?",{exact:true}).click();
+  await page.locator(".smart-onboarding-edit-details > summary").click();
   await page.getByRole("navigation",{name:"Career editor sections"}).getByRole("button",{name:/Work Experience/}).click();
   await page.getByRole("button",{name:"Add work experience entry"}).click();
   await page.getByLabel("Job title",{exact:true}).fill("Fictional Analyst");
