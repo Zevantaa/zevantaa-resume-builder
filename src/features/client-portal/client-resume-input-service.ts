@@ -39,7 +39,7 @@ function employmentEvidence(value:unknown): EmploymentEvidence[] {
   const result:EmploymentEvidence[]=[];
   const fields=["jobTitle","employerName","location","startDate","endDate","isCurrentRole","description","highlights"];
   for(const item of value){
-    if(!item||typeof item!=="object"||!Array.isArray(item.sourceLines)||!item.sourceLines.length||!item.sourceLines.every((line:unknown)=>Number.isInteger(line)&&Number(line)>0)||!Array.isArray(item.reviewReasons)||!item.reviewReasons.length||!item.reviewReasons.every((reason:unknown)=>reason==="year-precision"||reason==="chronology-conflict")||!item.fields||typeof item.fields!=="object")continue;
+    if(!item||typeof item!=="object"||!Array.isArray(item.sourceLines)||!item.sourceLines.length||!item.sourceLines.every((line:unknown)=>Number.isInteger(line)&&Number(line)>0)||!Array.isArray(item.reviewReasons)||!item.reviewReasons.length||!item.reviewReasons.every((reason:unknown)=>reason==="year-precision"||reason==="chronology-conflict"||reason==="ambiguous-date")||!item.fields||typeof item.fields!=="object")continue;
     if(!fields.every(key=>typeof item.fields[key]==="string"&&item.fields[key].length<=5000))continue;
     result.push({sourceLines:item.sourceLines,reviewReasons:item.reviewReasons,fields:Object.fromEntries(fields.map(key=>[key,item.fields[key]]))});
   }

@@ -85,6 +85,12 @@ test("Admin-added knowledge is not visible until explicitly published",async({br
     const row=admin.locator(".client-outcome-document-list article").filter({hasText:unique});
     await expect(row).toContainText("draft");
     await row.getByRole("link",{name:"Edit / review"}).click();
+    // The previous blank create form remains visible during client-side navigation.
+    // Wait for the persisted draft and its revision before submitting publication.
+    await expect(admin).toHaveURL(/\/admin\/knowledge\?edit=[a-f0-9-]{36}/u);
+    await expect(admin.getByRole("heading",{name:"Edit knowledge article"})).toBeVisible();
+    await expect(admin.locator('input[name="title"]')).toHaveValue(unique);
+    await expect(admin.locator('input[name="revision"]')).toHaveValue("1");
     await admin.getByRole("button",{name:"Publish approved answer"}).click();
     await expect(admin).toHaveURL(/result=saved/,{timeout:15000});
     await expect(admin.getByText("Knowledge version saved.")).toBeVisible();

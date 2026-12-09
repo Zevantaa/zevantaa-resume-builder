@@ -138,15 +138,69 @@ function alternativeHeader(lines,i) {
   return null;
 }
 
+// Conservative fallbacks for explicit source syntax that is not a standard date header.
+// Two-digit years and exact days are retained verbatim for review; no century is guessed.
+const reviewEndpoint='(?:'+monthToken+'\\s+\\d{2}|(?:0?[1-9]|1[0-2])/\\d{2}|(?:[0-3]?\\d)(?:st|nd|rd|th)?\\s*'+monthToken+'[’\']?\\s*\\d{4}|'+endpoint+')';
+const reviewRange=new RegExp('^('+reviewEndpoint+')\\s*(?:[-–—−]|\\bto\\b)\\s*('+reviewEndpoint+'|present|current|ongoing|now|working)$','iu');
+const rangePrefix=new RegExp('^('+reviewEndpoint+'\\s*(?:[-–—−]|\\bto\\b)\\s*(?:'+reviewEndpoint+'|present|current|ongoing|now|working))(?=$|\\s+[–—]\\s+)','iu');
+const employerAndPeriod=new RegExp('^(.+?)\\s+('+endpoint+'\\s*(?:[-–—−]|\\bto\\b)\\s*(?:'+endpoint+'|present|current|ongoing|now|working))\\s+([\\p{L}\\p{M}][\\p{L}\\p{M} .’\',()\\-]{0,79})$','iu');
+function sourcePeriod(value){
+  const exact=employmentPeriod(value);if(exact)return exact;
+  const match=clean(value).match(reviewRange);if(!match)return null;
+  const current=/^(?:present|current|ongoing|now|working)$/iu.test(match[2]);
+  return {startDate:normalizedDate(match[1])??match[1],endDate:current?'':normalizedDate(match[2])??match[2],isCurrentRole:String(current)};
+}
+function safeLabel(value){return value.length>0&&value.length<=200&&!/[\n|]/u.test(value)&&!/\S+@\S+\.\p{L}{2,}/u.test(value)&&!/^https?:/iu.test(value)&&!sourcePeriod(value);}
+function sourceHeader(lines,i){
+  const text=clean(lines[i].value),next=lines[i+1]&&clean(lines[i+1].value);
+  // Explicit field separators make the two-digit year layout reviewable without conversion.
+  const pieces=fieldsOf(text);
+  if(pieces.length===3&&safeLabel(pieces[0])&&safeLabel(pieces[1])&&roleLabel(pieces[0])){
+    const period=sourcePeriod(pieces[2]);
+    if(period&&!employmentPeriod(pieces[2]))return {fields:{jobTitle:pieces[0],employerName:pieces[1],location:'',...period,highlights:'',description:''},length:1};
+  }
+  // A role on one line, then employer, complete period, and trailing location.
+  if(next&&roleLabel(text)&&!bullet.test(next)){
+    const m=next.match(employerAndPeriod);
+    if(m&&safeLabel(m[1])&&!action.test(m[1])&&!role.test(m[3])&&m[3].split(/\s+/u).length<=5){
+      const period=employmentPeriod(m[2]);
+      if(period)return {fields:{jobTitle:text,employerName:clean(m[1]),location:clean(m[3]),...period,highlights:'',description:''},length:2};
+    }
+  }
+  // Narrative employment requires explicit employer/role/date connectors, not guesses.
+  if(!/^(?:worked|working)\s+(?:with|at|for)\s+/iu.test(text.replace(bullet,'')))return null;
+  let joined=text.replace(bullet,'');
+  for(let n=1;n<=4&&i+n<=lines.length;n++){
+    if(n>1){const line=clean(lines[i+n-1].value);if(bullet.test(line)||explicitHeader(line))break;joined+=' '+line;}
+    const m=joined.match(/^(?:worked|working)\s+(?:with|at|for)\s+(.+?)\s+as\s+(?:(?:an?|designation\.?)\s+)?(.+?)\s+from\s+(.+)$/iu);
+    if(!m||!safeLabel(m[1])||!safeLabel(m[2]))continue;
+    const periodMatch=m[3].match(rangePrefix);if(!periodMatch)continue;
+    const period=sourcePeriod(periodMatch[1]);if(!period)continue;
+    let description=clean(m[3].slice(periodMatch[1].length).replace(/^\s*[–—]\s*/u,''));
+    // Join a following wrapped narrative, stopping at a new bullet/header.
+    let length=n;
+    while(length<8&&i+length<lines.length&&description&&!/[.!?]$/u.test(description)){
+      const line=clean(lines[i+length].value);
+      if(bullet.test(line)||explicitHeader(line)||/^(?:worked|working)\s+(?:with|at|for)\s+/iu.test(line))break;
+      description+=' '+line;length++;
+    }
+    return {fields:{jobTitle:clean(m[2]),employerName:clean(m[1]),location:'',...period,highlights:'',description},length};
+  }
+  return null;
+}
+
 export function assembleEmployment(lines) {
   const records=[];const unresolved=[];let current=null;
   for(let i=0;i<lines.length;i++){
     const {value,line}=lines[i];const text=clean(value);if(!text)continue;
-    const header=headerAt(lines,i)??alternativeHeader(lines,i);
+    const header=headerAt(lines,i)??alternativeHeader(lines,i)??sourceHeader(lines,i);
     if(header){const f=header.fields;
       const reasons=[];
-      if(f.startDate.length===4||f.endDate.length===4)reasons.push('year-precision');
-      if(f.endDate&&(f.endDate.length===4?f.endDate+'-12':f.endDate)<(f.startDate.length===4?f.startDate+'-01':f.startDate))reasons.push('chronology-conflict');
+      const exactDate=/^[1-9]\d{3}(?:-(?:0[1-9]|1[0-2]))?$/u;
+      const valid=exactDate.test(f.startDate)&&(!f.endDate||exactDate.test(f.endDate));
+      if(!valid)reasons.push('ambiguous-date');
+      else if(f.startDate.length===4||f.endDate.length===4)reasons.push('year-precision');
+      if(valid&&f.endDate&&(f.endDate.length===4?f.endDate+'-12':f.endDate)<(f.startDate.length===4?f.startDate+'-01':f.startDate))reasons.push('chronology-conflict');
       current={fields:f,reviewReasons:reasons,sourceLines:lines.slice(i,i+header.length).map(x=>x.line)};records.push(current);i+=header.length-1;continue;}
     const marked=bullet.test(text);
     if(current&&!marked&&current.fields.highlights&&(/^[a-z]/u.test(text)||current.fields.highlights.endsWith('-'))&&!text.includes('|')&&!/\b\d{4}\b/u.test(text)&&!employmentPeriod(text)&&(!action.test(text)||!/[.!?]$/u.test(current.fields.highlights))){

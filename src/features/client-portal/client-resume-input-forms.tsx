@@ -56,7 +56,7 @@ export function ClientResumeProposalForm({ jobId, proposals, proposalStates, pro
       <InlineAlert variant="warning">These entries retain the dates as supplied. Correct conflicting or invalid dates in the editable entries below, or use the career profile. A year alone is valid when the month is unknown.</InlineAlert>
       {reviewOnlyEmployment.map((entry,index)=><details className="smart-onboarding-proposal" key={index}>
         <summary><strong>{entry.fields.jobTitle} — {entry.fields.employerName}</strong><span>{entry.fields.startDate} – {entry.fields.isCurrentRole==="true"?"Present":entry.fields.endDate}</span></summary>
-        <p className="type-supporting text-text-muted">Source lines: {entry.sourceLines.join(", ")} · {entry.reviewReasons.includes("chronology-conflict")?"Conflicting source dates":"Date requires review"}</p>
+        <p className="type-supporting text-text-muted">Source lines: {entry.sourceLines.join(", ")} · {entry.reviewReasons.includes("chronology-conflict")?"Conflicting source dates":entry.reviewReasons.includes("ambiguous-date")?"Abbreviated or unsupported source date — verify the exact year and month":"Date requires review"}</p>
         {entry.fields.highlights && <ul>{entry.fields.highlights.split("\n").filter(Boolean).map((line,i)=><li key={i}>{line}</li>)}</ul>}
       </details>)}
     </fieldset>}
