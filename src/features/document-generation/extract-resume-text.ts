@@ -7,6 +7,7 @@ import { hasSupportedFileSignature, RESUME_LIMIT_BYTES } from "@/features/client
 import type { ResumeExtractionFailureReason, ResumeExtractionResult, ResumeExtractor } from "@/types/resume-extraction";
 
 import { structuredWordText } from "./resume-word-structure";
+import { docxHeaderLines, mergeDocxHeaders } from "./resume-docx-headers";
 import { reconstructPdfPage } from "./resume-layout";
 import { normalizeExtractedText } from "./normalize-extracted-text";
 
@@ -141,7 +142,7 @@ export async function extractResumeTextFromBytes(source: ResumeSourceBytes): Pro
       rawText = (await new WordExtractor().extract(Buffer.from(source.bytes))).getBody();
     } else if (extension === "docx") {
       const result = await mammoth.convertToHtml({ buffer: Buffer.from(source.bytes) }, { convertImage: mammoth.images.imgElement(async () => ({ src: "" })) });
-      rawText = structuredWordText(result.value);
+      rawText = mergeDocxHeaders(structuredWordText(result.value), docxHeaderLines(source.bytes));
       if (result.messages.length) warnings.push({ code: "conversion-warning", message: "Some DOCX content may need manual review." });
     } else {
       const result = await extractPdf(source.bytes);

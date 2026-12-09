@@ -44,6 +44,9 @@ export function reconstructPdfPage(glyphs:Glyph[]):string {
   const cut=anchor?.cut??ranked.find(([c,n])=>n>=Math.max(4,rows.length*.25)&&rows.filter(r=>r.items.some(g=>x(g)<c&&right(g)>c)).length<=rows.length*.2)?.[0];
   if(cut===undefined){
     const output:string[]=[];
+    let skillRows=false;
+    const skillHeading=/^(?:skills|core skills|key skills|technical skills|competencies|core competencies|technical competencies|technical & core competencies|professional skills|capabilities|areas of expertise|expertise|tools|core strengths|computer skills)\s*:?$/iu;
+    const boundary=/^(?:work experience|professional experience|employment history|experience|career history|work history|education|academic qualifications|academic background|education & training|education and training|certifications(?: & training)?|certificates|languages|projects(?: \/ achievements)?|additional information|profile|professional summary|summary|career objective|declaration|references)\s*:?$/iu;
     for(let index=0;index<rows.length;index++){
       const row=rows[index];let tableLine=false;
       for(let i=1;i<row.items.length;i++){
@@ -58,7 +61,18 @@ export function reconstructPdfPage(glyphs:Glyph[]):string {
           output.push(combined);tableLine=true;break;
         }
       }
-      if(!tableLine)output.push(join(row.items));
+      if(!tableLine){
+        const text=join(row.items);
+        if(skillHeading.test(text)){skillRows=true;output.push(text);continue;}
+        if(boundary.test(text))skillRows=false;
+        if(skillRows){
+          const groups:Glyph[][]=[];
+          for(const g of row.items){const group=groups.at(-1),prev=group?.at(-1);
+            if(!prev||x(g)-right(prev)>=Math.max(18,2.5*Math.abs(g.height||10)))groups.push([g]);else group!.push(g);
+          }
+          output.push(groups.map(join).join(" | "));
+        }else output.push(text);
+      }
     }
     return output.join("\n");
   }

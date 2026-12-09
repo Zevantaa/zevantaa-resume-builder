@@ -34,6 +34,8 @@ const headings: Record<string, ReviewSection> = {
   "employment": "employment", "career experience": "employment", "professional background": "employment", "work experience history": "employment", "professional history": "employment",
   "work experiance": "employment", "work experiences": "employment", "selected project experience": "projects", "academic project": "projects", "projects / achievements": "projects", "education and qualifications": "education", "education & training": "education", "certificates / licences": "certifications", "training & certifications": "certifications", "training and licences": "certifications", "certifications & licences": "certifications", "technical & core competencies": "skills", "personal profile": "summary",
   "additional information": "additional", "additional sections": "additional",
+  "education and training": "education", "capabilities": "skills", "certifications and training": "certifications",
+  "declaration": "additional", "references": "additional", "interests": "additional", "career snapshot": "additional",
 };
 const months: Record<string, string> = {
   jan: "01", january: "01", feb: "02", february: "02", mar: "03", march: "03",
@@ -62,7 +64,7 @@ function dateValue(value: string): { month?: string; year?: string } | null {
   return month ? { month: `${match![2]}-${month}` } : null;
 }
 
-const degreePattern = /^(?:b\.?\s*(?:a|sc|com|tech|e|ca|ba)\b|m\.?\s*(?:a|sc|com|tech|e|ca|ba)\b|bachelor\b|master\b|doctor\b|ph\.?d\b|diploma\b|postgraduate\b|post graduate\b|pgdm\b|secondary\b|higher secondary\b|matriculation\b|10\+2\b)/iu;
+const degreePattern = /^(?:class\s*(?:10|12)\b|iti\b|(?:ca|cma|cfa|cs|icwa|mlis|blis|bpt|mpt|bpharm|mpharm|mbbs|bds|llb|llm|jd|bfa|mfa|bms|mms|bdes|mdes|bot|mot|bsw|msw|bvsc|mvsc|bmlt|mmlt|boptom|bscit|pgdca)\b|b\.?ed\b|m\.?ed\b|associate\b|b\.?\s*(?:a|sc|com|tech|e|ca|ba)\b|m\.?\s*(?:a|sc|com|tech|e|ca|ba)\b|bachelor\b|master\b|doctor\b|ph\.?d\b|diploma\b|postgraduate\b|post graduate\b|pgdm\b|secondary\b|higher secondary\b|matriculation\b|10\+2\b)/iu;
 function parseEducation(value: string): Record<string, string> | null {
   let fields = parts(value);
   if(fields.length>=3 && dateValue(fields[1]) && !dateValue(fields[2])) fields=[fields[0],fields[2],fields[1],...fields.slice(3)];
@@ -77,7 +79,7 @@ function parseEducation(value: string): Record<string, string> | null {
     } else if (!range && dateValue(field) && !startDate && !endDate && !completionYear) {
       const date = dateValue(field)!;
       endDate = date.month ?? ""; completionYear = date.year ?? "";
-    } else if ((/^(CGPA|GPA|grade|result|percentage|score|class|classification)\s*:/i.test(field) || /^(?:first class(?: with distinction)?|second class|distinction|merit|pass|\d{1,3}(?:\.\d+)?%)$/iu.test(field)) && !gradeResult) {
+    } else if ((/^(CGPA|GPA|grade|result|percentage|score|class|classification)\s*:/i.test(field) || /^(?:first class(?: with distinction)?|second class|distinction|merit|pass|\d{1,3}(?:\.\d+)?%|\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?\s*(?:CGPA|GPA))$/iu.test(field)) && !gradeResult) {
       gradeResult = field;
     } else return null;
   }
@@ -103,12 +105,16 @@ function parseCertification(value: string): Record<string, string> | null {
   return { name: fields[0], issuingOrganization: fields[1], issuedOn, issueYear, expiresOn, expiryYear };
 }
 
+const languageName = /^(?:english|hindi|bengali|bangla|tamil|telugu|marathi|gujarati|punjabi|urdu|malayalam|kannada|odia|oriya|assamese|sanskrit|nepali|sinhala|arabic|french|german|spanish|portuguese|italian|russian|mandarin|cantonese|chinese|japanese|korean|turkish|dutch|polish|ukrainian|persian|farsi|swahili|tagalog|filipino|thai|vietnamese|indonesian|malay|greek|hebrew|czech|swedish|norwegian|danish|finnish|romanian|hungarian|serbian|croatian|pashto|dari|bhojpuri|kashmiri|sindhi|konkani|maithili|burmese|amharic|somali|afrikaans|zulu|xhosa|hausa|yoruba|igbo|albanian|armenian|georgian|azerbaijani|uzbek|kazakh|estonian|latvian|lithuanian|slovak|slovenian|bulgarian|catalan|basque|irish|welsh|icelandic|american sign language|british sign language)$/iu;
 function parseLanguages(value: string): { entries: Record<string, string>[]; unsupportedProficiency: boolean } {
   const result: Record<string, string>[] = [];
   let unsupportedProficiency = false;
   const tokens = withoutBullet(value).split(/[,;|]/).map(clean).filter(Boolean);
   for (let index = 0; index < tokens.length; index++) {
-    const name = tokens[index];
+    const inline = tokens[index].match(/^(.+?)\s*(?:\(([^()]+)\)|\s+[-–—]\s+(.+)|:\s*(.+))$/u);
+    const name = clean(inline?.[1] ?? tokens[index]);
+    if (!languageName.test(name)) { unsupportedProficiency = true; continue; }
+    if (inline) { const level=clean(inline[2]??inline[3]??inline[4]).toLowerCase(); result.push({name,proficiency: Object.hasOwn(proficiency,level)?proficiency[level]:""}); if(!Object.hasOwn(proficiency,level))unsupportedProficiency=true; continue; }
     const explicit = tokens[index + 1]?.toLowerCase();
     if (explicit && Object.hasOwn(proficiency,explicit)) { result.push({ name, proficiency: proficiency[explicit] }); index++; }
     else if (explicit && /\b(proficiency|working|intermediate|advanced|beginner|native speaker)\b/.test(explicit)) {
@@ -187,6 +193,10 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
       for(let i=0;i<meaningful.length;i++){
         const {value,line}=meaningful[i];
         const entry=withoutBullet(value);
+        if(section==="education"&&!degreePattern.test(entry)&&parts(entry).length===1&&/\b(?:training|workshop|course|certificate|certification|licen[cs]e)\b/iu.test(entry)&&entry.length<=200&&sourceFacts.length<200){
+          sourceFacts.push({field:"certificateName",value:entry,sourceLines:[line]});
+          warnings.push("education line "+line+": credential issuer requires review.");continue;
+        }
         let fields=section==="education"?parseEducation(entry):parseCertification(entry);
         const next=meaningful[i+1];
         if(!fields&&section==="education"&&degreePattern.test(entry)&&next&&!degreePattern.test(withoutBullet(next.value))&&!bullet.test(next.value)){
@@ -244,12 +254,17 @@ export function parseResumeReview(text: string): ResumeReviewDraft {
     sectionLines = [];
   };
   lines.forEach((value, index) => {
+    // Adjacent Word table cells may put a new section heading after a final list entry.
+    const tail=value.match(/^(.+?)\s*\|\s*([^|]+)$/u);
+    if(section&&tail&&headingOf(tail[2])&&!headingOf(tail[1])&&(["skills","languages","certifications","summary"] as ReviewSection[]).includes(section)){
+      sectionLines.push({value:tail[1],line:index+1});value=tail[2];
+    }
     const next = headingOf(value);
     if (next) {
       flush();
       if (seen.has(next)) warnings.push(`Repeated ${next} heading at line ${index + 1}; entries remain separately reviewable.`);
       headingLines.add(index+1); seen.add(next); section = next;
-    } else if (section && (section !== "skills" || value.trim().endsWith(":")) && /^[A-Z][A-Z &/]{2,40}:?$/.test(value.trim()) && value.trim().split(/\s+/).length <= 5) {
+    } else if (section && !(section==="languages"&&languageName.test(withoutBullet(value))) && !(section==="certifications"&&/^[A-Z0-9][A-Z0-9/+.-]{1,15}$/u.test(value.trim())) && !(section==="education"&&degreePattern.test(value.trim())) && (section !== "skills" || value.trim().endsWith(":")) && /^[A-Z][A-Z &/]{2,40}:?$/.test(value.trim()) && value.trim().split(/\s+/).length <= 5) {
       flush(); warnings.push(`Unrecognized heading at line ${index + 1}; following text left unresolved.`); section = null;
     } else if (section) sectionLines.push({ value, line: index + 1 });
   });
