@@ -16,9 +16,17 @@ import { reprocessClientResumeAction } from "./reprocess-client-resume-action";
 import { defaultReviewSelection } from "./resume-review-defaults";
 
 const initial: ClientResumeInputState = { ok: false, message: "" };
+type PreparedReviewSnapshot={revision:number;sourceId:string;photoId:string|null;packageCode:string;regionalIntake:unknown};
+function quickPreference(snapshot:PreparedReviewSnapshot){
+ if(snapshot.packageCode!=="indian-domestic"||!snapshot.regionalIntake||typeof snapshot.regionalIntake!=="object")return null;
+ const g=(snapshot.regionalIntake as {global?:Record<string,unknown>}).global;
+ if(!g||typeof g.market!=="string"||!["india","global-mnc","usa","canada","uk","australia"].includes(g.market)||typeof g.targetJobTitle!=="string"||!g.targetJobTitle.trim())return null;
+ return {market:g.market,title:g.targetJobTitle};
+}
 
-export function ClientResumeProposalForm({ jobId, reviewRevision, proposals, proposalStates, profile, reviewOnlyEmployment=[], sourceFacts=[], coverage }: {
-  jobId: string; reviewRevision:string; proposals: ResumeReviewProposal[];
+
+export function ClientResumeProposalForm({ jobId, reviewRevision, snapshot, proposals, proposalStates, profile, reviewOnlyEmployment=[], sourceFacts=[], coverage }: {
+  jobId: string; reviewRevision:string; snapshot:PreparedReviewSnapshot; proposals: ResumeReviewProposal[];
   reviewOnlyEmployment?: EmploymentEvidence[];
   sourceFacts?: ResumeSourceFact[];
   coverage?: ResumeReviewCoverage;
@@ -30,6 +38,7 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, proposals, pro
   };
 }) {
   const router = useRouter();
+  const preference=quickPreference(snapshot);
   const [state, action, pending] = useActionState(confirmClientResumeProposalsAction, initial);
   const defaults=useMemo(()=>defaultReviewSelection(proposals,proposalStates),[proposals,proposalStates]);
   const [selected,setSelected]=useState<Record<string,boolean>>(()=>defaults);
@@ -56,10 +65,11 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, proposals, pro
     setMergeSelection({});setMergeMode(false);
     setMergeNotice("Selected phrases combined into one included skill. The other fragments have been excluded.");
   };
-  useEffect(() => { if (state.ok) router.refresh(); }, [router, state.ok]);
+  useEffect(() => { if(state.ok){if(state.prepared)router.replace("/client");else router.refresh();} }, [router,state.ok,state.prepared]);
   return <form action={action} className="dashboard-section">
     <input type="hidden" name="jobId" value={jobId} />
     <input type="hidden" name="reviewRevision" value={reviewRevision}/>
+    <input type="hidden" name="profileRevision" value={snapshot.revision}/><input type="hidden" name="sourceId" value={snapshot.sourceId}/><input type="hidden" name="photoId" value={snapshot.photoId??""}/><input type="hidden" name="packageCode" value={snapshot.packageCode}/>
     {state.message && <InlineAlert variant={state.ok ? "success" : "error"}>{state.message}</InlineAlert>}
     <div className="quick-review-intro">
       <div><strong>Your resume details are ready</strong><p className="type-supporting">We have included all supported information for you. Only make changes if something is incorrect or you want to leave it out.</p></div>
@@ -159,7 +169,8 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, proposals, pro
       <input type="hidden" name="confirmReview" value="yes"/>
       {coverage?.unresolvedLines? <input type="hidden" name="confirmCoverage" value="yes"/>:null}
       <p className="type-supporting">By continuing, you confirm the included information is accurate and choose to omit anything excluded or unresolved.</p>
-      <button className="auth-submit type-button" type="submit" disabled={pending||includedCount===0}>{pending?"Saving your details…":"Confirm & continue"}</button>
+      {preference&&<div className="quick-review-intro"><div><strong>Saved document preferences</strong><p className="type-supporting">Target market: {preference.market} · Target role: {preference.title}</p><p className="type-supporting">Your package is ready. Confirming also authorizes preparation of your documents with these saved preferences.</p><a className="dashboard-text-link" href="/client/regional-intake">Edit preferences first</a></div></div>}
+      <button className="auth-submit type-button" type="submit" name="prepare" value={preference?"yes":"no"} disabled={pending||includedCount===0}>{pending?"Saving your details…":preference?"Confirm & prepare documents":"Confirm & continue"}</button>
     </div>
   </form>;
 }

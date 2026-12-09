@@ -62,7 +62,7 @@ function setup() {
     },
     rpc: async (name, args) => {
       state.calls.push({ name, args });
-      return { data: name === "confirm_client_canonical_resume_input" ? true : "55555555-5555-4555-8555-555555555555", error: null };
+      return {data:name==="confirm_client_canonical_resume_input"?true:{reviewId:"55555555-5555-4555-8555-555555555555",prepared:args.p_prepare===true},error:null};
     },
   };
   globalThis.__clientInputQa = state;
@@ -77,6 +77,7 @@ function proposalForm(overrides = {}) {
   const form = new FormData();
   form.set("jobId", overrides.jobId ?? jobId);
   form.set("reviewRevision","fixture-review");
+  form.set("profileRevision","5");form.set("sourceId",sourceId);form.set("photoId","");form.set("packageCode","indian-domestic");
   form.set("confirmReview", "yes");
   form.set("profile:fullName", "Fictional Candidate");
   form.set("profile:mobileNumber", "+91 90000 00000");
@@ -102,7 +103,8 @@ test("client confirmation submits only stored proposal identities through the at
   const result = await confirmClientResumeProposalsAction({ ok: false, message: "" }, proposalForm());
   assert.equal(result.ok, true);
   const call = state.calls[0];
-  assert.equal(call.name, "confirm_client_resume_processing_input_v2");
+  assert.equal(call.name, "confirm_prepared_resume_review");
+  assert.equal(call.args.p_expected_revision,5);assert.equal(call.args.p_prepare,false);
   assert.equal(call.args.p_job_id, jobId);
   assert.equal(call.args.p_actor_user_id, userId);
   assert.equal(call.args.p_approved[0].id, proposal.id);
@@ -170,4 +172,13 @@ test("different highlights in a previously saved role remain a visible conflict,
  state.rows.candidate_profiles[0].profile_work_experiences.push({job_title:proposal.fields.jobTitle,employer_name:proposal.fields.employerName,location:"Pune",start_date:"2020-01",end_date:null,is_current_role:true,description:proposal.fields.description,highlights:["Earlier verified detail"]});
  const review=await getClientResumeInputReview();
  assert.equal(review.proposalStates[proposal.id],"conflict");
+});
+
+test("one-click preparation is explicit and bound to the reviewed source, package and profile revision",async()=>{
+ const state=setup();const form=proposalForm();form.set("prepare","yes");
+ const result=await confirmClientResumeProposalsAction({ok:false,message:""},form);
+ assert.equal(result.prepared,true);assert.equal(state.calls[0].args.p_prepare,true);
+ assert.equal(state.calls[0].args.p_source,sourceId);
+ const next=setup();const stale=proposalForm();stale.set("profileRevision","4");stale.set("prepare","yes");
+ assert.equal((await confirmClientResumeProposalsAction({ok:false,message:""},stale)).ok,false);assert.equal(next.calls.length,0);
 });

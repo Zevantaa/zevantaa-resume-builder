@@ -21,8 +21,10 @@ test("prepared career facts are included without individual confirmation and exc
   await expect(page.getByRole("button",{name:"Exclude Financial Reporting",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Exclude SQL",exact:true}).click();
   await expect(page.getByText("3 included",{exact:true})).toBeVisible();
-  await page.getByRole("button",{name:"Confirm & continue",exact:true}).click();
-  await expect(page.getByRole("heading",{name:"Just a few final preferences"})).toBeVisible({timeout:30000});
+  await page.getByRole("button",{name:"Confirm & prepare documents",exact:true}).click();
+  await expect(page).toHaveURL(/\/client$/u,{timeout:30000});
+  const confirmed=await db.rpc("client_generation_confirmed",{p_profile_id:f.quickProfileId});
+  expect(confirmed.error).toBeNull();expect(confirmed.data).toBe(true);
   const [jobs,skills]=await Promise.all([db.from("profile_work_experiences").select("job_title,start_date,end_date").eq("candidate_profile_id",f.quickProfileId).is("archived_at",null),db.from("profile_skills").select("name").eq("candidate_profile_id",f.quickProfileId).is("archived_at",null)]);
   expect(jobs.error).toBeNull();expect(skills.error).toBeNull();
   expect(jobs.data).toEqual([{job_title:"Analyst",start_date:"2020",end_date:"2024"}]);

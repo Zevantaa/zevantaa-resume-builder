@@ -8,7 +8,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 import { getClientResumeInputReview } from "./client-resume-input-service";
 
-export type ClientResumeInputState = { ok: boolean; message: string };
+export type ClientResumeInputState = { ok: boolean; message: string; prepared?:boolean };
 
 export async function confirmClientResumeProposalsAction(
   _previous: ClientResumeInputState, formData: FormData,
@@ -40,20 +40,21 @@ export async function confirmClientResumeProposalsAction(
       !["open", "not-open", "conditional", "not-specified"].includes(profilePatch.relocationPreference)) {
     return { ok: false, message: "Correct the highlighted identity and contact details before confirming." };
   }
-  const { error } = await createSupabaseAdminClient().rpc("confirm_client_resume_processing_input_v2", {
-    p_job_id: review.jobId,
-    p_actor_user_id: actor.userId,
-    p_profile_patch: profilePatch,
-    p_approved: approved,
+  if(formData.get("profileRevision")!==String(review.profileRevision)||formData.get("sourceId")!==review.sourceFileId||formData.get("photoId")!==(review.photoId??"")||formData.get("packageCode")!==review.packageCode)return {ok:false,message:"Your profile or preferences changed. Reload and check the prepared details."};
+  const {data,error}=await createSupabaseAdminClient().rpc("confirm_prepared_resume_review",{
+    p_job_id:review.jobId,p_actor_user_id:actor.userId,p_review_revision:review.reviewRevision,p_expected_revision:review.profileRevision,
+    p_source:review.sourceFileId,p_photo:review.photoId,p_package:review.packageCode,p_prepare:formData.get("prepare")==="yes",
+    p_profile_patch:profilePatch,p_approved:approved,
   });
-  if (error) return { ok: false, message: "The corrected details could not be saved. No partial update was accepted." };
+  if(error||!data||typeof data.reviewId!=="string")return {ok:false,message:"Your review changed or could not be saved. Reload and try again; no partial update was accepted."};
+  const prepared=data.prepared===true;
   if (process.env.NODE_ENV === "production") {
     await (await import("@/lib/security/audit-events")).recordSecurityEvent({
       eventType: "resume.review.confirmed", actorUserId: actor.userId!, outcome: "success",
     });
   }
   revalidatePath("/client", "layout");
-  return { ok: true, message: "Your confirmed details were saved. Continue to regional questions and final generation confirmation." };
+  return {ok:true,prepared,message:prepared?"Your profile is confirmed. Your documents are being prepared.":"Your details are saved. Complete only the remaining package preferences."};
 }
 
 export async function confirmCanonicalResumeProfileAction(
