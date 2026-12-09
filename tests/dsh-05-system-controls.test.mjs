@@ -78,7 +78,7 @@ test("client views distinguish missing source, review, entitlement, and stored P
   assert.match(page, /Complete your profile/);
   assert.match(page, /Track my documents/);
   assert.match(source("src/features/client-portal/client-document-workspace.tsx"), /Your package does not include/);
-  assert.match(source("src/features/client-portal/client-document-workspace.tsx"), /download button appears once the file is verified/i);
+  assert.match(source("src/features/client-portal/client-document-workspace.tsx"), /Not ready yet/i);
   assert.match(dashboard, /source_file_id", profile\.existing_resume_file_id/);
 });
 

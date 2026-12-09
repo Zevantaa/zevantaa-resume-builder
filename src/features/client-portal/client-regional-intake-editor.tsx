@@ -72,7 +72,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
     {state.message && <InlineAlert variant={state.status === "success" ? "success" : "error"}>{state.message}</InlineAlert>}
     {globalEnabled && <section className="regional-intake-card" aria-labelledby="global-heading">
       <h2 id="global-heading">Global ATS target</h2>
-      <p>Choose one target market. These confirmed facts feed the existing Global ATS resume and a separate keyword comparison.</p>
+      <p>Choose your preferred country and job role.</p>
       <label className="regional-field" htmlFor="global-market"><span>Target market</span>
         <select id="global-market" value={draft.global?.market ?? ""} onChange={(event) => setGlobal({ market: event.target.value as GlobalAtsMarket || undefined })}>
           <option value="">Not specified</option>{markets.map((market) =>
@@ -91,8 +91,8 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
       </label>
       {([
         ["targetKeywords", "Important job-description keywords"],
-        ["functionalCompetencies", "Confirmed domain or functional competencies"],
-        ["technicalSkills", "Confirmed technical skills"],
+        ["functionalCompetencies", "Professional strengths"],
+        ["technicalSkills", "Technical skills"],
       ] as const).map(([key, label]) => <label className="regional-field" htmlFor={key} key={key}>
         <span>{label} (one per line)</span><textarea id={key} rows={3} value={lines(draft.global?.[key])}
           onChange={(event) => setGlobal({ [key]: splitLines(event.target.value) })} />
@@ -116,7 +116,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
               <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <Text id="gcc-relocation" label="Relocation or mobilization availability (candidate-confirmed)" value={draft.gcc?.relocationAvailability} onChange={(value) => setGcc({ relocationAvailability: value })} />
+        <Text id="gcc-relocation" label="Availability to relocate" value={draft.gcc?.relocationAvailability} onChange={(value) => setGcc({ relocationAvailability: value })} />
         <Text id="gcc-driving" label="Driving licence details" value={draft.gcc?.drivingLicence} onChange={(value) => setGcc({ drivingLicence: value })} />
         <Text id="gcc-personal" label="Optional personal information" value={draft.gcc?.maritalStatus} onChange={(value) => setGcc({ maritalStatus: value })} />
       </div>
@@ -134,9 +134,9 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
       <p>Enter only language levels and EQF classifications you can verify. A candidate-entered EQF level is shown with its source.</p>
       <div className="regional-field-grid">
         <Text id="mother-tongue" label="Mother tongue" value={draft.eu?.motherTongue} onChange={(value) => setEu({ motherTongue: value })} />
-        <Text id="eu-rights" label="Verified EU / EEA work authorization" value={draft.eu?.workAuthorization} onChange={(value) => setEu({ workAuthorization: value })} />
+        <Text id="eu-rights" label="Permission to work in Europe" value={draft.eu?.workAuthorization} onChange={(value) => setEu({ workAuthorization: value })} />
       </div>
-      <h3>CEFR self-assessments</h3>
+      <h3>Language proficiency</h3>
       {(draft.eu?.cefr ?? []).map((row, index) => <fieldset className="regional-subcard" key={index}>
         <legend>Language {index + 1}</legend>
         <Text id={`cefr-${index}-language`} label="Language" value={row.language} onChange={(value) => setCefr(index, { language: value })} />
@@ -169,10 +169,10 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
     {germanyEnabled && <>
       <GermanyIntakeFields value={draft.germany} onChange={germany => setDraft(current => ({ ...current, germany }))}
         employment={employment} photoId={photoId} asOfMonth={asOfMonth} /></>}
-    {onboardingMode&&<p className="type-supporting">By confirming, you verify your saved career information and these preferences and authorize Zevantaa to prepare your package when all required details are ready.</p>}
+    {onboardingMode&&<p className="type-supporting">Confirm your details so we can prepare your documents.</p>}
     {onboardingMode&&<input type="hidden" name="prepare" value="yes"/>}
     <button className="type-button dashboard-primary-link" disabled={pending} type="submit">
-      {pending?"Saving…":onboardingMode?"Confirm & prepare documents":"Confirm verified regional details"}
+      {pending?"Saving…":onboardingMode?"Confirm & prepare documents":"Save preferences"}
     </button>
   </form>;
 }

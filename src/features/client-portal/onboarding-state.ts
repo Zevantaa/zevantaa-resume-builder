@@ -31,7 +31,7 @@ export function onboardingStage(input: { source: boolean; sourceConfirmed: boole
   // blocked by an older still-pending extraction job for the same file.
   if (!input.sourceConfirmed && input.processing) return "processing";
   if (!input.sourceConfirmed) return "review";
-  if (input.regionalMissing.length) return input.regionalDeferred ? "deferred" : "regional";
+  if (input.regionalMissing.length) return input.regionalDeferred ? "deferred" : input.confirmed ? "complete" : "regional";
   return input.confirmed ? "complete" : "confirm";
 }
 

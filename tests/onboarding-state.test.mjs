@@ -7,7 +7,7 @@ registerHooks({resolve(specifier,context,next){
 }});
 const {onboardingStage,regionalReadiness}=await import('../src/features/client-portal/onboarding-state.ts');
 const {MARKET_COMBINATIONS,approvedPackageForMarkets}=await import('../src/features/document-generation/market-combinations.ts');
-test('onboarding cannot bypass upload, extraction, source review or regional questions',()=>{
+test('onboarding preserves source review and permits optional preferences after authorization',()=>{
   const ready={source:true,sourceConfirmed:true,processing:false,regionalMissing:[],confirmed:true};
   assert.equal(onboardingStage(ready),'complete');
   assert.equal(onboardingStage({...ready,source:false}),'upload');
@@ -15,7 +15,9 @@ test('onboarding cannot bypass upload, extraction, source review or regional que
     'An explicit verified review is authoritative even when an old extraction job remains pending');
   assert.equal(onboardingStage({...ready,processing:true,sourceConfirmed:false}),'processing');
   assert.equal(onboardingStage({...ready,sourceConfirmed:false}),'review');
-  assert.equal(onboardingStage({...ready,regionalMissing:['target']}),'regional');
+  assert.equal(onboardingStage({...ready,regionalMissing:['target']}),'complete');
+  assert.equal(onboardingStage({...ready,regionalMissing:['target'],confirmed:false}),'regional');
+  assert.equal(onboardingStage({...ready,regionalMissing:['target'],confirmed:false,regionalDeferred:true}),'deferred');
   assert.equal(onboardingStage({...ready,confirmed:false}),'confirm');
 });
 test('only assigned regional families require their supported facts',()=>{

@@ -27,7 +27,7 @@ export async function ClientDashboardPage() {
     !view.reviewConfirmed && !deferred?
     {href:"/client/onboarding",label:"Complete your profile",message:"Check the information in your resume and finish your preferences."}:
     deferred?
-    {href:"/client/onboarding",label:"Complete skipped details",message:"You can use your dashboard now. Add remaining regional information to unlock eligible document preparation."}:
+    {href:"/client/onboarding",label:"Complete skipped details",message:"Your documents can be prepared now. Add country preferences for better job targeting."}:
     requiresAttention?
     {href:"/client/documents",label:"Review document status",message:"A document needs attention from Zevantaa."}:
     ready<expected?
@@ -37,12 +37,12 @@ export async function ClientDashboardPage() {
   return <div className="dashboard-page client-outcome-page layout-stack">
     <PageHeader eyebrow="Your career workspace"
       title={summary?`Welcome, ${summary.fullName.split(" ")[0]}`:"My Career Workspace"}
-      description="Your package, verified documents, resume performance and next action — all in one place."/>
+      description=""/>
     {!summary||!evidence?<InlineAlert variant="error">Your linked profile is unavailable. Contact Zevantaa support.</InlineAlert>:
     <>
       <section className="client-outcome-hero" aria-labelledby="outcome-package-heading">
         <div>
-          <span className="client-outcome-kicker">YOUR ZEVANTAA PACKAGE</span>
+          <span className="client-outcome-kicker">YOUR PACKAGE</span>
           <h2 className="type-heading-2" id="outcome-package-heading">{summary.packageName}</h2>
           <p>{view.reviewConfirmed?"Your latest uploaded resume has been reviewed.":"Your career profile needs confirmation before documents are prepared."}</p>
         </div>
@@ -68,9 +68,7 @@ export async function ClientDashboardPage() {
             <h2 className="type-heading-3" id="outcome-regional-reminders">
               {deferred ? "Skipped for now — complete for better results" : "Information still needed"}
             </h2>
-            <p>These details can improve regional accuracy and readiness.
-              Skipping them does not confirm eligibility, authorization or language proficiency.
-              Documents dependent on missing facts may remain unavailable.</p>
+            <p>Missing details may reduce how closely your documents match your preferred country or job. We can still prepare eligible resumes with the information you provided. Some country-specific documents may need more information.</p>
           </div>
           <Link href="/client/onboarding" className="type-button dashboard-text-link">
             Complete missing details
@@ -88,8 +86,7 @@ export async function ClientDashboardPage() {
             </StatusBadge>
           </article>)}
         </div>
-        <p className="type-supporting">Your saved resume and previously generated documents are preserved.
-          No missing fact is automatically invented.</p>
+        <p className="type-supporting">You can add these details at any time.</p>
       </section>}
 
       {onboarding.performanceTips.length > 0 && <section className="dashboard-workspace-panel layout-stack"
@@ -108,13 +105,13 @@ export async function ClientDashboardPage() {
       </section>}
       <section className="client-outcome-metrics" aria-label="Your current document status">
         <div><span>Documents ready</span><strong>{ready} / {expected}</strong><small>Your assigned package</small></div>
-        <div><span>Resumes included</span><strong>{resumeCount}</strong><small>Across eligible regional formats</small></div>
-        <div><span>Cover letters included</span><strong>{letterCount}</strong><small>According to your entitlements</small></div>
+        <div><span>Resumes included</span><strong>{resumeCount}</strong><small></small></div>
+        <div><span>Cover letters included</span><strong>{letterCount}</strong><small></small></div>
       </section>
 
       <section className="dashboard-workspace-panel layout-stack" aria-labelledby="outcome-documents-heading">
         <div className="client-outcome-section-title">
-          <div><span className="client-outcome-kicker">YOUR DELIVERABLES</span>
+          <div><span className="client-outcome-kicker"></span>
             <h2 className="type-heading-3" id="outcome-documents-heading">My Resumes & Cover Letters</h2>
             <p>Download your ready documents or check preparation status.</p>
           </div>
@@ -124,13 +121,13 @@ export async function ClientDashboardPage() {
           <div className="client-outcome-document-list">
             {view.outputs.slice(0,6).map(item=><article key={item.id}>
               <div className="client-outcome-doc-icon" aria-hidden="true">PDF</div>
-              <div><strong>{item.label}</strong><small>{isLetter(item.id)?"Cover letter":"Resume"} · {item.documentId?"Verified private PDF":item.state}</small></div>
+              <div><strong>{item.label}</strong><small>{isLetter(item.id)?"Cover letter":"Resume"} · {item.documentId?"Ready to download":item.state}</small></div>
               {item.documentId?<Link className="type-button dashboard-text-link" href={`/client/documents/${item.documentId}/download`}>Download PDF</Link>
                 :<StatusBadge variant={item.state==="Update failed"?"error":"neutral"}>{item.state}</StatusBadge>}
             </article>)}
-            {!view.outputs.length&&<p>No entitled documents are available for your current package.</p>}
+            {!view.outputs.length&&<p>No documents are included in your package.</p>}
           </div>}
-        {view.outputs.length>6&&<p className="type-supporting">{view.outputs.length-6} more entitled documents are listed in My Documents.</p>}
+        {view.outputs.length>6&&<p className="type-supporting">{view.outputs.length-6} more documents in My Documents.</p>}
       </section>
 
       <Suspense fallback={<section className="dashboard-workspace-panel layout-stack" aria-label="Loading ATS performance" aria-busy="true">
@@ -145,8 +142,7 @@ export async function ClientDashboardPage() {
         <div>
           <span className="client-outcome-kicker">GUIDED ASSISTANCE</span>
           <h2 className="type-heading-3" id="client-help-desk-heading">Help Desk</h2>
-          <p className="type-supporting">Find verified onboarding guides, document instructions and ATS explanations.
-            No AI-generated answers. If you still need help, send a support request.</p>
+          <p className="type-supporting">Need help with your resume or account?</p>
         </div>
         <Link href="/client/help" className="type-button dashboard-text-link">Explore Help Desk</Link>
       </section>
