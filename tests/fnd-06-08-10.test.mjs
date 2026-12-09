@@ -492,7 +492,8 @@ test("intake action requires a file and accepts an upload-only save", async () =
 
 test("upload kicks only the newly linked candidate's queue after response",async()=>{
  setupService();
- const result=await saveClientIntakeAction({status:"idle"},validForm());
+ const form=validForm();form.set("resume",file("resume.pdf","application/pdf",PDF));
+ const result=await saveClientIntakeAction({status:"idle"},form);
  assert.equal(result.status,"success");
  assert.equal(typeof globalThis.__intakeQa.after,"function");
  await globalThis.__intakeQa.after();
