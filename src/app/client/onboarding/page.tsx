@@ -14,7 +14,6 @@ import { ClientCareerEditor } from "@/features/client-portal/client-career-edito
 import { ClientRegionalIntakeEditor } from "@/features/client-portal/client-regional-intake-editor";
 import { OnboardingResumeUpload } from "@/features/client-portal/onboarding-resume-upload";
 import { OnboardingProcessingStatus } from "@/features/client-portal/onboarding-processing-status";
-import { loadApprovedPackageCodes } from "@/features/document-generation/approved-package-service";
 import { packageAllowsOutput } from "@/features/document-generation/package-routing";
 
 export const dynamic = "force-dynamic";
@@ -36,15 +35,20 @@ export default async function OnboardingPage({ searchParams }: {
   searchParams: Promise<{ result?: string }>;
 }) {
   const state = await getClientOnboarding();
-  const [summary, files, career, review, skillLibrary] = await Promise.all([
+  const [summary,files,review]=await Promise.all([
     getClientDashboardSummary(),
-    getClientIntakeFiles(),
-    getCurrentClientCareerProfile(),
-    state.stage === "review" ? getClientResumeInputReview() : Promise.resolve(null),
-    state.stage === "review" ? getCurrentClientSkillLibrary() : Promise.resolve([] as string[]),
+    state.stage==="upload"||state.stage==="confirm"?getClientIntakeFiles():Promise.resolve(null),
+    state.stage==="review"?getClientResumeInputReview():Promise.resolve(null),
   ]);
-  const packageCode = state.packageCode;
-  const approved = await loadApprovedPackageCodes(packageCode);
+  // Normal review already has the prepared profile. Load the full career editor
+  // only for manual recovery; regional questions need canonical facts.
+  const manualRecovery=state.stage==="review"&&!review?.proposals.length&&!review?.staleExtraction;
+  const [career,skillLibrary]=await Promise.all([
+    manualRecovery||state.stage==="regional"||state.stage==="deferred"?getCurrentClientCareerProfile():Promise.resolve(null),
+    manualRecovery?getCurrentClientSkillLibrary():Promise.resolve([] as string[]),
+  ]);
+  const packageCode=state.packageCode;
+  const approved=state.approvedPackageCodes;
   const active = activeStep(state.stage);
   const completed = state.stage === "complete";
   const params = await searchParams;
@@ -127,6 +131,7 @@ export default async function OnboardingPage({ searchParams }: {
           <ClientResumeProposalForm key={review.reviewRevision} jobId={review.jobId} reviewRevision={review.reviewRevision} proposals={review.proposals} reviewOnlyEmployment={review.reviewOnlyEmployment} sourceFacts={review.sourceFacts} coverage={review.coverage}
             proposalStates={review.proposalStates} profile={review.profile}/>
         </div> : null}
+        {state.stage==="review"&&review?.proposals.length&&!career ? <details className="smart-onboarding-edit-details"><summary><strong>Need to add information?</strong><span>Optional</span></summary><Link href="/client/career-profile" className="type-button dashboard-text-link">Open full career editor</Link></details>:null}
         {career && <details className="smart-onboarding-edit-details">
           <summary><strong>Need to correct or add information?</strong><span>Open career editor</span></summary>
           <div className="smart-onboarding-editor-container">

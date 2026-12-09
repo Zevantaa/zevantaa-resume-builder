@@ -35,13 +35,15 @@ const proposal = {
 
 function setup() {
   const state = {
-    userId, linked: { profileId, userId }, calls: [], revalidated: null,
+    userId, linked: { profileId, userId }, calls: [], reads:[], revalidated: null,
     rows: {
       candidate_profiles: [{ id: profileId, existing_resume_file_id: sourceId, archived_at: null,
         full_name: "Fictional Candidate", primary_email: "fictional@example.test",
         mobile_number: "+91 90000 00000", whatsapp_number: null,
         linkedin_url: "https://www.linkedin.com/in/fictional-candidate",
-        current_location: "Pune, India", relocation_preference: "open", professional_summary: null }],
+        current_location: "Pune, India", relocation_preference: "open", professional_summary: null,
+        career_revision:5,gcc_photo_file_id:null,selected_package_code:"indian-domestic",regional_intake:{version:1},
+        profile_work_experiences:[],profile_education_entries:[],profile_skills:[],profile_certifications:[],profile_languages:[],profile_projects:[],additional_profile_sections:[] }],
       resume_processing_jobs: [{ id: jobId, candidate_profile_id: profileId, source_file_id: sourceId,
         status: "needs-input", structured_result: { engineVersion:"resume-engine-v2.1",reviewRevision:"fixture-review",proposals: [proposal] },
         readiness_findings: [{ code: "ambiguous-career-facts", message: "Review highlighted details." }] }],
@@ -49,11 +51,12 @@ function setup() {
   };
   state.db = {
     from(name) {
+      state.reads.push(name);
       const filters = [];
       return {
         select() { return this; },
         eq(key, value) { filters.push((row) => row[key] === value); return this; },
-        is(key, value) { filters.push((row) => row[key] === value); return this; },
+        is(key, value) { if(!key.includes("."))filters.push((row) => row[key] === value); return this; },
         maybeSingle: async () => ({ data: (state.rows[name] ?? []).find((row) => filters.every((filter) => filter(row))) ?? null, error: null }),
       };
     },
@@ -154,4 +157,17 @@ test("stale review revision is refused after reprocessing",async()=>{
  const state=setup();state.rows.resume_processing_jobs[0].structured_result.reviewRevision="new-revision";
  assert.equal((await confirmClientResumeProposalsAction({ok:false,message:""},proposalForm())).ok,false);
  assert.equal(state.calls.length,0);
+});
+
+test("prepared review uses one embedded profile read and one current-source job read",async()=>{
+ const state=setup();
+ const review=await getClientResumeInputReview();
+ assert.equal(review.profileRevision,5);
+ assert.deepEqual(state.reads,["candidate_profiles","resume_processing_jobs"]);
+});
+test("different highlights in a previously saved role remain a visible conflict, not a silent duplicate",async()=>{
+ const state=setup();
+ state.rows.candidate_profiles[0].profile_work_experiences.push({job_title:proposal.fields.jobTitle,employer_name:proposal.fields.employerName,location:"Pune",start_date:"2020-01",end_date:null,is_current_role:true,description:proposal.fields.description,highlights:["Earlier verified detail"]});
+ const review=await getClientResumeInputReview();
+ assert.equal(review.proposalStates[proposal.id],"conflict");
 });

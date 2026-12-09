@@ -99,7 +99,9 @@ export async function saveCurrentClientCareerProfile(validated: ValidatedCareer,
   if (error) throw new Error("Your career changes could not be saved. No partial update was accepted.");
   if (data === null) return "stale";
   if (!Number.isSafeInteger(data)) throw new Error("Your career changes could not be confirmed. Refresh and check the latest profile.");
-  const fresh = await loadStableSnapshot(linked.profileId);
-  if (!fresh || fresh.revision < data) throw new Error("Your save could not be confirmed. Refresh and check the latest profile.");
+  // The transaction has returned its committed revision. Verify only that
+  // version; the next render loads the updated canonical profile once.
+  const freshRevision=await readRevision(linked.profileId);
+  if(freshRevision===null||freshRevision<data)throw new Error("Your save could not be confirmed. Refresh and check the latest profile.");
   return "saved";
 }
