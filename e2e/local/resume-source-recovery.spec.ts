@@ -43,10 +43,21 @@ test("image-only source remains private, cannot be automatically confirmed, and 
   await page.getByLabel("Start date (YYYY or YYYY-MM, optional)").fill("2020");
   await page.getByLabel("End date (YYYY or YYYY-MM)").fill("2024");
   await page.getByRole("button",{name:"Save changes"}).click();
-  await expect(page.getByText("Saved",{exact:true})).toBeVisible({timeout:15000});
-  // Reload verifies persistence rather than only the editor's in-memory state.
+  // The successful save refreshes the server component and remounts the editor
+  // under a new career revision, so the ephemeral Saved message is not a durable signal.
+  const experienceCard=page.locator(".smart-onboarding-review-card").filter({has:page.getByText("Positions and employers",{exact:true})});
+  try { await expect(experienceCard.getByText("1 saved",{exact:true})).toBeVisible({timeout:20000}); }
+  catch { throw Error("Career record did not persist; feedback="+JSON.stringify((await page.locator("[role=alert],[role=status]").allTextContents()).slice(0,8))+"; card="+JSON.stringify(await experienceCard.allTextContents())); }
+  // Reload and inspect the actual saved field values before confirmation.
   await page.reload();
   await expect(page.getByRole("heading",{name:"Let's check your career details"})).toBeVisible();
+  await expect(experienceCard.getByText("1 saved",{exact:true})).toBeVisible();
+  await page.locator(".smart-onboarding-edit-details > summary").click();
+  await page.getByRole("navigation",{name:"Career editor sections"}).getByRole("button",{name:/Work Experience/}).click();
+  await expect(page.getByLabel("Job title",{exact:true})).toHaveValue("Fictional Analyst");
+  await expect(page.getByLabel("Employer",{exact:true})).toHaveValue("Fictional Company");
+  await expect(page.getByLabel("Start date (YYYY or YYYY-MM, optional)")).toHaveValue("2020");
+  await expect(page.getByLabel("End date (YYYY or YYYY-MM)")).toHaveValue("2024");
   await page.getByLabel("I reviewed my saved career profile and confirm its employment, education, or project facts are complete and accurate.").check();
   await page.getByRole("button",{name:"Confirm saved career profile"}).click();
   await expect(page.getByRole("heading",{name:"Just a few final preferences"})).toBeVisible({timeout:30000});
