@@ -14,6 +14,8 @@ function join(items:Glyph[]):string {
   return text.trim();
 }
 export function reconstructPdfPage(glyphs:Glyph[]):string {
+  // Guard malformed page geometry before running bounded gutter analysis.
+  if(glyphs.some(g=>!Number.isFinite(x(g))||!Number.isFinite(g.transform[5])||!Number.isFinite(g.width)||Math.abs(x(g))>100000||Math.abs(g.width)>100000))throw new RangeError("Invalid PDF geometry");
   const rows:Row[]=[];
   for(const g of glyphs.filter(g=>g.str.trim()).sort((a,b)=>b.transform[5]-a.transform[5]||x(a)-x(b))){
     const y=g.transform[5],last=rows.at(-1);
@@ -26,7 +28,9 @@ export function reconstructPdfPage(glyphs:Glyph[]):string {
     for(let i=1;i<items.length;i++){
       const a=right(items[i-1]),b=x(items[i]);
       if(b-a<30)continue;
-      for(let cut=Math.ceil((a+5)/5)*5;cut<=b-5;cut+=5)candidates.set(cut,(candidates.get(cut)??0)+1);
+      // Sample at most 128 coordinates per gap to keep pathological pages bounded.
+      const step=Math.max(5,Math.ceil((b-a)/640)*5);
+      for(let cut=Math.ceil((a+5)/5)*5;cut<=b-5;cut+=step)candidates.set(cut,(candidates.get(cut)??0)+1);
     }
   }
   // Paired section headings are strong evidence of independent columns even with staggered baselines.
@@ -43,12 +47,13 @@ export function reconstructPdfPage(glyphs:Glyph[]):string {
   // Staggered independent columns can have no shared baselines. Require a
   // heading on each side and a genuinely empty vertical gutter in the body.
   if(!anchor){
-    const marks=rows.flatMap((row,index)=>row.items.filter(g=>heading(g.str.trim())).map(g=>({g,index})));
+    const marks=rows.flatMap((row,index)=>row.items.filter(g=>heading(g.str.trim())).map(g=>({g,index}))).slice(0,24);
     const choices:{index:number;cut:number;support:number}[]=[];
     for(const a of marks)for(const b of marks){
       if(x(b.g)-right(a.g)<18||x(b.g)-x(a.g)<100)continue;
       const start=Math.min(a.index,b.index);
-      for(let c=Math.ceil((right(a.g)+5)/5)*5;c<=x(b.g)-5;c+=5){
+      const step=Math.max(5,Math.ceil((x(b.g)-right(a.g))/320)*5);
+      for(let c=Math.ceil((right(a.g)+5)/5)*5;c<=x(b.g)-5;c+=step){
         const body=rows.slice(start),left=body.filter(r=>r.items.some(g=>right(g)<=c)),rightRows=body.filter(r=>r.items.some(g=>x(g)>=c));
         const crossing=body.filter(r=>r.items.some(g=>x(g)<c&&right(g)>c));
         if(left.length<6||rightRows.length<6||crossing.length>Math.floor(body.length*.03))continue;

@@ -2,7 +2,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireApplicationRole } from "@/features/authentication/authorization";
-import { HELP_CATEGORIES } from "./help-catalog";
 import {
   saveAdminKnowledgeArticle,recordClientHelpFeedback,createClientHelpRequest,
   resolveAdminHelpRequest,

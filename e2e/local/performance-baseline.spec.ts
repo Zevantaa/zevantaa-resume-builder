@@ -59,7 +59,9 @@ test("record isolated admin client directory navigation baseline",async({browser
       expect(response?.ok()).toBe(true);
       await expect(page.locator("h1").first()).toBeVisible({timeout:30000});
       const elapsed=Date.now()-started;
-      if(path==="/admin" || path==="/admin/clients") {
+      if(path==="/admin") {
+        await expect(page.getByRole("heading",{name:"Client snapshot"})).toBeVisible({timeout:30000});
+      } else if(path==="/admin/clients") {
         await expect(page.locator("#admin-directory-heading")).toBeVisible({timeout:30000});
       }
       const useful=Date.now()-started;
@@ -111,11 +113,13 @@ test("admin mobile workspace stays within the viewport for directory, Studio and
       const started=Date.now();
       await page.goto(APP+path,{waitUntil:"domcontentloaded",timeout:30000});
       await expect(page.locator("h1").first()).toBeVisible({timeout:30000});
-      if(path==="/admin"||path==="/admin/clients") {
+      if(path==="/admin") {
+        await expect(page.getByRole("heading",{name:"Client snapshot"})).toBeVisible({timeout:30000});
+      } else if(path==="/admin/clients") {
         await expect(page.locator("#admin-directory-heading")).toBeVisible({timeout:30000});
       }
       if(path==="/admin/templates") {
-        await expect(page.getByRole("heading",{name:"Document template versions"})).toBeVisible({timeout:30000});
+        await expect(page.getByRole("heading",{name:"Template Studio"})).toBeVisible({timeout:30000});
       }
       const size=await page.evaluate(()=>({
         pageWidth:document.documentElement.scrollWidth,

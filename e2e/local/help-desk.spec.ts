@@ -22,19 +22,19 @@ test("Client finds human-approved help, submits a request and receives a human a
     await expect(client).toHaveURL(APP+"/client",{timeout:30000});
     await client.goto(APP+"/client/help");
     await expect(client.getByRole("heading",{name:"How can we help?"})).toBeVisible();
-    await client.locator('input[name="q"]').fill("skip regional questions");
-    await client.getByRole("button",{name:"Search help"}).click();
-    await expect(client.getByText("Can I skip regional questions and finish them later?")).toBeVisible();
-    await client.getByRole("link",{name:"Read answer"}).first().click();
+    await client.locator("#help-query").fill("skip regional questions");
+    await client.getByRole("button",{name:/Can I skip regional questions and finish them later/}).click();
     await expect(client.getByRole("heading",{name:"Can I skip regional questions and finish them later?"})).toBeVisible();
-    await client.getByRole("button",{name:"This helped"}).click();
-    await expect(client.getByText(/Thanks for your feedback/)).toBeVisible();
+    await client.getByRole("button",{name:"Yes, helpful"}).click();
+    await expect(client.getByText(/Thank you. Your feedback/)).toBeVisible();
     await client.goto(APP+"/client/help");
+    await client.getByRole("button",{name:"Contact support",exact:true}).click();
     await client.locator('input[name="subject"]').fill(question);
     await client.locator('textarea[name="description"]').fill(
       "The resume preview is not ready. I need help understanding which steps are missing.");
-    await client.getByRole("button",{name:"Submit support request"}).click();
-    await expect(client.getByText("Your support request was submitted.")).toBeVisible();
+    await client.getByRole("button",{name:"Send support request"}).click();
+    await expect(client.getByText("Request submitted. View its progress in My requests.")).toBeVisible();
+    await client.getByRole("button",{name:/My requests/}).click();
     await expect(client.getByText(question)).toBeVisible();
 
     const admin=await adminContext.newPage();
@@ -52,6 +52,7 @@ test("Client finds human-approved help, submits a request and receives a human a
     await ticket.getByRole("button",{name:"Save response and status"}).click();
     await expect(admin.getByText("Support request updated.")).toBeVisible();
     await client.reload();
+    await client.getByRole("button",{name:/My requests/}).click();
     await expect(client.getByText(/Please open My Documents and check the status/)).toBeVisible();
     await admin.goto(APP+"/admin/knowledge");
     await expect(admin.getByRole("heading",{name:"Knowledge Desk"})).toBeVisible();
@@ -78,12 +79,14 @@ test("Admin-added knowledge is not visible until explicitly published",async({br
       "First review your account information, then open the relevant help topic. Fictional test only.");
     await admin.locator('input[name="keywords"]').fill("synthetic-help-route,local-only");
     await admin.getByRole("button",{name:"Save as draft"}).click();
+    await expect(admin).toHaveURL(/result=saved/,{timeout:15000});
     await expect(admin.getByText("Knowledge version saved.")).toBeVisible();
     await admin.goto(APP+"/admin/knowledge");
     const row=admin.locator(".client-outcome-document-list article").filter({hasText:unique});
     await expect(row).toContainText("draft");
     await row.getByRole("link",{name:"Edit / review"}).click();
     await admin.getByRole("button",{name:"Publish approved answer"}).click();
+    await expect(admin).toHaveURL(/result=saved/,{timeout:15000});
     await expect(admin.getByText("Knowledge version saved.")).toBeVisible();
     await admin.goto(APP+"/admin/knowledge");
     await expect(admin.locator(".client-outcome-document-list article").filter({hasText:unique}))
