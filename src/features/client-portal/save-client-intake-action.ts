@@ -5,6 +5,7 @@ import { processResumeProcessingJobs } from "@/features/document-generation/resu
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 
+import { resolveLinkedClientProfile } from "./contact-profile-service";
 import { saveClientIntake } from "./client-intake-service";
 import type { IntakeActionState } from "./client-intake-types";
 import { IntakeFileValidationError, validateIntakeFileMetadata } from "./intake-file-validation";
@@ -76,7 +77,7 @@ export async function saveClientIntakeAction(
     }
     if (resume) {
       after(async () => {
-        try { await processResumeProcessingJobs(1); }
+        try { const linked=await resolveLinkedClientProfile(); if(linked)await processResumeProcessingJobs(1,linked.profileId); }
         catch { /* The durable job remains available for the scheduled worker. */ }
       });
     }

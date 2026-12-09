@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { InlineAlert, SectionCard } from "@/components/ui";
-import { ClientCanonicalProfileConfirmation, ClientResumeProposalForm, SourceReviewPanel } from "@/features/client-portal/client-resume-input-forms";
+import { ClientCanonicalProfileConfirmation, ClientResumeProposalForm, SourceReviewPanel, RefreshResumeReview } from "@/features/client-portal/client-resume-input-forms";
 import { getClientResumeInputReview } from "@/features/client-portal/client-resume-input-service";
 
 export const dynamic = "force-dynamic";
@@ -19,13 +19,14 @@ export default async function ClientResumeInputPage() {
         {review.findings.map((finding) => <InlineAlert key={finding.code} variant="warning">{finding.message}</InlineAlert>)}
       </SectionCard>
       <SourceReviewPanel sourceFileId={review.sourceFileId} coverage={review.coverage}/>
+      <RefreshResumeReview key={review.jobId+review.reviewRevision} jobId={review.jobId} sourceFileId={review.sourceFileId} reviewRevision={review.reviewRevision} stale={review.staleExtraction}/>
       {review.proposals.length > 0 && <SectionCard title="Supported extracted details" description="Choose and correct only entries you recognize.">
-        <ClientResumeProposalForm jobId={review.jobId} proposals={review.proposals} reviewOnlyEmployment={review.reviewOnlyEmployment} sourceFacts={review.sourceFacts} coverage={review.coverage} proposalStates={review.proposalStates} profile={review.profile} />
+        <ClientResumeProposalForm key={review.reviewRevision} jobId={review.jobId} reviewRevision={review.reviewRevision} proposals={review.proposals} reviewOnlyEmployment={review.reviewOnlyEmployment} sourceFacts={review.sourceFacts} coverage={review.coverage} proposalStates={review.proposalStates} profile={review.profile} />
       </SectionCard>}
       <SectionCard title="Use your saved structured profile" description="Use this when you entered or corrected the facts in the full career editor.">
         <p className="type-body">First update your career profile, then return here and confirm it. At least one verified employment, education, or project entry is required.</p>
         <Link className="type-button dashboard-primary-link" href="/client/career-profile">Update Career Profile</Link>
-        <ClientCanonicalProfileConfirmation jobId={review.jobId} coverage={review.coverage} />
+        {!review.staleExtraction&&<ClientCanonicalProfileConfirmation jobId={review.jobId} reviewRevision={review.reviewRevision} coverage={review.coverage} />}
       </SectionCard>
     </>}
     <Link className="type-button dashboard-text-link" href="/client">Return to overview</Link>

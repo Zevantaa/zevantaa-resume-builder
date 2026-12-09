@@ -213,7 +213,7 @@ export function DashboardShell({ children, navigation, portal, logoSrc = "/brand
                   href={item.href}
                   title={item.label}
                   aria-label={item.label}
-                  prefetch={portal === "client" && item.href === "/client/documents"}
+                  prefetch={["/client","/client/documents","/client/career-profile","/admin","/admin/clients"].includes(item.href) ? true : undefined}
                   onClick={(event) => {
                     beginNavigation(event, item.href);
                     setMenuOpen(false);

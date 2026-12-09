@@ -7,11 +7,23 @@ import { useRouter } from "next/navigation";
 export function OnboardingProcessingStatus() {
   const router = useRouter();
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, 12_000);
-    return () => window.clearInterval(timer);
-  }, [router]);
+    let stopped=false,timer:number|undefined;
+    const check=async()=>{
+      if(stopped)return;
+      if(document.visibilityState==="visible"){
+        try{
+          const response=await fetch("/client/resume-input/status",{cache:"no-store"});
+          if(response.ok){
+            const data=await response.json();
+            if(!stopped&&data.ready===true){router.refresh();return;}
+          }
+        }catch{/* wait for next lightweight check */}
+      }
+      if(!stopped)timer=window.setTimeout(check,2500);
+    };
+    timer=window.setTimeout(check,1000);
+    return()=>{stopped=true;if(timer!==undefined)window.clearTimeout(timer);};
+  },[router]);
   return <div className="smart-onboarding-processing" role="status" aria-live="polite">
     <div className="smart-onboarding-spinner" aria-hidden="true"/>
     <h3 className="type-heading-3">We’re preparing your career details</h3>
