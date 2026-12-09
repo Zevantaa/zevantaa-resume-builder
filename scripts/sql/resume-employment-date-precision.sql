@@ -1,4 +1,4 @@
--- Local-only preparation template. Generate a migration with the Supabase CLI.
+-- Source-faithful employment year/month precision; apply only through authorized migration workflow.
 -- Existing role checks, ownership checks, grants and confirmation transaction are preserved.
 begin;
 alter table public.profile_work_experiences drop constraint profile_work_experiences_months_check;

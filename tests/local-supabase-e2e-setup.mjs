@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { randomUUID, createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { pdfFixture } from "./fixtures/extraction-fixtures.mjs";
 
 assert.equal(process.env.ZEVANTAA_LOCAL_E2E, "1");
 assert.ok(!process.env.SUPABASE_ACCESS_TOKEN && !process.env.SUPABASE_DB_PASSWORD,
@@ -224,6 +225,36 @@ assert.ifError(deferredJobCount.error);
 assert.equal(deferredJobCount.count,0,"Regional skip fixture must not pre-enqueue documents");
 console.log("PASS: regional-deferral fixture has a reviewed source and no confirmed outputs");
 
+
+// Separate real local Auth fixture for scan recovery. A real image-only PDF is
+// stored under the same private object convention as actual intake uploads.
+const scanProfileId=randomUUID(),scanSourceId=randomUUID();
+const scanEmail=`zevantaa-e2e-scan-${suffix}@example.invalid`,scanPassword=`ZevantaaScan-${randomUUID()}`;
+const scanAccount=await db.auth.admin.createUser({email:scanEmail,password:scanPassword,email_confirm:true,app_metadata:{must_change_password:false}});
+assert.ifError(scanAccount.error);
+const scanUserId=scanAccount.data.user?.id;assert.ok(scanUserId);
+assert.ifError((await db.from("candidate_profiles").insert({
+ id:scanProfileId,full_name:"Fictional Scan Candidate",primary_email:scanEmail,mobile_number:"+910000000003",current_location:"Fictional City",
+ relocation_preference:"not-specified",selected_package_code:packageCode,target_markets:["indian-domestic"],regional_intake:{version:1},
+})).error);
+assert.ifError((await db.from("user_roles").insert({user_id:scanUserId,role_code:"client",candidate_profile_id:scanProfileId,account_status:"active"})).error);
+const scanBytes=pdfFixture([""],{imageOnly:true});
+const scanKey=`${scanProfileId}/source-resume/${scanSourceId}.pdf`;
+assert.ifError((await db.storage.from("candidate-intake-private").upload(scanKey,scanBytes,{contentType:"application/pdf",upsert:false})).error);
+assert.ifError((await db.from("file_records").insert({
+ id:scanSourceId,candidate_profile_id:scanProfileId,purpose:"source-resume",original_file_name:"fictional-scan.pdf",stored_file_name:scanSourceId+".pdf",
+ mime_type:"application/pdf",file_extension:"pdf",size_bytes:scanBytes.length,content_sha256:createHash("sha256").update(scanBytes).digest("hex"),
+ storage_bucket_name:"candidate-intake-private",storage_object_key:scanKey,access_level:"private",status:"available",version_number:1,uploaded_at:new Date().toISOString(),
+})).error);
+assert.ifError((await db.from("candidate_profiles").update({existing_resume_file_id:scanSourceId}).eq("id",scanProfileId)).error);
+// Explicit needs-input state mirrors the real extraction test for image-only PDFs.
+// The binary extraction and assessment transitions are covered by worker tests.
+assert.ifError((await db.from("resume_processing_jobs").update({status:"needs-input",completed_at:new Date().toISOString(),extractor:"pdfjs-dist",
+ structured_result:{schemaVersion:1,sourceFileId:scanSourceId,pageCount:1,autoAcceptable:false,proposals:[],parserWarnings:[],extractionWarnings:[{code:"low-text-page",message:"Page 1 has little extractable text."}]},
+ readiness_findings:[{code:"source-unreadable",message:"This PDF has insufficient readable text and may be a scan. Enter the career details manually."}],
+}).eq("candidate_profile_id",scanProfileId).eq("source_file_id",scanSourceId)).error);
+console.log("PASS: private image-only PDF recovery fixture created");
+
 mkdirSync("output",{recursive:true});
 writeFileSync("output/local-e2e-credentials.env", [
   `email=${email}`,`temporary=${tempPassword}`,`permanent=${newPassword}`,
@@ -232,5 +263,6 @@ writeFileSync("output/local-e2e-credentials.env", [
   `deliveryUserId=${deliveryUserId}`,`deliveryProfileId=${deliveryId}`,
   `deliveryEmail=${deliveryEmail}`,`deliveryPassword=${deliveryPassword}`,
   `deferredEmail=${deferredEmail}`,`deferredPassword=${deferredPassword}`,
+  `scanEmail=${scanEmail}`,`scanPassword=${scanPassword}`,`scanSourceId=${scanSourceId}`,`scanSha256=${createHash("sha256").update(scanBytes).digest("hex")}`,`deferredSourceId=${deferredSourceId}`,
 ].join("\n"),{mode:0o600});
 console.log("PASS: synthetic client profile, linked Auth user and temporary password flag created locally");
