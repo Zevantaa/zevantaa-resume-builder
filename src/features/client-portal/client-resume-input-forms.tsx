@@ -13,6 +13,7 @@ import { confirmCanonicalResumeProfileAction, confirmClientResumeProposalsAction
   type ClientResumeInputState } from "./confirm-client-resume-input-action";
 
 import { reprocessClientResumeAction } from "./reprocess-client-resume-action";
+import { defaultReviewSelection } from "./resume-review-defaults";
 
 const initial: ClientResumeInputState = { ok: false, message: "" };
 
@@ -30,27 +31,39 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, proposals, pro
 }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(confirmClientResumeProposalsAction, initial);
-  const [selected,setSelected]=useState<Record<string,boolean>>({});
+  const defaults=defaultReviewSelection(proposals,proposalStates);
+  const [selected,setSelected]=useState<Record<string,boolean>>(()=>defaults);
+  const [mergeMode,setMergeMode]=useState(false);
+  const [mergeSelection,setMergeSelection]=useState<Record<string,boolean>>({});
   const [skillValues,setSkillValues]=useState<Record<string,string>>(()=>Object.fromEntries(proposals.filter(p=>p.section==="skills").map(p=>[p.id,p.fields.name])));
   const [identity,setIdentity]=useState({fullName:profile.fullName,mobileNumber:profile.mobileNumber,currentLocation:profile.currentLocation,linkedinUrl:profile.linkedinUrl});
   const [mergeNotice,setMergeNotice]=useState("");
   const groups=Object.entries({summary:"Professional summary",employment:"Work experience",education:"Education",skills:"Professional skills",certifications:"Certifications",languages:"Languages",projects:"Projects",additional:"Additional information"}).map(([section,title])=>({section,title,entries:proposals.filter(p=>p.section===section)})).filter(g=>g.entries.length);
-  const toggleGroup=(entries:ResumeReviewProposal[],value:boolean)=>setSelected(old=>({...old,...Object.fromEntries(entries.filter(p=>proposalStates[p.id]!=="already-saved"&&(!value||(!p.id.startsWith("correction:")&&proposalStates[p.id]!=="conflict"))).map(p=>[p.id,value]))}));
+  const includedCount=proposals.filter(p=>selected[p.id]).length;
+  const exceptionCount=proposals.filter(p=>proposalStates[p.id]!=="already-saved"&&!defaults[p.id]).length;
+  const savedCount=proposals.filter(p=>proposalStates[p.id]==="already-saved").length;
+  const toggleGroup=(entries:ResumeReviewProposal[],value:boolean)=>setSelected(old=>({...old,...Object.fromEntries(entries.filter(p=>proposalStates[p.id]!=="already-saved"&&(!value||defaults[p.id])).map(p=>[p.id,value]))}));
   const mergeSkills=()=>{
-    const items=proposals.filter(p=>p.section==="skills"&&selected[p.id]&&proposalStates[p.id]!=="already-saved");
+    const items=proposals.filter(p=>p.section==="skills"&&selected[p.id]&&mergeSelection[p.id]&&proposalStates[p.id]!=="already-saved");
     if(items.length<2)return;
     const merged=items.map(p=>skillValues[p.id]?.trim()).filter(Boolean).join(" ").replace(/\s+/gu," ");
     if(!merged||merged.length>200){setMergeNotice("Merged skill must contain 1–200 characters.");return;}
     setSkillValues(old=>({...old,[items[0].id]:merged}));
     setSelected(old=>({...old,...Object.fromEntries(items.map((p,i)=>[p.id,i===0]))}));
-    setMergeNotice("Selected phrases merged into the first entry. The remaining fragments are deselected; check the combined wording before confirming.");
+    setMergeSelection({});setMergeMode(false);
+    setMergeNotice("Selected phrases combined into one included skill. The other fragments have been excluded.");
   };
   useEffect(() => { if (state.ok) router.refresh(); }, [router, state.ok]);
   return <form action={action} className="dashboard-section">
     <input type="hidden" name="jobId" value={jobId} />
     <input type="hidden" name="reviewRevision" value={reviewRevision}/>
     {state.message && <InlineAlert variant={state.ok ? "success" : "error"}>{state.message}</InlineAlert>}
-    <p className="type-body text-text-muted">Select only facts you recognize and correct any highlighted value. Unselected entries are ignored; no fact is invented.</p>
+    <div className="quick-review-intro">
+      <div><strong>Your resume details are ready</strong><p className="type-supporting">We have included all supported information for you. Only make changes if something is incorrect or you want to leave it out.</p></div>
+      <div className="quick-review-counts"><strong>{includedCount} included</strong>{savedCount>0&&<span>{savedCount} already saved</span>}{exceptionCount>0&&<span>{exceptionCount} need attention</span>}</div>
+    </div>
+    <details className="smart-onboarding-proposal quick-review-contact">
+      <summary><div><strong>Personal and contact details</strong><small>{identity.fullName} · {identity.currentLocation} · {identity.mobileNumber}</small></div><span>Edit details</span></summary>
     <fieldset className="resume-review-entry">
       <legend className="type-heading-4">Personal and contact details</legend>
       <p className="type-supporting text-text-muted">Confirm the details used across every document. Your sign-in email is shown read-only; contact Zevantaa support to change the Auth-linked address.</p>
@@ -68,13 +81,13 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, proposals, pro
       <div className="client-outcome-actions">
         {([["fullName","fullName","name"],["mobileNumber","phone","phone number"],["currentLocation","location","location"],["linkedinUrl","profileUrl","LinkedIn address"]] as const).flatMap(([field,kind,label])=>sourceFacts.filter(f=>f.field===kind&&f.value!==identity[field]&&(field!=="linkedinUrl"||/^https:\/\/([a-z0-9-]+\.)?linkedin\.com\//iu.test(f.value))).slice(0,3).map(f=><button className="type-button dashboard-text-link" key={field+f.value} type="button" onClick={()=>setIdentity(old=>({...old,[field]:f.value}))}>Use resume {label}: {f.value}</button>))}
       </div>
-    </fieldset>
+    </fieldset></details>
     {sourceFacts.length>0 && <details className="smart-onboarding-proposal">
       <summary><strong>Additional information found in your resume</strong><span>Review source facts</span></summary>
       <p className="type-supporting text-text-muted">These are source suggestions only. Account email and existing profile details remain unchanged. Add verified education or certification details in the career profile if an institution or issuer is missing.</p>
       <dl className="resume-review-fields">{sourceFacts.map((fact,index)=><div key={index}><dt className="type-label">{fact.field.replace(/([A-Z])/g," $1")}</dt><dd>{fact.value}</dd><dd className="type-supporting text-text-muted">Source line {fact.sourceLines.join(", ")}</dd></div>)}</dl>
     </details>}
-    {reviewOnlyEmployment.length>0 && <fieldset className="resume-review-entry">
+    {reviewOnlyEmployment.length>0 && <details className="smart-onboarding-proposal"><summary><strong>Original dates needing clarification</strong><span>View source</span></summary><fieldset className="resume-review-entry">
       <legend className="type-heading-4">Employment information requiring review</legend>
       <InlineAlert variant="warning">These entries retain the dates as supplied. Correct conflicting or invalid dates in the editable entries below, or use the career profile. A year alone is valid when the month is unknown.</InlineAlert>
       {reviewOnlyEmployment.map((entry,index)=><details className="smart-onboarding-proposal" key={index}>
@@ -82,41 +95,68 @@ export function ClientResumeProposalForm({ jobId, reviewRevision, proposals, pro
         <p className="type-supporting text-text-muted">Source lines: {entry.sourceLines.join(", ")} · {entry.reviewReasons.includes("chronology-conflict")?"Conflicting source dates":entry.reviewReasons.includes("ambiguous-date")?"Abbreviated or unsupported source date — verify the exact year and month":"Date requires review"}</p>
         {entry.fields.highlights && <ul>{entry.fields.highlights.split("\n").filter(Boolean).map((line,i)=><li key={i}>{line}</li>)}</ul>}
       </details>)}
-    </fieldset>}
-    {groups.map(group=><fieldset className="resume-review-entry layout-stack" key={group.section}>
-      <legend className="type-heading-3">{group.title} · {group.entries.length}</legend>
-      <div className="client-outcome-actions">
-        <button type="button" className="type-button dashboard-text-link" onClick={()=>toggleGroup(group.entries,true)}>Select clear entries</button>
-        <button type="button" className="type-button dashboard-text-link" onClick={()=>toggleGroup(group.entries,false)}>Clear selection</button>
-        {group.section==="skills"&&<button type="button" className="type-button dashboard-text-link" disabled={group.entries.filter(p=>selected[p.id]).length<2} onClick={mergeSkills}>Merge selected skills</button>}
-        <span className="type-supporting">{group.entries.filter(p=>selected[p.id]).length} selected</span>
+    </fieldset></details>}
+    {groups.map(group=><fieldset className="resume-review-entry quick-review-group" key={group.section}>
+      <legend className="type-heading-3">{group.title}</legend>
+      <div className="quick-review-group-bar">
+        <span className="type-supporting">{group.entries.filter(p=>selected[p.id]).length} included · {group.entries.filter(p=>proposalStates[p.id]==="already-saved").length} already saved</span>
+        <div className="client-outcome-actions">
+          <button type="button" className="type-button dashboard-text-link" onClick={()=>toggleGroup(group.entries,true)}>Include all clear entries</button>
+          <button type="button" className="type-button dashboard-text-link" onClick={()=>toggleGroup(group.entries,false)}>Exclude all new entries</button>
+          {group.section==="skills"&&<button type="button" className="type-button dashboard-text-link" onClick={()=>{setMergeMode(v=>!v);setMergeSelection({});}}>{mergeMode?"Cancel combine":"Combine skills"}</button>}
+        </div>
       </div>
       {group.section==="skills"?<>
-        <p className="type-supporting text-text-muted">Edit complete skill phrases, deselect unwanted items, or select fragments and merge them. Add new skills using the career editor.</p>
-        <div className="resume-review-fields">
-          {group.entries.map(p=><div key={p.id} className="layout-stack">
-            <label className="type-label"><input type="checkbox" name={"accept:"+p.id} checked={!!selected[p.id]} disabled={proposalStates[p.id]==="already-saved"} onChange={e=>setSelected(old=>({...old,[p.id]:e.target.checked}))}/> {proposalStates[p.id]==="already-saved"?"Already saved":"Include skill"}</label>
-            <input aria-label={"Skill: "+p.fields.name} className="form-control" name={"field:"+p.id+":name"} value={skillValues[p.id]??""} maxLength={200} disabled={proposalStates[p.id]==="already-saved"} onChange={e=>setSkillValues(old=>({...old,[p.id]:e.target.value}))}/>
-          </div>)}
+        {mergeMode&&<div className="quick-review-group-bar"><p className="type-supporting">Choose only the fragments you want to combine into one skill.</p><button type="button" className="type-button dashboard-primary-link" disabled={group.entries.filter(p=>selected[p.id]&&mergeSelection[p.id]).length<2} onClick={mergeSkills}>Combine chosen fragments</button></div>}
+        <div className="quick-review-skill-grid">
+          {group.entries.map(p=>{
+            const saved=proposalStates[p.id]==="already-saved",included=!!selected[p.id];
+            return <div className="quick-review-item" data-included={included||saved} key={p.id}>
+              <input type="hidden" name={"accept:"+p.id} value={included&&!saved?"on":"off"}/>
+              <div className="quick-review-item-heading">
+                <strong>{skillValues[p.id]}</strong>
+                {saved?<small>Already saved</small>:<button type="button" className="type-button dashboard-text-link" aria-label={(included?"Exclude ":"Include ")+p.fields.name} onClick={()=>setSelected(old=>({...old,[p.id]:!included}))}>{included?"Exclude":"Include"}</button>}
+              </div>
+              {!saved&&<details><summary>Edit skill</summary><input aria-label={"Skill: "+p.fields.name} className="form-control" name={"field:"+p.id+":name"} value={skillValues[p.id]??""} maxLength={200} onChange={e=>setSkillValues(old=>({...old,[p.id]:e.target.value}))}/></details>}
+              {mergeMode&&included&&!saved&&<label className="type-label"><input type="checkbox" checked={!!mergeSelection[p.id]} onChange={e=>setMergeSelection(old=>({...old,[p.id]:e.target.checked}))}/> Combine this skill</label>}
+            </div>;
+          })}
         </div>
         {mergeNotice&&<p role="status" className="type-supporting">{mergeNotice}</p>}
-        <a className="type-button dashboard-text-link" href="/client/career-profile">Add missing skills in Career Profile</a>
-      </>:group.entries.map(proposal=><div key={proposal.id} className="resume-review-entry layout-stack">
-        <strong>{proposal.fields.jobTitle||proposal.fields.qualification||proposal.fields.name||proposal.fields.heading||"Professional summary"}{proposal.fields.employerName?" — "+proposal.fields.employerName:""}</strong>
-        {proposal.id.startsWith("correction:")&&<InlineAlert variant="warning">Verify the missing or conflicting source details before selecting this entry.</InlineAlert>}
-        {proposalStates[proposal.id]==="conflict"&&<InlineAlert variant="warning">Compare this with previously confirmed profile information before adding it.</InlineAlert>}
-        {proposalStates[proposal.id]==="already-saved"&&<InlineAlert variant="information">Already saved; this entry will not be duplicated.</InlineAlert>}
-        <label className="type-label"><input type="checkbox" name={"accept:"+proposal.id} checked={!!selected[proposal.id]} disabled={proposalStates[proposal.id]==="already-saved"} onChange={e=>setSelected(old=>({...old,[proposal.id]:e.target.checked}))}/> Include this entry</label>
-        <div className="resume-review-fields">{Object.entries(proposal.fields).map(([key,value])=><label className="form-field" key={key}>
-          <span className="type-label form-label">{key.replace(/([A-Z])/g," $1")}</span>
-          {["text","description","highlights"].includes(key)?<textarea className="form-control form-textarea" name={"field:"+proposal.id+":"+key} defaultValue={value} maxLength={5000}/>:key==="isCurrentRole"?<select className="form-control" name={"field:"+proposal.id+":"+key} defaultValue={value}><option value="false">No</option><option value="true">Yes</option></select>:<input className="form-control" name={"field:"+proposal.id+":"+key} defaultValue={value} maxLength={5000}/>}
-        </label>)}</div>
-        <details><summary className="type-supporting text-text-muted">Source evidence</summary><p className="type-supporting">Extracted source line(s): {proposal.sourceLines.join(", ")}</p></details>
-      </div>)}
+      </>:group.entries.map(proposal=>{
+        const saved=proposalStates[proposal.id]==="already-saved",included=!!selected[proposal.id],needsAttention=!defaults[proposal.id]&&!saved;
+        const f=proposal.fields;
+        const label=f.jobTitle||f.qualification||f.name||f.heading||"Professional summary";
+        const secondary=[f.employerName||f.institutionName||f.issuingOrganization,f.startDate&&[f.startDate,f.isCurrentRole==="true"?"Present":f.endDate].filter(Boolean).join(" – "),f.completionYear||f.issueYear||f.proficiency].filter(Boolean).join(" · ");
+        return <div key={proposal.id} className="quick-review-item" data-included={included||saved}>
+          <input type="hidden" name={"accept:"+proposal.id} value={included&&!saved?"on":"off"}/>
+          <div className="quick-review-item-heading">
+            <div><strong>{label}</strong>{secondary&&<p className="type-supporting">{secondary}</p>}</div>
+            {saved?<small>Already saved</small>:<button type="button" className="type-button dashboard-text-link" aria-label={(included?"Exclude ":"Include ")+label} onClick={()=>setSelected(old=>({...old,[proposal.id]:!included}))}>{included?"Exclude":"Include"}</button>}
+          </div>
+          {needsAttention&&<p className="type-supporting quick-review-attention">{proposalStates[proposal.id]==="conflict"?"Compare with previously confirmed information before including this entry.":"Needs clarification. Edit the missing or conflicting details before including it."}</p>}
+          {f.text&&<p className="quick-review-preview-text">{f.text}</p>}
+          {f.description&&<p className="quick-review-preview-text">{f.description}</p>}
+          {f.highlights&&<ul className="quick-review-highlights">{f.highlights.split("\n").filter(Boolean).map((line,i)=><li key={i}>{line}</li>)}</ul>}
+          {!saved&&<details className="quick-review-edit">
+            <summary>{needsAttention?"Correct details":"Edit details"}</summary>
+            <div className="resume-review-fields">{Object.entries(f).map(([key,value])=><label className="form-field" key={key}>
+              <span className="type-label form-label">{key.replace(/([A-Z])/g," $1")}</span>
+              {["text","description","highlights"].includes(key)?<textarea className="form-control form-textarea" name={"field:"+proposal.id+":"+key} defaultValue={value} maxLength={5000}/>:key==="isCurrentRole"?<select className="form-control" name={"field:"+proposal.id+":"+key} defaultValue={value}><option value="false">No</option><option value="true">Yes</option></select>:<input className="form-control" name={"field:"+proposal.id+":"+key} defaultValue={value} maxLength={5000}/>}
+            </label>)}</div>
+            <details><summary className="type-supporting text-text-muted">Source evidence</summary><p className="type-supporting">Extracted source line(s): {proposal.sourceLines.join(", ")}</p></details>
+          </details>}
+        </div>;
+      })}
     </fieldset>)}
-    <CoverageAcknowledgement coverage={coverage}/>
-    <label className="type-body"><input type="checkbox" name="confirmReview" value="yes" required /> I checked the selected details and confirm they are accurate.</label>
-    <button className="auth-submit type-button" type="submit" disabled={pending}>{pending ? "Saving..." : "Save confirmed details"}</button>
+    <p className="type-supporting">Missing something? <a className="dashboard-text-link" href="/client/career-profile">Add or correct career information</a> or contact Zevantaa for help.</p>
+    <div className="quick-review-finish">
+      {coverage?.unresolvedLines? <p className="type-supporting">Some original content needs a closer look. You can add missing relevant facts, or continue with the included information and ask Zevantaa for help. Unmapped content will not be added automatically.</p>:null}
+      <input type="hidden" name="confirmReview" value="yes"/>
+      {coverage?.unresolvedLines? <input type="hidden" name="confirmCoverage" value="yes"/>:null}
+      <p className="type-supporting">By continuing, you confirm the included information is accurate and choose to omit anything excluded or unresolved.</p>
+      <button className="auth-submit type-button" type="submit" disabled={pending||includedCount===0}>{pending?"Saving your details…":"Confirm & continue"}</button>
+    </div>
   </form>;
 }
 

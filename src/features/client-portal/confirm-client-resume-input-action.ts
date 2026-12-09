@@ -22,7 +22,7 @@ export async function confirmClientResumeProposalsAction(
   if (formData.get("confirmReview") !== "yes") return { ok: false, message: "Explicit confirmation is required." };
   if ((review.coverage?.unresolvedLines??0)>0 && formData.get("confirmCoverage")!=="yes") return {ok:false,message:"Review the unmapped source content before confirming."};
   const approved = reviewedEntries(formData, review.proposals);
-  if (!approved?.length) return { ok: false, message: "Select at least one supported entry and check its values." };
+  if (!approved?.length) return { ok: false, message: "Some included details need correction, or no new details are included. Edit or exclude the affected entries, or use your saved profile." };
   if(approved.some(p=>review.proposalStates[p.id]==="already-saved"))return {ok:false,message:"An entry is already saved. Reload the review to avoid duplicates."};
   const profilePatch = {
     fullName: String(formData.get("profile:fullName") ?? "").trim(),

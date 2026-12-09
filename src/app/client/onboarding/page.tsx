@@ -101,8 +101,8 @@ export default async function OnboardingPage({ searchParams }: {
 
       {state.stage === "review" && <div className="smart-onboarding-content">
         <div className="smart-onboarding-success-note"><span aria-hidden="true">✓</span>
-          Your resume has been uploaded. Check the details before continuing.</div>
-        {career && <div className="smart-onboarding-review-grid">
+          Your resume has been uploaded. We have prepared the details we can recover; only change what needs correcting.</div>
+        {career && !review?.proposals.length && <div className="smart-onboarding-review-grid">
           {([
             ["Work experience", career.profile.workExperience.length, "Positions and employers"],
             ["Education", career.profile.education.length, "Institutions and qualifications"],
@@ -117,15 +117,13 @@ export default async function OnboardingPage({ searchParams }: {
             <span className="smart-onboarding-review-count">{count} saved</span>
           </div>)}
         </div>}
-        {review?.findings.length ? <div className="smart-onboarding-warning" role="status">
+        {review?.findings.some(f=>f.code!=="client-confirmation-required") ? <div className="smart-onboarding-warning" role="status">
           <strong>We need your help with a few details</strong>
-          <ul>{review.findings.map(f=><li key={f.code}>{f.message}</li>)}</ul>
+          <ul>{review.findings.filter(f=>f.code!=="client-confirmation-required").map(f=><li key={f.code}>{f.message}</li>)}</ul>
         </div> : null}
-        {review && <SourceReviewPanel sourceFileId={review.sourceFileId} coverage={review.coverage}/>}
-        {review && <RefreshResumeReview key={review.jobId+review.reviewRevision} jobId={review.jobId} sourceFileId={review.sourceFileId} reviewRevision={review.reviewRevision} stale={review.staleExtraction}/>}
+        {review && (review.staleExtraction||!review.proposals.length ? <><SourceReviewPanel sourceFileId={review.sourceFileId} coverage={review.coverage}/><RefreshResumeReview key={review.jobId+review.reviewRevision} jobId={review.jobId} sourceFileId={review.sourceFileId} reviewRevision={review.reviewRevision} stale={review.staleExtraction}/></>:<details className="smart-onboarding-edit-details"><summary><strong>Original resume &amp; extraction options</strong><span>Optional</span></summary><SourceReviewPanel sourceFileId={review.sourceFileId} coverage={review.coverage}/><RefreshResumeReview key={review.jobId+review.reviewRevision} jobId={review.jobId} sourceFileId={review.sourceFileId} reviewRevision={review.reviewRevision} stale={review.staleExtraction}/></details>)}
         {review?.proposals.length ? <div className="smart-onboarding-task">
-          <h3 className="type-heading-3">Confirm information from your resume</h3>
-          <p>Select only the extracted entries you recognize. You’ll be able to correct them before saving.</p>
+          <h3 className="type-heading-3">Review your prepared career details</h3>
           <ClientResumeProposalForm key={review.reviewRevision} jobId={review.jobId} reviewRevision={review.reviewRevision} proposals={review.proposals} reviewOnlyEmployment={review.reviewOnlyEmployment} sourceFacts={review.sourceFacts} coverage={review.coverage}
             proposalStates={review.proposalStates} profile={review.profile}/>
         </div> : null}
@@ -136,11 +134,7 @@ export default async function OnboardingPage({ searchParams }: {
               revision={career.revision} skillLibrary={skillLibrary}/>
           </div>
         </details>}
-        {review && !review.staleExtraction && <div className="smart-onboarding-task">
-          <h3 className="type-heading-3">Already checked your saved profile?</h3>
-          <p>If all of your information is already correct, confirm your saved career details instead of selecting new extracted entries.</p>
-          <ClientCanonicalProfileConfirmation jobId={review.jobId} reviewRevision={review.reviewRevision} coverage={review.coverage}/>
-        </div>}
+        {review && !review.staleExtraction && (review.proposals.length ? <details className="smart-onboarding-edit-details"><summary><strong>Use my existing saved profile instead</strong><span>Optional</span></summary><p>Choose this only if your saved profile already contains all relevant information.</p><ClientCanonicalProfileConfirmation jobId={review.jobId} reviewRevision={review.reviewRevision} coverage={review.coverage}/></details>:<div className="smart-onboarding-task"><h3 className="type-heading-3">Confirm your saved career details</h3><p>If you have added the missing information, confirm your profile to continue.</p><ClientCanonicalProfileConfirmation jobId={review.jobId} reviewRevision={review.reviewRevision} coverage={review.coverage}/></div>)}
         {!review && <div className="smart-onboarding-warning">
           Your source needs a final check before you can continue. If processing has stopped, contact Zevantaa support.
         </div>}
