@@ -4,6 +4,7 @@ import { registerHooks } from "node:module";
 import { test } from "node:test";
 
 registerHooks({ resolve(specifier, context, nextResolve) {
+  if (specifier.startsWith("@/types/")) return nextResolve(new URL(`../src/types/${specifier.slice(8)}.ts`, import.meta.url).href, context);
   if ((specifier.startsWith("./") || specifier.startsWith("../")) && context.parentURL?.endsWith(".ts") && !/\.[cm]?[jt]s$/.test(specifier)) {
     return nextResolve(`${specifier}.ts`, context);
   }
@@ -187,3 +188,4 @@ test("the three actual fictional seed parent rows map without fabricated values"
     assert.equal("gccPhotoFileId" in result.data, suffix === "002");
   }
 });
+

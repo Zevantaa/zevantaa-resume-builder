@@ -168,7 +168,7 @@ export function buildDomesticResume1(data: DocumentData): DomesticResumeOutput {
   return { model: model(data, "1", [
     { id: "identity", blocks: [{ kind: "premium-identity", style: "boardroom", name: data.identity.fullName,
       headline: headline(data), contact: identityContactLines(data) }] },
-    ...premiumSections(data, "gold-rule", "gold", 3),
+    ...premiumSections(data, "gold-rule", "gold", 3).map((item): PdfSection => item.id === "education" && item.blocks[0]?.kind === "entry" ? { ...item, keepWithFirstEntry: true } : item),
   ]), theme: { typography: { bodySize: 10, smallSize: 8.6, heading1Size: 22, heading2Size: 11,
     lineHeight: 1.38, paragraphGap: 5.5, sectionGap: 12 },
     accentColor: "#0F172A", secondaryAccentColor: "#D4AF37", surfaceColor: "#F8FAFC" } };
@@ -177,13 +177,11 @@ export function buildDomesticResume1(data: DocumentData): DomesticResumeOutput {
 /** Approved Contemporary Executive Sidebar reference, with a bounded first-page rail. */
 export function buildDomesticResume2(data: DocumentData): DomesticResumeOutput {
   const skills = skillItems(data);
-  const sidebar: PdfBlock[] = [
-    { kind: "heading", level: 2, text: "Contact" }, ...contact(data, true, 20),
-  ];
-  const profile: PdfBlock[] = [
-    ...(skills.length ? [{ kind: "heading", level: 2, text: "Core Skills" } as const,
-      { kind: "competency-grid", items: skills.slice(0, 6), columns: 2, tone: "plain" } as const] : []),
-  ];
+  const sidebar: PdfBlock[] = skills.length ? [{ kind: "heading", level: 2, text: "Core Skills" }, ...bullets(skills.slice(0, 6))] : [];
+  const compactSummary = (data.professionalSummary?.text.length ?? 0) <= 350;
+  const profile: PdfBlock[] = compactSummary && hasText(data.professionalSummary?.text) ? [
+    { kind: "heading", level: 2, text: "Professional Summary" }, ...p(data.professionalSummary?.text),
+  ] : [];
   const experience = section("experience", "Professional Experience", (data.employment ?? []).map(structuredExperience), "accent")
     .map((item): PdfSection => item.blocks[0]?.kind === "entry" ? { ...item, keepWithFirstEntry: true } : item);
   return { model: model(data, "2", [
@@ -191,7 +189,7 @@ export function buildDomesticResume2(data: DocumentData): DomesticResumeOutput {
       headline: headline(data), contact: identityContactLines(data) }] },
     ...(sidebar.length || profile.length ? [{ id: "profile-zones", blocks: [{ kind: "columns", left: sidebar,
       right: profile, variant: "sidebar" }] } as PdfSection] : []),
-    ...section("summary", "Professional Summary", p(data.professionalSummary?.text), "accent"),
+    ...(!compactSummary ? section("summary", "Professional Summary", p(data.professionalSummary?.text), "accent") : []),
     ...section("additional-skills", "Additional Skills", skills.length > 6 ? [{ kind: "competency-grid",
       items: skills.slice(6), columns: 2, tone: "plain" }] : [], "accent"),
     ...experience,
@@ -283,3 +281,4 @@ export function buildDomesticResumeModel(mapping: DocumentDataMappingResult, des
     case "5": return buildDomesticResume5(data);
   }
 }
+

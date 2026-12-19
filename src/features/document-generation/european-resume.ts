@@ -1,3 +1,4 @@
+import { comparisonKey, explicitStatus } from "./document-display";
 import { packageAllowsOutput } from "./package-routing";
 import type { EducationEntry, WorkExperienceEntry } from "@/types/client-profile";
 
@@ -78,9 +79,23 @@ export function buildEuropeanResumeModel(mapping: DocumentDataMappingResult, pho
     (data.projects?.length ?? 0) <= 1 && (data.additionalSections?.length ?? 0) <= 1;
   const eqf = (eu?.eqf ?? []).flatMap((item) => {
     const education = data.education?.find((entry) => entry.id === item.educationId);
-    return education ? [`${education.qualification} (${education.institutionName}): EQF level ${item.level}; source: ${item.verificationBasis}`] : [];
+    const higherEducation = education && /\b(?:master(?:'s)?|bachelor(?:'s)?|mba|m\.?com|b\.?com|m\.?sc|b\.?sc|ph\.?d)\b/iu.test(education.qualification);
+    return education && !(higherEducation && item.level <= 2) ? [`${education.qualification} (${education.institutionName}): EQF level ${item.level}; source: ${item.verificationBasis}`] : [];
   });
-  const cefr: PdfBlock[] = (eu?.cefr ?? []).map((item) => ({ kind: "cefr-assessment", language: item.language,
+  const proposedMotherKey = comparisonKey(eu?.motherTongue);
+  const knownNative = (data.languages ?? []).filter(item => item.proficiency === "native-or-bilingual");
+  const conflictsWithNative = knownNative.length > 0 && !knownNative.some(item => comparisonKey(item.name) === proposedMotherKey);
+  const motherKey = conflictsWithNative ? "" : proposedMotherKey;
+  const seenLanguages = new Set<string>();
+  const cefr: PdfBlock[] = (eu?.cefr ?? []).filter(item => {
+    const key = comparisonKey(item.language);
+    const listed = (data.languages ?? []).find(language => comparisonKey(language.name) === key);
+    const axes = [item.listening, item.reading, item.spokenInteraction, item.spokenProduction, item.writing];
+    const conflictsWithFluent = listed?.proficiency === "fluent" && axes.every(axis => /^(A[12]|B1)$/u.test(axis));
+    if (!key || key === motherKey || seenLanguages.has(key) || listed?.proficiency === "native-or-bilingual" || conflictsWithFluent) return false;
+    seenLanguages.add(key);
+    return true;
+  }).map((item) => ({ kind: "cefr-assessment", language: item.language,
     axes: [["Listening", item.listening], ["Reading", item.reading],
       ["Spoken interaction", item.spokenInteraction], ["Spoken production", item.spokenProduction],
       ["Writing", item.writing]] as [string, string][] }));
@@ -91,7 +106,7 @@ export function buildEuropeanResumeModel(mapping: DocumentDataMappingResult, pho
       ...(data.identity.whatsappNumber ? [`WhatsApp: ${data.identity.whatsappNumber}`] : []),
       ...linkLines(data.identity.linkedinUrl)].filter(hasText),
     context: [joined([data.identity.currentLocation ? `Current location: ${data.identity.currentLocation}` : undefined,
-      relocation]), eu?.workAuthorization && `EU / EEA work authorization: ${eu.workAuthorization}`].filter(hasText),
+      relocation]), explicitStatus(eu?.workAuthorization) && `EU / EEA work authorization: ${explicitStatus(eu?.workAuthorization)}`].filter(hasText),
   }] };
   const certifications = (data.certifications ?? []).flatMap((item): PdfBlock[] => [
     { kind: "heading", level: 2, text: joined([item.name, item.issuingOrganization]) },
@@ -132,7 +147,7 @@ export function buildEuropeanResumeModel(mapping: DocumentDataMappingResult, pho
       ...section("languages", "Languages", bullets((data.languages ?? []).map((item) =>
         item.proficiency ? `${item.name} (${item.proficiency.replaceAll("-", " ")})` : item.name))),
       ...section("eu-language-profile", "European Language Profile", [
-        ...paragraph(eu?.motherTongue ? `Mother tongue: ${eu.motherTongue}` : undefined), ...cefr,
+        ...paragraph(motherKey && eu?.motherTongue ? `Mother tongue: ${eu.motherTongue}` : undefined), ...cefr,
       ]),
       ...section("certifications", "Certifications", certifications),
       ...section("projects", "Projects", projects),
@@ -146,3 +161,4 @@ export function buildEuropeanResumeModel(mapping: DocumentDataMappingResult, pho
       textColor: "#2D3748", mutedColor: "#4A5568",
     } };
 }
+

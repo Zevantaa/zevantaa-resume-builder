@@ -1,3 +1,4 @@
+import { displayNotice, explicitStatus } from "./document-display";
 import type { PdfBlock, PdfDocumentModel, PdfSection } from "./pdf/pdf-model";
 import type { DocumentDataFinding, DocumentDataMappingResult } from "./profile-mapper";
 import { packageAllowsOutput } from "./package-routing";
@@ -79,12 +80,12 @@ export function buildGlobalAtsResumeModel(
     data.identity.primaryEmail, data.identity.whatsappNumber && `WhatsApp: ${data.identity.whatsappNumber}`]);
   const identity: PdfSection = { id: "identity", blocks: privacy ? [
     { kind: "premium-identity", style: "global-ats", name: data.identity.fullName,
-      headline: target?.targetJobTitle ? `Target role: ${target.targetJobTitle}` : role?.jobTitle, contact: [`Zevantaa Careers | Candidate Reference: ${privacy.referenceId}`,
+      headline: role?.jobTitle ?? (target?.targetJobTitle ? `Target role: ${target.targetJobTitle}` : undefined), contact: [`Zevantaa Careers | Candidate Reference: ${privacy.referenceId}`,
         ...(data.identity.currentLocation ? [data.identity.currentLocation] : [])] },
     { kind: "paragraph", text: "For candidate contact, please route communication through Zevantaa Careers and quote the reference above." },
   ] : [
     { kind: "premium-identity", style: "global-ats", name: data.identity.fullName,
-      headline: target?.targetJobTitle ? `Target role: ${target.targetJobTitle}` : role?.jobTitle, contact: [primaryContact] },
+      headline: role?.jobTitle ?? (target?.targetJobTitle ? `Target role: ${target.targetJobTitle}` : undefined), contact: [primaryContact] },
     ...urlParagraphs(data.identity.linkedinUrl),
   ] };
 
@@ -135,8 +136,9 @@ export function buildGlobalAtsResumeModel(
     sections: [
       identity,
       ...section("availability", "Verified Availability", bullets([
-        ...(target?.noticePeriod ? [`Notice period: ${target.noticePeriod}`] : []),
-        ...(target?.workAuthorization ? [`Work authorization: ${target.workAuthorization}`] : []),
+        ...(target?.targetJobTitle && role?.jobTitle ? [`Target role: ${target.targetJobTitle}`] : []),
+        ...(displayNotice(target?.noticePeriod) ? [`Notice period: ${displayNotice(target?.noticePeriod)}`] : []),
+        ...(explicitStatus(target?.workAuthorization) ? [`Work authorization: ${explicitStatus(target?.workAuthorization)}`] : []),
       ])),
       ...section("summary", "Professional Summary", paragraph(data.professionalSummary?.text)),
       ...section("experience", "Professional Experience", employment),
@@ -154,3 +156,4 @@ export function buildGlobalAtsResumeModel(
     ],
   };
 }
+

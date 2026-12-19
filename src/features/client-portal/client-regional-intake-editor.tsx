@@ -81,7 +81,7 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
       </label>
       <div className="regional-field-grid">
         <Text id="target-title" label="Target job title" value={draft.global?.targetJobTitle} onChange={(value) => setGlobal({ targetJobTitle: value })} />
-        {showNotice && <Text id="global-notice" label="Verified notice period (optional)" value={draft.global?.noticePeriod} onChange={(value) => setGlobal({ noticePeriod: value })} />}
+        {showNotice && <Text id="global-notice" label="Verified notice period in days (or specify unit; optional)" value={draft.global?.noticePeriod} onChange={(value) => setGlobal({ noticePeriod: value })} />}
         {showWorkAuthorization && <Text id="global-rights" label="Verified work authorization (optional)" value={draft.global?.workAuthorization} onChange={(value) => setGlobal({ workAuthorization: value })} />}
       </div>
       <details className="smart-onboarding-advanced" open={!onboardingMode}><summary>Optional: job descriptions and keywords</summary>
@@ -104,8 +104,8 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
       <p>Only details you confirm appear in the GCC resume. Leave unknown status or personal information blank.</p>
       <div className="regional-field-grid">
         <Text id="gcc-nationality" label="Nationality" value={draft.gcc?.nationality} onChange={(value) => setGcc({ nationality: value })} />
-        <Text id="gcc-visa" label="Verified visa or work status" value={draft.gcc?.visaWorkStatus} onChange={(value) => setGcc({ visaWorkStatus: value })} />
-        <Text id="gcc-notice" label="Verified notice period" value={draft.gcc?.noticePeriod} onChange={(value) => setGcc({ noticePeriod: value })} />
+        <Text id="gcc-visa" label="Verified visa or work status (specify status or sponsorship; not yes/no)" value={draft.gcc?.visaWorkStatus} onChange={(value) => setGcc({ visaWorkStatus: value })} />
+        <Text id="gcc-notice" label="Verified notice period in days (or specify unit)" value={draft.gcc?.noticePeriod} onChange={(value) => setGcc({ noticePeriod: value })} />
         <Text id="gcc-residence" label="Current country of residence (verified)" value={draft.gcc?.currentResidenceCountry} onChange={(value) => setGcc({ currentResidenceCountry: value })} />
         <label className="regional-field" htmlFor="gcc-target-country"><span>Target GCC country (optional)</span>
           <select id="gcc-target-country" value={draft.gcc?.targetGccCountry ?? ""}
@@ -176,3 +176,4 @@ export function ClientRegionalIntakeEditor({ initial, revision, education, gccEn
     </button>
   </form>;
 }
+
