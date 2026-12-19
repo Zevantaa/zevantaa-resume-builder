@@ -31,7 +31,7 @@ const p = (value?: string, small = false): PdfBlock[] => hasText(value) ? [{ kin
 const bullets = (values: readonly string[] = []): PdfBlock[] => values.some(hasText) ?
   [{ kind: "bullets", items: values.filter(hasText) }] : [];
 const section = (id: string, title: string, blocks: PdfBlock[], headingStyle: PdfSection["headingStyle"] = "plain"): PdfSection[] =>
-  blocks.length ? [{ id, title, blocks, headingStyle, ...(id === "education" && headingStyle === "gold-rule" && blocks[0]?.kind === "entry" ? { keepWithFirstEntry: true } : {}) }] : [];
+  blocks.length ? [{ id, title, blocks, headingStyle }] : [];
 
 /** Explicit line breaks keep a long supplied URL readable without inserting hyphens. */
 function urlLines(value?: string, limit = 68): PdfBlock[] {
@@ -168,7 +168,7 @@ export function buildDomesticResume1(data: DocumentData): DomesticResumeOutput {
   return { model: model(data, "1", [
     { id: "identity", blocks: [{ kind: "premium-identity", style: "boardroom", name: data.identity.fullName,
       headline: headline(data), contact: identityContactLines(data) }] },
-    ...premiumSections(data, "gold-rule", "gold", 3),
+    ...premiumSections(data, "gold-rule", "gold", 3).map((item): PdfSection => item.id === "education" && item.blocks[0]?.kind === "entry" ? { ...item, keepWithFirstEntry: true } : item),
   ]), theme: { typography: { bodySize: 10, smallSize: 8.6, heading1Size: 22, heading2Size: 11,
     lineHeight: 1.38, paragraphGap: 5.5, sectionGap: 12 },
     accentColor: "#0F172A", secondaryAccentColor: "#D4AF37", surfaceColor: "#F8FAFC" } };
