@@ -258,8 +258,9 @@ test("Domestic 2 keeps Professional Experience with the first role at page bound
   const mapping = mapCandidateProfileToDocumentData(normal(), "resume");
   for (const design of ["1", "3", "5"]) {
     const output = buildDomesticResumeModel(mapping, design);
-    assert.ok(output.model.sections.every((section) => !section.keepWithFirstEntry),
-      `Domestic ${design} pagination settings remain unchanged.`);
+    assert.ok(output.model.sections.every((section) => !section.keepWithFirstEntry || (design === "1" && section.id === "education")),
+      `Domestic ${design} pagination settings remain unchanged except the requested Education fix in design 1.`);
+    if (design === "1") assert.equal(output.model.sections.find(section => section.id === "education")?.keepWithFirstEntry, true);
   }
   const domestic4 = buildDomesticResumeModel(mapping, "4");
   assert.equal(domestic4.model.sections.find((section) => section.id === "experience")?.keepWithFirstEntry, true);
@@ -283,3 +284,4 @@ test("Domestic 2 stress PDF never orphans Professional Experience from its first
   assert.ok(pages[headingPage].text.includes("Fictional International Distribution and Business Process Cooperative"),
     "The first employer metadata must appear with the section heading and role title.");
 });
+
