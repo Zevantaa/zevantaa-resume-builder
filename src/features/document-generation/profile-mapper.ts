@@ -7,6 +7,7 @@ import type { EntityId, IsoDateTime } from "@/types/core";
 import type { DocumentCategory } from "@/types/document-record";
 import type { RegionalIntake } from "@/types/regional-intake";
 import { comparisonKey, cleanListItem, displayLocation, displayPhone } from "./document-display";
+import { packageAllowsOutput } from "./package-routing";
 import { normalizeSkillName } from "../client-portal/skill-name";
 
 /** Transient, layout-neutral projection; never a second persisted profile. */
@@ -194,7 +195,7 @@ export function mapCandidateProfileToDocumentData(
     return [{ id: section.id, sortOrder: section.sortOrder, title: section.title, items }];
   });
 
-  const residenceCountry = profile.targetMarkets?.includes("gcc-middle-east") ? profile.regionalIntake?.gcc?.currentResidenceCountry : undefined;
+  const residenceCountry = purpose === "resume" && packageAllowsOutput(profile.selectedPackage, "gcc-resume") ? profile.regionalIntake?.gcc?.currentResidenceCountry : undefined;
   const currentLocation = displayLocation(profile.currentLocation, residenceCountry);
   const mobileNumber = displayPhone(profile.mobileNumber, residenceCountry, currentLocation);
   const whatsappNumber = displayPhone(profile.whatsappNumber, residenceCountry, currentLocation);

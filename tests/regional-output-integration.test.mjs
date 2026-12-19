@@ -41,7 +41,12 @@ for(const long of [false,true])test(`GCC source-to-PDF confirmed mobility, ${lon
   const mapping=map(profile,'resume');
   for(const [name,out] of [['gcc',gcc(mapping)],['relocation',letter(map(profile,'cover-letter'),'international-relocation')]]){
     const result=await inspect(out,`${name}-${long?'long':'short'}`);
-    assert.match(result.text,/Current country of residence: India/);assert.match(result.text,/Target GCC country: United Arab Emirates/);assert.match(result.text,/After 45 days of notice/);
+    if(name==='gcc'){
+      assert.match(result.text,/Current country of residence: India/);assert.match(result.text,/Target GCC country: United Arab Emirates/);assert.match(result.text,/After 45 days of notice/);
+    }else{
+      assert.match(result.text,/I currently reside in India/);assert.match(result.text,/I am targeting opportunities in United Arab Emirates/);assert.match(result.text,/I can relocate after 45 days of notice/);
+      assert.doesNotMatch(result.text,/Current country of residence:|Target GCC country:/);
+    }
     assert.doesNotMatch(result.text,/visa sponsorship|Visa \/ work status:|authorized to work/i);
   }
   const content=buildCoverLetterContent(map(profile,'cover-letter'),'international-relocation');
@@ -62,7 +67,10 @@ for(const long of [false,true])test(`EU explicit current photo source-to-PDF, ${
   const yes=await inspect(eu(map(profile,'resume'),{fileId:photoId,dataUri}),`eu-${long?'long':'short'}-photo`);
   assert.match(yes.bytes.toString('latin1'),/\/Subtype\s*\/Image/);
   const no=await inspect(eu(map(profile,'resume'),{fileId:'other',dataUri}),`eu-${long?'long':'short'}-no-photo`);
-  assert.doesNotMatch(no.bytes.toString('latin1'),/\/Subtype\s*\/Image/);
+  const imageCount = bytes => [...bytes.toString('latin1').matchAll(/\/Subtype\s*\/Image/g)].length;
+  assert.ok(imageCount(no.bytes) >= 1, 'Client-supplied logo is retained without a portrait.');
+  assert.ok(imageCount(yes.bytes) > imageCount(no.bytes), 'Candidate portrait is present only with explicitly matched consent.');
+  assert.doesNotMatch(JSON.stringify(eu(map(profile,'resume'),{fileId:'other',dataUri})),/photoDataUri/);
   for(const uri of ['https://private.invalid/photo','file:///secret.png']) assert.doesNotMatch(JSON.stringify(eu(map(profile,'resume'),{fileId:photoId,dataUri:uri})),/photoDataUri/);
   profile.regionalIntake={version:1,gcc:{photoConsent:true}};
   assert.doesNotMatch(JSON.stringify(eu(map(profile,'resume'),{fileId:photoId,dataUri})),/photoDataUri/);
@@ -71,3 +79,4 @@ test('EU photo consent parser rejects implicit or unbound assertions',()=>{
   for(const eu of [{photoConsent:'true',photoFileId:photoId},{photoConsent:true},{photoConsent:true,photoFileId:'https://invalid'}])assert.throws(()=>validateRegionalIntake({version:1,eu}));
   assert.deepEqual(validateRegionalIntake({version:1,eu:{photoConsent:false,photoFileId:photoId}}).eu,{});
 });
+

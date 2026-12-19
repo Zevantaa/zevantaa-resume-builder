@@ -160,7 +160,7 @@ export function buildCoverLetterContent(mapping: DocumentDataMappingResult, type
     // Historic GCC fields must not leak into a letter for a subsequently changed package.
     const gcc = packageAllowsOutput(data.packageContext.selectedPackage, "gcc-resume") ? data.regionalIntake?.gcc : undefined;
     const countries = { uae: "United Arab Emirates", "saudi-arabia": "Saudi Arabia", qatar: "Qatar", kuwait: "Kuwait", bahrain: "Bahrain", oman: "Oman" } as const;
-    if (gcc?.currentResidenceCountry && !data.identity.currentLocation)
+    if (gcc?.currentResidenceCountry && !data.identity.currentLocation?.toLocaleLowerCase("en").includes(gcc.currentResidenceCountry.toLocaleLowerCase("en")))
       details.push(source(`I currently reside in ${displayPlace(gcc.currentResidenceCountry)}`, "regionalIntake.gcc.currentResidenceCountry"));
     if (gcc?.targetGccCountry && countries[gcc.targetGccCountry])
       details.push(source(`I am targeting opportunities in ${countries[gcc.targetGccCountry]}`, "regionalIntake.gcc.targetGccCountry"));
@@ -168,6 +168,13 @@ export function buildCoverLetterContent(mapping: DocumentDataMappingResult, type
       details.push(source("I am available to relocate", "regionalIntake.gcc.relocationAvailability"));
     if (/^no$/iu.test(gcc?.relocationAvailability?.trim() ?? "") && data.identity.relocationPreference === "not-specified")
       details.push(source("I am not currently available to relocate", "regionalIntake.gcc.relocationAvailability"));
+    const timing = gcc?.relocationAvailability?.trim();
+    if (timing && !/^(yes|no|unknown|n\/a)$/iu.test(timing)) {
+      const timingSentence = /^(after|within|from|in)\b/iu.test(timing)
+        ? `I can relocate ${timing[0].toLowerCase()}${timing.slice(1)}`
+        : `My stated relocation availability is ${timing}`;
+      details.push(source(timingSentence, "regionalIntake.gcc.relocationAvailability"));
+    }
     const preference = data.identity.relocationPreference;
     if (preference === "open") details.push({
       text: sentence(data.identity.currentLocation

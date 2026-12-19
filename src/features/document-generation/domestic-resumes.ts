@@ -31,7 +31,7 @@ const p = (value?: string, small = false): PdfBlock[] => hasText(value) ? [{ kin
 const bullets = (values: readonly string[] = []): PdfBlock[] => values.some(hasText) ?
   [{ kind: "bullets", items: values.filter(hasText) }] : [];
 const section = (id: string, title: string, blocks: PdfBlock[], headingStyle: PdfSection["headingStyle"] = "plain"): PdfSection[] =>
-  blocks.length ? [{ id, title, blocks, headingStyle, ...(blocks[0]?.kind === "entry" ? { keepWithFirstEntry: true } : {}) }] : [];
+  blocks.length ? [{ id, title, blocks, headingStyle, ...(id === "education" && headingStyle === "gold-rule" && blocks[0]?.kind === "entry" ? { keepWithFirstEntry: true } : {}) }] : [];
 
 /** Explicit line breaks keep a long supplied URL readable without inserting hyphens. */
 function urlLines(value?: string, limit = 68): PdfBlock[] {
@@ -51,7 +51,7 @@ function urlLines(value?: string, limit = 68): PdfBlock[] {
 function contact(data: DocumentData, compact = false, urlLimit = 68): PdfBlock[] {
   const identity = data.identity;
   if (compact) return [
-    ...p(identity.primaryEmail, true),
+    ...urlLines(identity.primaryEmail, urlLimit),
     ...p(joined([identity.mobileNumber,
       identity.whatsappNumber ? `WhatsApp: ${identity.whatsappNumber}` : undefined]), true),
     ...urlLines(identity.linkedinUrl, urlLimit),
@@ -224,7 +224,7 @@ export function buildDomesticResume4(data: DocumentData): DomesticResumeOutput {
   const sidebar: PdfBlock[] = [
     { kind: "heading", level: 1, text: data.identity.fullName },
     ...p(headline(data), true),
-    { kind: "heading", level: 2, text: "Contact" }, ...contact(data, true, 40),
+    { kind: "heading", level: 2, text: "Contact" }, ...contact(data, true, 24),
   ];
   const main: PdfBlock[] = [
     ...(skills.length ? [{ kind: "heading", level: 2, text: "Core Skills" } as const,

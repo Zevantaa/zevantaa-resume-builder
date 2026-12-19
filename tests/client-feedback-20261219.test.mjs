@@ -59,12 +59,13 @@ test("domestic 2 contact is emitted once; short lists have no empty additional h
   assert.doesNotMatch(JSON.stringify(d4),/Project Coordination \|/);
 });
 test("cover letter hooks and closings differ and mobility is prose without unsupported visa claims", () => {
-  const m = map(profile());
+  const m = mapCandidateProfileToDocumentData(profile(),"cover-letter");
   const letters = COVER_LETTER_TYPES.map(t=>buildCoverLetterContent(m,t));
   assert.equal(new Set(letters.map(l=>l.paragraphs[0].text)).size,3);
   assert.equal(new Set(letters.map(l=>l.paragraphs.at(-1).text)).size,3);
   const relocation = JSON.stringify(letters.find(l=>l.type==="international-relocation"));
   assert.match(relocation,/I am targeting opportunities in United Arab Emirates/);
+  assert.doesNotMatch(JSON.stringify(letters.find(l=>l.type==="general-corporate")), /Fictional City, India/);
   assert.doesNotMatch(relocation,/Target GCC country:|Relocation availability: yes|Visa \/ work status/);
 });
 test("EU hides implausible unverified equivalence and mother-tongue CEFR duplication without assigning new levels", () => {
