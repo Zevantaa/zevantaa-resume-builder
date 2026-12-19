@@ -1,3 +1,4 @@
+import { displayNotice, displayPlace, explicitStatus } from "./document-display";
 import { packageAllowsOutput } from "./package-routing";
 import { gccMobilityDetails } from "./gcc-confirmed-details";
 import type { EducationEntry, WorkExperienceEntry } from "@/types/client-profile";
@@ -76,9 +77,9 @@ export function buildGccResumeModel(mapping: DocumentDataMappingResult, photoDat
   const gcc = data.regionalIntake?.gcc;
   const verifiedMeta = [
     ...gccMobilityDetails(gcc).map(item => item.text),
-    gcc?.nationality && `Nationality: ${gcc.nationality}`,
-    gcc?.visaWorkStatus && `Visa / work status: ${gcc.visaWorkStatus}`,
-    gcc?.noticePeriod && `Notice period: ${gcc.noticePeriod}`,
+    gcc?.nationality && `Nationality: ${displayPlace(gcc.nationality)}`,
+    explicitStatus(gcc?.visaWorkStatus) && `Visa / work status: ${explicitStatus(gcc?.visaWorkStatus)}`,
+    displayNotice(gcc?.noticePeriod) && `Notice period: ${displayNotice(gcc?.noticePeriod)}`,
     gcc?.drivingLicence && `Driving licence: ${gcc.drivingLicence}`,
     gcc?.maritalStatus && `Personal information: ${gcc.maritalStatus}`,
   ].filter(hasText);
@@ -145,3 +146,4 @@ export function buildGccResumeModel(mapping: DocumentDataMappingResult, photoDat
     textColor: "#0B132B", mutedColor: "#4B5563",
   } };
 }
+

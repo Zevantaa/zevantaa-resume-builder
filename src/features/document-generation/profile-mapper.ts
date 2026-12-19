@@ -6,6 +6,7 @@ import type {
 import type { EntityId, IsoDateTime } from "@/types/core";
 import type { DocumentCategory } from "@/types/document-record";
 import type { RegionalIntake } from "@/types/regional-intake";
+import { comparisonKey, cleanListItem, displayLocation, displayPhone } from "./document-display";
 import { normalizeSkillName } from "../client-portal/skill-name";
 
 /** Transient, layout-neutral projection; never a second persisted profile. */
@@ -44,7 +45,7 @@ export type DocumentDataFindingCode =
   | "missing_full_name" | "missing_primary_email" | "missing_mobile_number"
   | "missing_package" | "missing_target_market" | "missing_resume_content"
   | "missing_cover_letter_context" | "incomplete_section_item" | "inconsistent_current_role"
-  | "duplicate_skill";
+  | "duplicate_skill" | "regional_confirmation_required";
 
 export interface DocumentDataFinding {
   code: DocumentDataFindingCode;
@@ -62,7 +63,7 @@ export interface DocumentDataMappingResult {
 const hasText = (value: string | undefined | null): value is string =>
   typeof value === "string" && value.trim().length > 0;
 const bullets = (values: readonly string[] | undefined): string[] =>
-  (values ?? []).filter(hasText);
+  (values ?? []).filter(hasText).map(cleanListItem).filter(hasText);
 const ordered = <T extends OrderedProfileItem>(items: readonly T[] | undefined): T[] =>
   [...(items ?? [])].sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
 
@@ -120,23 +121,25 @@ export function mapCandidateProfileToDocumentData(
   const seenSkillKeys = new Set<string>();
   const skills = ordered(profile.skills).flatMap((item): SkillEntry[] => {
     if (!hasText(item.name)) { incomplete(`skills.${item.id}`); return []; }
-    const normalizedKey = normalizeSkillName(item.name).key;
+    const name = cleanListItem(item.name);
+    if (!name) { incomplete(`skills.${item.id}`); return []; }
+    const normalizedKey = normalizeSkillName(name).key;
     if (seenSkillKeys.has(normalizedKey)) {
       finding("duplicate_skill", "warning", `skills.${item.id}`,
         "A duplicate skill was omitted from document output; review the stored candidate data.");
       return [];
     }
     seenSkillKeys.add(normalizedKey);
-    return [{ id: item.id, sortOrder: item.sortOrder, name: item.name,
+    return [{ id: item.id, sortOrder: item.sortOrder, name,
       ...(hasText(item.category) ? { category: item.category } : {}) }];
   });
   const certifications = ordered(profile.certifications).flatMap((item): CertificationEntry[] => {
-    if (!hasText(item.name) || !hasText(item.issuingOrganization)) {
+    if (!hasText(item.name) || !hasText(cleanListItem(item.name)) || !hasText(item.issuingOrganization)) {
       incomplete(`certifications.${item.id}`);
       return [];
     }
     return [{
-      id: item.id, sortOrder: item.sortOrder, name: item.name,
+      id: item.id, sortOrder: item.sortOrder, name: cleanListItem(item.name),
       issuingOrganization: item.issuingOrganization,
       ...(hasText(item.issuedOn) ? { issuedOn: item.issuedOn } : {}),
       ...(item.issueYear !== undefined ? { issueYear: item.issueYear } : {}),
@@ -154,6 +157,8 @@ export function mapCandidateProfileToDocumentData(
     return [{ id: item.id, sortOrder: item.sortOrder, name: item.name,
       ...(item.proficiency ? { proficiency: item.proficiency } : {}) }];
   });
+  const employmentFacts = new Set(employment.flatMap(item =>
+    [item.description, ...item.highlights].map(comparisonKey).filter(Boolean)));
   const projects = ordered(profile.projects).flatMap((item): ProjectEntry[] => {
     if (!hasText(item.name)) { incomplete(`projects.${item.id}`); return []; }
     return [{
@@ -162,8 +167,8 @@ export function mapCandidateProfileToDocumentData(
       ...(hasText(item.startDate) ? { startDate: item.startDate } : {}),
       ...(hasText(item.endDate) ? { endDate: item.endDate } : {}),
       ...(item.ongoing ? { ongoing: true } : {}),
-      ...(hasText(item.description) ? { description: item.description } : {}),
-      highlights: bullets(item.highlights), technologies: bullets(item.technologies),
+      ...(hasText(item.description) && !employmentFacts.has(comparisonKey(item.description)) ? { description: item.description } : {}),
+      highlights: bullets(item.highlights).filter(value => !employmentFacts.has(comparisonKey(value))), technologies: bullets(item.technologies),
       ...(hasText(item.url) ? { url: item.url } : {}),
     }];
   });
@@ -189,15 +194,43 @@ export function mapCandidateProfileToDocumentData(
     return [{ id: section.id, sortOrder: section.sortOrder, title: section.title, items }];
   });
 
+  const residenceCountry = profile.targetMarkets?.includes("gcc-middle-east") ? profile.regionalIntake?.gcc?.currentResidenceCountry : undefined;
+  const currentLocation = displayLocation(profile.currentLocation, residenceCountry);
+  const mobileNumber = displayPhone(profile.mobileNumber, residenceCountry, currentLocation);
+  const whatsappNumber = displayPhone(profile.whatsappNumber, residenceCountry, currentLocation);
+  const regional = profile.regionalIntake;
+  if (/^(yes|no|true|false)$/iu.test(regional?.gcc?.visaWorkStatus?.trim() ?? "")) {
+    finding("regional_confirmation_required", "warning", "regionalIntake.gcc.visaWorkStatus",
+      "Specify the actual visa or sponsorship status; a yes/no response is not printed.");
+  }
+  for (const eqf of regional?.eu?.eqf ?? []) {
+    const item = education.find(entry => entry.id === eqf.educationId);
+    if (item && /\b(?:master(?:'s)?|bachelor(?:'s)?|mba|m\.?com|b\.?com|m\.?sc|b\.?sc|ph\.?d)\b/iu.test(item.qualification) && eqf.level <= 2)
+      finding("regional_confirmation_required", "warning", "regionalIntake.eu.eqf",
+        "Review the qualification's verified EQF classification; an implausible level has been omitted from the European CV.");
+  }
+  const motherKey = comparisonKey(regional?.eu?.motherTongue);
+  const native = languages.filter(item => item.proficiency === "native-or-bilingual");
+  if (motherKey && native.length && !native.some(item => comparisonKey(item.name) === motherKey))
+    finding("regional_confirmation_required", "warning", "regionalIntake.eu.motherTongue",
+      "Review the mother-tongue entry against the confirmed language profile.");
+  for (const cefr of regional?.eu?.cefr ?? []) {
+    const key = comparisonKey(cefr.language);
+    const listed = languages.find(item => comparisonKey(item.name) === key);
+    if (key === motherKey || listed?.proficiency === "native-or-bilingual" ||
+      (listed?.proficiency === "fluent" && [cefr.listening, cefr.reading, cefr.spokenInteraction, cefr.spokenProduction, cefr.writing].every(axis => /^(A[12]|B1)$/u.test(axis))))
+      finding("regional_confirmation_required", "warning", "regionalIntake.eu.cefr",
+        "Review the CEFR entry against the confirmed language profile before publishing the language assessment.");
+  }
   const data: DocumentData = {
     sourceProfileId: profile.id, sourceUpdatedAt: profile.updatedAt,
     identity: {
       fullName: profile.fullName,
       ...(hasText(profile.primaryEmail) ? { primaryEmail: profile.primaryEmail } : {}),
-      ...(hasText(profile.mobileNumber) ? { mobileNumber: profile.mobileNumber } : {}),
-      ...(hasText(profile.whatsappNumber) ? { whatsappNumber: profile.whatsappNumber } : {}),
+      ...(mobileNumber ? { mobileNumber } : {}),
+      ...(whatsappNumber ? { whatsappNumber } : {}),
       ...(hasText(profile.linkedinUrl) ? { linkedinUrl: profile.linkedinUrl } : {}),
-      ...(hasText(profile.currentLocation) ? { currentLocation: profile.currentLocation } : {}),
+      ...(currentLocation ? { currentLocation } : {}),
       relocationPreference: profile.relocationPreference,
     },
     ...(hasText(profile.professionalSummary) ? {
@@ -235,3 +268,4 @@ export function mapCandidateProfileToDocumentData(
   }
   return { data, findings, canGenerate: !findings.some((item) => item.severity === "error") };
 }
+

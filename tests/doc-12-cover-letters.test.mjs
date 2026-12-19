@@ -98,7 +98,7 @@ test("selects at most one short supplied evidence sentence and never truncates a
   latest.description = "Coordinated weekly inventory reports for regional teams.";
   const withDescription = buildCoverLetterContent(map(profile), "general-corporate");
   const first = withDescription.paragraphs.map((item) => item.text).join(" ");
-  assert.ok(first.includes(latest.description));
+  assert.ok(first.includes("I " + latest.description[0].toLowerCase() + latest.description.slice(1)));
   assert.ok(!first.includes(latest.highlights[0]));
   assert.ok(withDescription.paragraphs.some((item) => item.sourcePaths.includes(`employment.${latest.id}.description`)));
 
@@ -107,7 +107,7 @@ test("selects at most one short supplied evidence sentence and never truncates a
   const withHighlight = buildCoverLetterContent(map(profile), "general-corporate");
   const second = withHighlight.paragraphs.map((item) => item.text).join(" ");
   assert.ok(!second.includes(latest.description));
-  assert.ok(second.includes(latest.highlights[0]));
+  assert.ok(second.includes("I " + latest.highlights[0][0].toLowerCase() + latest.highlights[0].slice(1)));
   assert.ok(withHighlight.paragraphs.some((item) => item.sourcePaths.includes(`employment.${latest.id}.highlights.0`)));
 
   latest.highlights[0] = "Very long supplied bullet text ".repeat(20);
@@ -270,3 +270,4 @@ test("server-only boundaries contain no public storage or browser service secret
   assert.doesNotMatch(route, /request\.json|getPublicUrl|createSignedUrl|SUPABASE_SECRET_KEY/);
   assert.doesNotMatch(panel, /SUPABASE_SECRET_KEY|service_role|candidate-intake-private/);
 });
+

@@ -1,5 +1,5 @@
 import type { CoverLetterType } from "@/types/document-record";
-import { gccMobilityDetails } from "./gcc-confirmed-details";
+import { displayPlace } from "./document-display";
 import { packageAllowsOutput } from "./package-routing";
 
 import type { PdfBlock, PdfDocumentModel } from "./pdf/pdf-model";
@@ -82,6 +82,11 @@ function combined(parts: SourcedLetterParagraph[]): SourcedLetterParagraph | nul
     sourcePaths: [...new Set(parts.flatMap((part) => part.sourcePaths))] } : null;
 }
 
+function firstPersonEvidence(value: string): string {
+  if (/^(?:I |My )/u.test(value)) return value;
+  return /^(?:Led|Lead|Managed|Manage|Coordinated|Coordinate|Prepared|Prepare|Developed|Develop|Delivered|Deliver|Supported|Support|Created|Create|Implemented|Implement|Conducted|Conduct|Analyzed|Analyze|Analysed|Analyse|Maintained|Maintain|Monitored|Monitor|Produced|Produce|Oversaw|Oversee|Organized|Organize|Organised|Organise|Reviewed|Review|Worked|Work)\b/u.test(value)
+    ? `I ${value[0].toLowerCase()}${value.slice(1)}` : value;
+}
 function contactLines(data: DocumentData): string[] {
   const identity = data.identity;
   return [
@@ -100,6 +105,11 @@ export function buildCoverLetterContent(mapping: DocumentDataMappingResult, type
     throw new CoverLetterNotReadyError();
   }
 
+  const openings: Record<CoverLetterType, (role: string, employer: string, skills: string) => string> = {
+    "general-corporate": (role, employer, skills) => `I would welcome the opportunity to bring my experience as ${role} at ${employer} to your organization${skills}`,
+    "international-relocation": (role, employer, skills) => `I am seeking an international opportunity where my experience as ${role} at ${employer} can be put to use${skills}`,
+    "technology-startup": (role, employer, skills) => `I am interested in contributing to a technology or startup team, drawing on my experience as ${role} at ${employer}${skills}`,
+  };
   const opportunities: Record<CoverLetterType, string> = {
     "general-corporate": "a professional opportunity",
     "international-relocation": "an international opportunity",
@@ -112,13 +122,13 @@ export function buildCoverLetterContent(mapping: DocumentDataMappingResult, type
   if (role) {
     const skillClause = skills.length ? `, alongside work involving ${list(skills.map((item) => item.name))}` : "";
     const main: SourcedLetterParagraph[] = [{
-      text: sentence(`I am interested in ${opportunities[type]} where I can contribute the experience gained as ${role.jobTitle} with ${role.employerName}${skillClause}`),
+      text: sentence(openings[type](role.jobTitle, role.employerName, skillClause)),
       sourcePaths: [`employment.${role.id}`, ...skills.map((item) => `skills.${item.id}.name`)],
     }];
     const evidence = conciseSupplied(role.description, 160);
     const highlight = evidence ? undefined : role.highlights.find((item) => conciseSupplied(item, 160));
-    if (evidence) main.push({ text: evidence, sourcePaths: [`employment.${role.id}.description`] });
-    else if (highlight) main.push({ text: conciseSupplied(highlight, 160)!,
+    if (evidence) main.push({ text: firstPersonEvidence(evidence), sourcePaths: [`employment.${role.id}.description`] });
+    else if (highlight) main.push({ text: firstPersonEvidence(conciseSupplied(highlight, 160)!),
       sourcePaths: [`employment.${role.id}.highlights.${role.highlights.indexOf(highlight)}`] });
     const firstBody = combined(main);
     if (firstBody) paragraphs.push(firstBody);
@@ -148,10 +158,16 @@ export function buildCoverLetterContent(mapping: DocumentDataMappingResult, type
   }
   if (type === "international-relocation") {
     // Historic GCC fields must not leak into a letter for a subsequently changed package.
-    const mobility = packageAllowsOutput(data.packageContext.selectedPackage, "gcc-resume")
-      ? gccMobilityDetails(data.regionalIntake?.gcc) : [];
-    if (mobility.length) details.push({ text: mobility.map(item => sentence(item.text)).join(" "),
-      sourcePaths: mobility.map(item => item.sourcePath) });
+    const gcc = packageAllowsOutput(data.packageContext.selectedPackage, "gcc-resume") ? data.regionalIntake?.gcc : undefined;
+    const countries = { uae: "United Arab Emirates", "saudi-arabia": "Saudi Arabia", qatar: "Qatar", kuwait: "Kuwait", bahrain: "Bahrain", oman: "Oman" } as const;
+    if (gcc?.currentResidenceCountry && !data.identity.currentLocation)
+      details.push(source(`I currently reside in ${displayPlace(gcc.currentResidenceCountry)}`, "regionalIntake.gcc.currentResidenceCountry"));
+    if (gcc?.targetGccCountry && countries[gcc.targetGccCountry])
+      details.push(source(`I am targeting opportunities in ${countries[gcc.targetGccCountry]}`, "regionalIntake.gcc.targetGccCountry"));
+    if (/^yes$/iu.test(gcc?.relocationAvailability?.trim() ?? "") && data.identity.relocationPreference === "not-specified")
+      details.push(source("I am available to relocate", "regionalIntake.gcc.relocationAvailability"));
+    if (/^no$/iu.test(gcc?.relocationAvailability?.trim() ?? "") && data.identity.relocationPreference === "not-specified")
+      details.push(source("I am not currently available to relocate", "regionalIntake.gcc.relocationAvailability"));
     const preference = data.identity.relocationPreference;
     if (preference === "open") details.push({
       text: sentence(data.identity.currentLocation
@@ -183,7 +199,12 @@ export function buildCoverLetterContent(mapping: DocumentDataMappingResult, type
   const secondBody = combined(details);
   if (secondBody) paragraphs.push(secondBody);
   if (!paragraphs.length) throw new CoverLetterNotReadyError();
-  paragraphs.push({ text: "Thank you for considering my application. I would welcome the opportunity to discuss my background further.", sourcePaths: [] });
+  const closings: Record<CoverLetterType, string> = {
+    "general-corporate": "Thank you for considering my application. I would welcome the opportunity to discuss my background further.",
+    "international-relocation": "Thank you for your consideration. I would welcome a conversation about the role and its location requirements.",
+    "technology-startup": "Thank you for your consideration. I would welcome a discussion of your team's priorities and where my experience could contribute.",
+  };
+  paragraphs.push({ text: closings[type], sourcePaths: [] });
   return { type, candidateName: data.identity.fullName, contactLines: contactLines(data),
     salutation: "Dear Hiring Manager,", paragraphs, signOff: "Sincerely," };
 }
@@ -234,3 +255,4 @@ export function buildCoverLetterModel(mapping: DocumentDataMappingResult, type: 
       textColor: "#1E293B", mutedColor: "#475569",
     } };
 }
+

@@ -1,3 +1,4 @@
+import { EUROPASS_CLIENT_LOGO } from "./europass-logo";
 import "server-only";
 
 import path from "node:path";
@@ -191,11 +192,11 @@ function renderBlock(block: PdfBlock, theme: PdfTheme, key: string): ReactNode {
   }, children: [
     jsx(View, { style: { flexDirection: "row", justifyContent: "space-between", alignItems: "center",
       marginBottom: 12 }, children: [
+      jsx(Image, { src: EUROPASS_CLIENT_LOGO, style: { width: 142, height: 34, objectFit: "contain" } }, `${key}-brand`),
       text("Europass Curriculum Vitae", { fontSize: Math.max(type.heading2Size + 2, 13), fontWeight: 700,
         lineHeight: type.lineHeight, color: theme.accentColor }, theme, `${key}-title`),
-      text("europass", { fontSize: type.heading2Size, fontWeight: 700, color: "#FFFFFF",
-        backgroundColor: theme.accentColor, paddingHorizontal: 12, paddingVertical: 7 }, theme, `${key}-brand`),
     ] }, `${key}-heading`),
+    text("Zevantaa-generated CV; not issued by EU institutions.", { fontSize: type.smallSize, color: theme.mutedColor, marginBottom: 5 }, theme, `${key}-provenance`),
     jsx(View, { style: { flexDirection: "row", gap: 18 }, children: [
       jsx(View, { style: { width: 112, paddingTop: 3 }, children: [text("PERSONAL INFORMATION",
         { fontSize: type.smallSize, fontWeight: 700, lineHeight: type.lineHeight, color: theme.accentColor },
@@ -252,7 +253,7 @@ function renderBlock(block: PdfBlock, theme: PdfTheme, key: string): ReactNode {
       ? theme.secondaryAccentColor : theme.accentColor;
     const headingFamily = editorial || block.style === "cover-letter" ? type.headingFontFamily : type.fontFamily;
     const longIdentity = Array.from(block.name).length > 48 || (block.headline?.length ?? 0) > 68;
-    const stacked = block.style === "global-ats" || block.style === "cover-letter" || longIdentity;
+    const stacked = block.style === "global-ats" || block.style === "cover-letter" || block.style === "executive-sidebar" || longIdentity;
     const nameSize = adaptiveHeadingSize(block.name, type.heading1Size,
       block.style === "cover-letter" ? 15.5 : 16);
     return jsx(View, { wrap: false, style: {
@@ -480,3 +481,4 @@ export async function renderPdfDocument(model: PdfDocumentModel, overrides: PdfT
     creationDate: new Date(0), modificationDate: new Date(0), children: page });
   return renderToBuffer(document as ReactElement<ComponentProps<typeof Document>>);
 }
+

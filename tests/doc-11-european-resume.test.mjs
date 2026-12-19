@@ -105,7 +105,7 @@ test("normal profile retains all sections, explicit dates and supplied detail", 
   assert.ok(text.indexOf("Skills") < text.indexOf("Languages"));
   assert.ok(text.indexOf("Languages") < text.indexOf("Certifications"));
   assert.doesNotMatch(text, /official Europass|CEFR|nationality|visa status|work rights|N\/A|undefined/i);
-  assert.doesNotMatch(Buffer.from(await renderPdfDocument(output.model, output.theme)).toString("latin1"), /\/Subtype\s*\/Image/);
+  assert.match(Buffer.from(await renderPdfDocument(output.model, output.theme)).toString("latin1"), /\/Subtype\s*\/Image/); // client-supplied logo even without a photo
 });
 
 test("long PDF has 3+ pages, grouped opening metadata, flowing body and safe geometry", async (t) => {
@@ -203,3 +203,4 @@ test("source boundaries contain no public storage access or browser service secr
   assert.doesNotMatch(route, /request\.json|getPublicUrl|createSignedUrl|SUPABASE_SECRET_KEY/);
   assert.doesNotMatch(panel, /SUPABASE_SECRET_KEY|service_role|candidate-intake-private/);
 });
+
